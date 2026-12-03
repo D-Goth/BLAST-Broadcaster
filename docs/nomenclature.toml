@@ -2128,7 +2128,7 @@ definition = "Verre dépoli, image de fond et curseurs de flou, d'opacité et d'
 
 [codes.STY-17]
 titre = "Verre dépoli"
-definition = "Image de fond assombrie sous la page ; panneaux translucides qui floutent ce qui est derrière eux (backdrop-filter)."
+definition = "Image de fond assombrie sous la page ; barre du haut, platines, mix, groupes de panneaux et menus translucides qui floutent ce qui est derrière eux (backdrop-filter)."
 
 [codes.UI-85]
 titre = "Couleur translucide"
@@ -3561,7 +3561,7 @@ definition = "Redimensionne deux colonnes ou deux groupes voisins à la souris, 
 
 [codes.UI-165]
 titre = "Glisser un panneau"
-definition = "Début et fin du glisser d'un onglet ou d'un en-tête."
+definition = "Glisser d'un onglet ou d'un en-tête aux évènements de pointeur (le glisser-déposer HTML est intercepté par Tauri sous Windows) : étiquette sous le pointeur, repère de la zone visée, dépôt au relâchement."
 
 [codes.UI-166]
 titre = "Zone de dépôt"

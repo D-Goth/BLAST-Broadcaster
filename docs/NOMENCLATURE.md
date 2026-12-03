@@ -14512,7 +14512,7 @@ const PANELS = ["playlist", "queue", "history", "chat", "voicefx", "soundfx"];
 
 Retire les panneaux inconnus ou en double, les groupes et colonnes vides ; borne les tailles et le nombre de colonnes.
 
-`app/ui/js/layout.js` ligne 50
+`app/ui/js/layout.js` ligne 51
 
 ```js
 function normalize(l) {
@@ -14534,7 +14534,7 @@ function normalize(l) {
 
 Enregistre les bureaux 400 ms après le dernier changement.
 
-`app/ui/js/layout.js` ligne 71
+`app/ui/js/layout.js` ligne 72
 
 ```js
 function save() {
@@ -14549,7 +14549,7 @@ function save() {
 
 Remet chaque panneau et ses outils dans la réserve avant un nouveau rendu.
 
-`app/ui/js/layout.js` ligne 79
+`app/ui/js/layout.js` ligne 80
 
 ```js
 function park() {
@@ -14563,7 +14563,7 @@ function park() {
 
 Construit les colonnes, séparateurs et groupes du bureau en cours.
 
-`app/ui/js/layout.js` ligne 86
+`app/ui/js/layout.js` ligne 87
 
 ```js
 function render() {
@@ -14585,7 +14585,7 @@ function render() {
 
 En-tête à onglets (ou outils seuls pour un panneau qui a son propre titre), outils du panneau actif et contenu ; l'en-tête sert de poignée de glisser.
 
-`app/ui/js/layout.js` ligne 111
+`app/ui/js/layout.js` ligne 112
 
 ```js
 function group(g, ci, gi) {
@@ -14596,10 +14596,10 @@ function group(g, ci, gi) {
   const head = el("div", "pg-head");
   const tabbed = g.panels.length > 1 || !panelEl(g.active).hasAttribute("data-selfhead");
   head.classList.toggle("tabbed", tabbed);
-  head.draggable = true;
-  head.addEventListener("dragstart", (e) => {
-    if (e.target.closest("button, select, input, label") && e.target !== head) return e.preventDefault();
-    startDrag(e, g.active);
+  head.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button:not(.pg-tab), select, input, label, a, .pad")) return;
+    const t = e.target.closest(".pg-tab");
+    armDrag(e, t ? t.dataset.panel : g.active);
 …
 ```
 
@@ -14607,7 +14607,7 @@ function group(g, ci, gi) {
 
 Prévient les modules quand un panneau apparaît ou disparaît, puis signale le changement de disposition.
 
-`app/ui/js/layout.js` ligne 158
+`app/ui/js/layout.js` ligne 156
 
 ```js
 function announce() {
@@ -14626,7 +14626,7 @@ function announce() {
 
 Redimensionne deux colonnes ou deux groupes voisins à la souris, avec une taille minimale.
 
-`app/ui/js/layout.js` ligne 172
+`app/ui/js/layout.js` ligne 170
 
 ```js
 function splitter(kind, ci, gi) {
@@ -14646,16 +14646,14 @@ function splitter(kind, ci, gi) {
 
 ### [UI-165] Glisser un panneau
 
-Début et fin du glisser d'un onglet ou d'un en-tête.
+Glisser d'un onglet ou d'un en-tête aux évènements de pointeur (le glisser-déposer HTML est intercepté par Tauri sous Windows) : étiquette sous le pointeur, repère de la zone visée, dépôt au relâchement.
 
-`app/ui/js/layout.js` ligne 232
+`app/ui/js/layout.js` ligne 230
 
 ```js
-function startDrag(e, id) {
-  dragId = id;
-  e.dataTransfer.effectAllowed = "move";
-  e.dataTransfer.setData("application/x-blast-panel", id);
-  document.body.classList.add("panel-dragging");
+function armDrag(e, id) {
+  e.preventDefault();
+  drag = { id, x: e.clientX, y: e.clientY, active: false };
 }
 ```
 
@@ -14663,21 +14661,21 @@ function startDrag(e, id) {
 
 Selon la position : regrouper en onglets, nouvelle colonne à gauche ou à droite, ou nouveau groupe en dessous.
 
-`app/ui/js/layout.js` ligne 246
+`app/ui/js/layout.js` ligne 272
 
 ```js
 function dropZone(e) {
-  const box = document.elementFromPoint(e.clientX, e.clientY)?.closest("#dock .pgroup");
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const box = under?.closest("#dock .pgroup");
   const dock = $("#dock");
   if (!box) {
-    if (!current().cols.length && dock.contains(document.elementFromPoint(e.clientX, e.clientY))) {
+    if (!current().cols.length && dock.contains(under)) {
       return { where: "first", rect: dock.getBoundingClientRect() };
     }
     return null;
   }
   const r = box.getBoundingClientRect();
   const ci = Number(box.dataset.ci);
-  const gi = Number(box.dataset.gi);
 …
 ```
 
@@ -14685,7 +14683,7 @@ function dropZone(e) {
 
 Insère le panneau à sa nouvelle place, le retire de l'ancienne et nettoie la disposition.
 
-`app/ui/js/layout.js` ligne 269
+`app/ui/js/layout.js` ligne 296
 
 ```js
 function place(id, z) {
@@ -14707,7 +14705,7 @@ function place(id, z) {
 
 Masquer le retire du bureau ; l'afficher l'ajoute en nouvelle colonne, ou en onglet s'il y a déjà 4 colonnes.
 
-`app/ui/js/layout.js` ligne 296
+`app/ui/js/layout.js` ligne 323
 
 ```js
 function hide(id) {
@@ -14721,7 +14719,7 @@ function hide(id) {
 
 Bascule sur A, B ou C (boutons ou Ctrl+1/2/3).
 
-`app/ui/js/layout.js` ligne 314
+`app/ui/js/layout.js` ligne 341
 
 ```js
 export function switchDesk(desk) {
@@ -14736,7 +14734,7 @@ export function switchDesk(desk) {
 
 Cases des panneaux du bureau, réinitialisation du bureau et rappel des gestes.
 
-`app/ui/js/layout.js` ligne 322
+`app/ui/js/layout.js` ligne 349
 
 ```js
 function openMenu(anchor) {
@@ -14758,7 +14756,7 @@ function openMenu(anchor) {
 
 Recharge les bureaux sauvegardés au démarrage ; préréglages si la disposition est absente ou illisible.
 
-`app/ui/js/layout.js` ligne 366
+`app/ui/js/layout.js` ligne 393
 
 ```js
 export function apply(saved) {
@@ -15043,7 +15041,7 @@ Sortie audio et résumé de la diffusion.
 
 Masque un élément quel que soit son style.
 
-`app/ui/style.css` ligne 884
+`app/ui/style.css` ligne 885
 
 ```css
 .hidden { display: none !important; }
@@ -15051,7 +15049,7 @@ Masque un élément quel que soit son style.
 
 ### [STY-17] Verre dépoli
 
-Image de fond assombrie sous la page ; panneaux translucides qui floutent ce qui est derrière eux (backdrop-filter).
+Image de fond assombrie sous la page ; barre du haut, platines, mix, groupes de panneaux et menus translucides qui floutent ce qui est derrière eux (backdrop-filter).
 
 `app/ui/style.css` ligne 860
 
@@ -15107,7 +15105,7 @@ Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, 
 
 Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrandissement plein écran.
 
-`app/ui/style.css` ligne 887
+`app/ui/style.css` ligne 888
 
 ```css
 .deck-id { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -15117,7 +15115,7 @@ Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrand
 
 Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitch n'est pas à 0 %.
 
-`app/ui/style.css` ligne 926
+`app/ui/style.css` ligne 927
 
 ```css
 .deck-pitch { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 210px; }
@@ -15127,7 +15125,7 @@ Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitc
 
 Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
-`app/ui/style.css` ligne 944
+`app/ui/style.css` ligne 945
 
 ```css
 .deck-head .cue-btn {
@@ -15149,7 +15147,7 @@ Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
 Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et menu de disposition.
 
-`app/ui/style.css` ligne 965
+`app/ui/style.css` ligne 966
 
 ```css
 .dock { display: flex; min-height: 0; min-width: 0; }
@@ -15159,7 +15157,7 @@ Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et
 
 Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
-`app/ui/style.css` ligne 1006
+`app/ui/style.css` ligne 1007
 
 ```css
 .pg-body > .panel { container-type: inline-size; }
@@ -15169,7 +15167,7 @@ Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
 Repère du premier titre de la file À suivre.
 
-`app/ui/style.css` ligne 1025
+`app/ui/style.css` ligne 1026
 
 ```css
 #qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }

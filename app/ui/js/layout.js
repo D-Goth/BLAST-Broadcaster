@@ -33,7 +33,8 @@ const PRESETS = {
 
 let state = { desk: "A", desks: {} };
 let shown = new Map();
-let dragId = null;
+let drag = null;
+let suppressClick = false;
 let saveTimer = null;
 const tools = new Map();
 
@@ -117,10 +118,10 @@ function group(g, ci, gi) {
   const head = el("div", "pg-head");
   const tabbed = g.panels.length > 1 || !panelEl(g.active).hasAttribute("data-selfhead");
   head.classList.toggle("tabbed", tabbed);
-  head.draggable = true;
-  head.addEventListener("dragstart", (e) => {
-    if (e.target.closest("button, select, input, label") && e.target !== head) return e.preventDefault();
-    startDrag(e, g.active);
+  head.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest("button:not(.pg-tab), select, input, label, a, .pad")) return;
+    const t = e.target.closest(".pg-tab");
+    armDrag(e, t ? t.dataset.panel : g.active);
   });
   const tabs = el("div", "fx-tabs pg-tabs");
   tabs.hidden = !tabbed;
@@ -140,17 +141,14 @@ function tab(id, active, ci, gi) {
   b.type = "button";
   b.textContent = title(id).toUpperCase();
   b.classList.toggle("active", active);
-  b.draggable = true;
+  b.dataset.panel = id;
   const badge = panelEl(id).dataset.badge;
   if (badge && $(`#${badge}`)) b.append($(`#${badge}`));
   b.addEventListener("click", () => {
+    if (suppressClick) return;
     current().cols[ci].groups[gi].active = id;
     render();
     save();
-  });
-  b.addEventListener("dragstart", (e) => {
-    e.stopPropagation();
-    startDrag(e, id);
   });
   return b;
 }
@@ -230,25 +228,54 @@ function track(s, move) {
 }
 
 // [UI-165]
-function startDrag(e, id) {
-  dragId = id;
-  e.dataTransfer.effectAllowed = "move";
-  e.dataTransfer.setData("application/x-blast-panel", id);
-  document.body.classList.add("panel-dragging");
+function armDrag(e, id) {
+  e.preventDefault();
+  drag = { id, x: e.clientX, y: e.clientY, active: false };
+}
+
+function moveDrag(e) {
+  if (!drag) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    drag.active = true;
+    document.body.classList.add("panel-dragging");
+    const ghost = $("#ghost");
+    ghost.textContent = title(drag.id);
+    ghost.style.display = "block";
+  }
+  const ghost = $("#ghost");
+  ghost.style.left = `${e.clientX + 14}px`;
+  ghost.style.top = `${e.clientY + 10}px`;
+  const z = dropZone(e);
+  drag.zone = z;
+  const hint = $("#dock-hint");
+  if (!z) {
+    hint.hidden = true;
+    return;
+  }
+  Object.assign(hint.style, { left: `${z.rect.left}px`, top: `${z.rect.top}px`, width: `${z.rect.width}px`, height: `${z.rect.height}px` });
+  hint.hidden = false;
 }
 
 function endDrag() {
-  dragId = null;
+  const d = drag;
+  drag = null;
+  if (!d || !d.active) return;
+  suppressClick = true;
+  setTimeout(() => (suppressClick = false), 0);
   document.body.classList.remove("panel-dragging");
+  $("#ghost").style.display = "none";
   $("#dock-hint").hidden = true;
+  if (d.zone) place(d.id, d.zone);
 }
 
 // [UI-166]
 function dropZone(e) {
-  const box = document.elementFromPoint(e.clientX, e.clientY)?.closest("#dock .pgroup");
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const box = under?.closest("#dock .pgroup");
   const dock = $("#dock");
   if (!box) {
-    if (!current().cols.length && dock.contains(document.elementFromPoint(e.clientX, e.clientY))) {
+    if (!current().cols.length && dock.contains(under)) {
       return { where: "first", rect: dock.getBoundingClientRect() };
     }
     return null;
@@ -258,7 +285,7 @@ function dropZone(e) {
   const gi = Number(box.dataset.gi);
   const fx = (e.clientX - r.left) / r.width;
   const fy = (e.clientY - r.top) / r.height;
-  const inHead = e.target.closest?.(".pg-head") && box.contains(e.target);
+  const inHead = !!under.closest(".pg-head");
   const cols = current().cols.length;
   if (!inHead && fx < 0.22 && cols < MAX_COLS) return { where: "left", ci, gi, rect: { left: r.left, top: r.top, width: r.width * 0.3, height: r.height } };
   if (!inHead && fx > 0.78 && cols < MAX_COLS) return { where: "right", ci, gi, rect: { left: r.right - r.width * 0.3, top: r.top, width: r.width * 0.3, height: r.height } };
@@ -383,29 +410,14 @@ export function init() {
     const t = panelEl(id)?.querySelector(":scope > .ptools");
     if (t) tools.set(id, t);
   }
-  const dock = $("#dock");
-  dock.addEventListener("dragover", (e) => {
-    if (!dragId) return;
-    const z = dropZone(e);
-    const hint = $("#dock-hint");
-    if (!z) {
-      hint.hidden = true;
-      return;
-    }
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    Object.assign(hint.style, { left: `${z.rect.left}px`, top: `${z.rect.top}px`, width: `${z.rect.width}px`, height: `${z.rect.height}px` });
-    hint.hidden = false;
+  document.addEventListener("pointermove", moveDrag);
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", () => {
+    drag = null;
+    document.body.classList.remove("panel-dragging");
+    $("#ghost").style.display = "none";
+    $("#dock-hint").hidden = true;
   });
-  dock.addEventListener("drop", (e) => {
-    if (!dragId) return;
-    e.preventDefault();
-    const z = dropZone(e);
-    const id = dragId;
-    endDrag();
-    if (z) place(id, z);
-  });
-  document.addEventListener("dragend", endDrag);
   $$("#desks [data-desk]").forEach((b) => b.addEventListener("click", () => switchDesk(b.dataset.desk)));
   $("#layout-btn").addEventListener("click", (e) => {
     e.stopPropagation();

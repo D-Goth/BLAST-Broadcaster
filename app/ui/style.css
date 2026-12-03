@@ -866,11 +866,11 @@ html.glass body {
 html.glass .topbar,
 html.glass .deck,
 html.glass .mixer,
-html.glass .playlist,
-html.glass .fx,
+html.glass .pgroup,
 html.glass .statusbar,
 html.glass .modal-panel,
 html.glass .pad-menu,
+html.glass .layout-menu,
 html.glass .toast {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   backdrop-filter: blur(var(--glass-blur)) saturate(140%);
@@ -878,7 +878,8 @@ html.glass .toast {
 html.glass .topbar { border-bottom-color: var(--glass-edge); }
 html.glass .deck, html.glass .mixer, html.glass .pgroup { border-color: var(--glass-edge); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--glass-edge); }
 html.glass .modal { background: rgba(0, 0, 0, 0.35); }
-html.glass .topbar, html.glass .deck, html.glass .mixer, html.glass .playlist, html.glass .fx, html.glass .statusbar { text-shadow: 0 1px 2px var(--glass-shadow); }
+html.glass .topbar, html.glass .deck, html.glass .mixer, html.glass .pgroup, html.glass .statusbar { text-shadow: 0 1px 2px var(--glass-shadow); }
+html.glass .desks { background: transparent; border-color: var(--glass-edge); }
 html.glass .deck-label, html.glass .chip, html.glass .kind-tag { text-shadow: 0 1px 3px var(--glass-shadow), 0 0 1px var(--glass-shadow); }
 
 /* [STY-16] */
@@ -996,7 +997,7 @@ body.resizing-h, body.resizing-h * { cursor: row-resize !important; user-select:
 .desk-btn:hover { color: var(--text); }
 .desk-btn.active { background: var(--accent); color: #fff; }
 .desk-menu { font-size: 16px; min-width: 24px; }
-.layout-menu { position: fixed; z-index: 70; width: 280px; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
+.layout-menu { position: fixed; z-index: 70; width: 280px; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
 .layout-menu[hidden] { display: none; }
 .lm-title { font-weight: 800; letter-spacing: 1px; font-size: 12px; margin-bottom: 4px; }
 .lm-row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
@@ -1025,4 +1026,5 @@ body.resizing-h, body.resizing-h * { cursor: row-resize !important; user-select:
 /* [STY-27] */
 #qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
 #qrows .row.next-up .num { color: var(--accent); font-weight: 800; }
-.pg-head.tabbed .pg-tools { flex: 1 1 300px; }
+.pg-head.tabbed .pg-tools { flex: 1 1 200px; }
+body.panel-dragging, body.panel-dragging * { cursor: grabbing !important; user-select: none; }
