@@ -109,6 +109,7 @@ fn main() {
             api::app_info,
             api::check_update,
             api::install_update,
+            api::save_layout,
             api::save_updates,
             api::open_link,
             api::open_folder,

@@ -49,6 +49,13 @@
       <span id="obs-live" class="obs-timer live hidden"><svg class="ico"><use href="#i-play"/></svg><span>00:00:00</span></span>
       <span id="obs-rec" class="obs-timer rec hidden"><svg class="ico"><use href="#i-rec"/></svg><span>00:00:00</span></span>
     </button>
+    <!-- [HTM-55] -->
+    <div class="desks" id="desks" title="Bureaux : Ctrl+1, Ctrl+2, Ctrl+3">
+      <button type="button" class="desk-btn" data-desk="A" title="Bureau A · Antenne (Ctrl+1)">A</button>
+      <button type="button" class="desk-btn" data-desk="B" title="Bureau B · Préparation (Ctrl+2)">B</button>
+      <button type="button" class="desk-btn" data-desk="C" title="Bureau C · Live (Ctrl+3)">C</button>
+      <button type="button" class="desk-btn desk-menu" id="layout-btn" title="Disposition du bureau : panneaux affichés, réinitialisation">&#8942;</button>
+    </div>
     <div class="topbar-right">
       <div id="clock" class="clock">00:00:00</div>
       <button id="rainbow-toggle" class="btn ghost small" title="Effet rainbow sur la platine à l'antenne">Rainbow</button>
@@ -194,46 +201,83 @@
       </article>
     </section>
 
-    <section class="bottom">
+    <!-- [HTM-50] -->
+    <section class="bottom dock" id="dock"></section>
+  </main>
+
+  <!-- [HTM-51] -->
+  <div id="panel-park" hidden>
     <!-- [HTM-06] -->
-    <section class="playlist" id="playlist">
-      <div class="playlist-bar">
-        <div class="fx-tabs ptabs">
-          <button class="fx-tab active" data-ptab="playlist">PLAYLIST</button>
-          <button class="fx-tab" data-ptab="history">HISTORIQUE</button>
-          <button class="fx-tab" data-ptab="chat">CHAT<span id="chat-unread" class="tab-badge hidden"></span></button>
-        </div>
-        <span id="playlist-info" class="muted" data-ppage="playlist">0 titre</span>
-        <span id="history-info" class="muted" data-ppage="history" hidden></span>
-        <span id="chat-info" class="chat-info" data-ppage="chat" hidden><span class="dot" id="chat-dot"></span><span id="chat-status">Twitch</span></span>
+    <section class="panel playlist" id="playlist" data-panel="playlist" data-title="Playlist">
+      <div class="ptools">
+        <span id="playlist-info" class="muted">0 titre</span>
+        <div class="spacer"></div>
+        <button id="add-files" class="btn small">+ Fichiers</button>
+        <button id="add-folder" class="btn small">+ Dossier</button>
+        <button class="btn small ghost" id="shuffle" title="Mélanger ou nettoyer la playlist">Mélanger &#9662;</button>
+        <button class="btn small ghost" id="save-m3u" title="Enregistrer la playlist en M3U">Enregistrer…</button>
+        <button id="clear" class="btn ghost small">Vider</button>
+      </div>
+      <div class="playlist-head row-grid">
+        <span>#</span><span>Titre</span><span>Artiste</span><span class="right">Durée</span><span class="right">Charger</span>
+      </div>
+      <div id="rows" class="rows"></div>
+      <div id="empty" class="empty">
+        <p>Glisse ici des fichiers ou des dossiers depuis ton explorateur,</p>
+        <p>ou utilise <b>+ Fichiers</b> / <b>+ Dossier</b>.</p>
+        <p class="muted">Double-clic sur un titre : chargement dans la platine libre. Glisser un titre sur une platine : chargement direct.</p>
+      </div>
+    </section>
+
+    <!-- [HTM-52] -->
+    <section class="panel queue" id="queue" data-panel="queue" data-title="À suivre">
+      <div class="ptools">
+        <span id="queue-info" class="muted">vide</span>
+        <div class="spacer"></div>
+        <button id="queue-clear" class="btn ghost small">Vider</button>
+      </div>
+      <div class="playlist-head row-grid queue-grid">
+        <span>#</span><span>Titre</span><span>Artiste</span><span class="right">Durée</span><span class="right">Source</span>
+      </div>
+      <div id="qrows" class="rows"></div>
+      <div id="queue-empty" class="empty">
+        <p>Rien en attente : l'auto-mix prend la suite de la playlist.</p>
+        <p class="muted">Glisse ici un titre de la playlist ou un fichier pour le faire passer en priorité.</p>
+      </div>
+    </section>
+
+    <!-- [HTM-53] -->
+    <section class="panel history" id="history" data-panel="history" data-title="Historique">
+      <div class="ptools">
+        <span id="history-info" class="muted"></span>
         <!-- [HTM-18] -->
-        <div class="hfilters" data-ppage="history" hidden>
+        <div class="hfilters">
           <button class="chip-btn active" data-hfilter="all">Tout</button>
           <button class="chip-btn" data-hfilter="morceau">Morceaux</button>
           <button class="chip-btn" data-hfilter="jingle">Jingles</button>
           <button class="chip-btn" data-hfilter="pub">Pubs</button>
         </div>
         <div class="spacer"></div>
-        <button id="add-files" class="btn small" data-ppage="playlist">+ Fichiers</button>
-        <button id="add-folder" class="btn small" data-ppage="playlist">+ Dossier</button>
-        <button class="btn small ghost" id="shuffle" data-ppage="playlist" title="Mélanger ou nettoyer la playlist">Mélanger &#9662;</button>
-        <button class="btn small ghost" id="save-m3u" data-ppage="playlist" title="Enregistrer la playlist en M3U">Enregistrer…</button>
-        <button id="clear" class="btn ghost small" data-ppage="playlist">Vider</button>
-        <button id="history-export" class="btn small" data-ppage="history" hidden>Exporter…</button>
-        <button id="history-clear" class="btn ghost small danger" data-ppage="history" hidden>Effacer</button>
-        <button id="chat-settings" class="btn ghost small" data-ppage="chat" hidden>Réglages…</button>
-        <button id="chat-connect" class="btn small accent" data-ppage="chat" hidden>Connecter</button>
+        <button id="history-export" class="btn small">Exporter…</button>
+        <button id="history-clear" class="btn ghost small danger">Effacer</button>
       </div>
-      <div class="history-head hrow-grid" data-ppage="history" hidden>
+      <div class="history-head hrow-grid">
         <span>Heure</span><span>Type</span><span>Titre</span><span>Artiste</span><span class="right">Diffusé</span><span class="right">Antenne</span><span class="right">Auditeurs</span>
       </div>
-      <div id="hrows" class="rows" data-ppage="history" hidden></div>
-      <div class="playlist-head row-grid" data-ppage="playlist">
-        <span>#</span><span>Titre</span><span>Artiste</span><span class="right">Durée</span><span class="right">Charger</span>
+      <div id="hrows" class="rows"></div>
+    </section>
+
+    <!-- [HTM-54] -->
+    <section class="panel chat" id="chat" data-panel="chat" data-title="Chat" data-badge="chat-unread">
+      <span id="chat-unread" class="tab-badge hidden"></span>
+      <div class="ptools">
+        <span id="chat-info" class="chat-info"><span class="dot" id="chat-dot"></span><span id="chat-status">Twitch</span></span>
+        <div class="spacer"></div>
+        <button id="chat-settings" class="btn ghost small">Réglages…</button>
+        <button id="chat-connect" class="btn small accent">Connecter</button>
       </div>
-      <div id="rows" class="rows" data-ppage="playlist"></div>
       <!-- [HTM-38] -->
-      <div class="chat-page" data-ppage="chat" hidden>
+      <div class="chat-page">
         <div class="chat-main">
           <div class="chat-log" id="chat-log"></div>
           <form class="chat-form" id="chat-form" autocomplete="off">
@@ -246,107 +290,99 @@
           <div class="chat-req-list" id="chat-req-list"></div>
         </div>
       </div>
-      <div id="empty" class="empty" data-ppage="playlist">
-        <p>Glisse ici des fichiers ou des dossiers depuis ton explorateur,</p>
-        <p>ou utilise <b>+ Fichiers</b> / <b>+ Dossier</b>.</p>
-        <p class="muted">Double-clic sur un titre : chargement dans la platine libre. Glisser un titre sur une platine : chargement direct.</p>
+    </section>
+
+    <!-- [HTM-07] -->
+    <section class="panel fx voicefx" id="voicefx" data-panel="voicefx" data-title="Voice FX" data-selfhead>
+      <div class="fx-head ptools">
+        <span class="fx-title" id="mic-name">VOICE FX</span>
+        <label class="fx-select head-select" title="Effet appliqué à la voix"><select id="voice-preset"></select></label>
+      </div>
+      <div class="vfx-main">
+        <button id="mic-toggle" class="btn toggle mic" title="Verrouille le micro ouvert, comme un appui maintenu sur « Appuyer pour parler » (touche M). Re-cliquer pour le refermer."><svg class="ico"><use href="#i-lock"/></svg><span>VERROU</span></button>
+        <button id="ptt" class="ptt" title="Micro ouvert tant que le bouton ou la touche Espace est maintenu">
+          <span><svg class="ico"><use href="#i-mic"/></svg> PARLER</span><small>maintenir le clic ou Espace</small>
+        </button>
+        <button id="duck-toggle" class="btn toggle" title="Baisse automatiquement la musique quand le micro est ouvert">AUTO</button>
+      </div>
+      <div class="meter mic-meter"><span>MIC</span><div class="meter-bar"><div class="meter-fill" id="meter-mic"></div></div></div>
+      <div class="sliders">
+        <label><span>Micro</span><input type="range" id="mic-gain" data-detents="0,6,-6" min="-24" max="12" step="0.5"><output id="mic-gain-v"></output></label>
+        <label><span>Musique</span><input type="range" id="music-gain" data-detents="0,-6,-12" min="-30" max="6" step="0.5"><output id="music-gain-v"></output></label>
+        <label><span>Ducking</span><input type="range" id="duck-db" data-detents="-12,-6,-18,-24" min="-30" max="0" step="1"><output id="duck-db-v"></output></label>
+      </div>
+      <!-- [HTM-25] -->
+      <div class="vfx-more">
+      <details class="eq">
+        <summary>Égaliseur micro</summary>
+        <div class="sliders">
+          <label><span>Grave</span><input type="range" id="eq-low" data-detents="0" min="-12" max="12" step="0.5"><output id="eq-low-v"></output></label>
+          <label><span>Médium</span><input type="range" id="eq-mid" data-detents="0" min="-12" max="12" step="0.5"><output id="eq-mid-v"></output></label>
+          <label><span>Aigu</span><input type="range" id="eq-high" data-detents="0" min="-12" max="12" step="0.5"><output id="eq-high-v"></output></label>
+          <label class="check"><input type="checkbox" id="eq-hpf"> Coupe-bas (souffle, vibrations)</label>
+        </div>
+      </details>
+      <details class="eq">
+        <summary>Temps du ducking</summary>
+        <div class="sliders">
+          <label title="Temps pour que la musique descende au niveau de ducking après l'ouverture du micro"><span>Descente</span><input type="range" id="duck-attack" min="0" max="3000" step="50"><output id="duck-attack-v"></output></label>
+          <label title="Temps pour que la musique remonte après la fermeture du micro"><span>Remontée</span><input type="range" id="duck-release" min="0" max="5000" step="50"><output id="duck-release-v"></output></label>
+        </div>
+      </details>
       </div>
     </section>
 
-    <aside class="side">
-      <!-- [HTM-07] -->
-      <section class="fx voicefx" id="voicefx">
-        <div class="fx-head">
-          <span class="fx-title" id="mic-name">VOICE FX</span>
-          <label class="fx-select head-select" title="Effet appliqué à la voix"><select id="voice-preset"></select></label>
-        </div>
-        <div class="vfx-main">
-          <button id="mic-toggle" class="btn toggle mic" title="Verrouille le micro ouvert, comme un appui maintenu sur « Appuyer pour parler » (touche M). Re-cliquer pour le refermer."><svg class="ico"><use href="#i-lock"/></svg><span>VERROU</span></button>
-          <button id="ptt" class="ptt" title="Micro ouvert tant que le bouton ou la touche Espace est maintenu">
-            <span><svg class="ico"><use href="#i-mic"/></svg> PARLER</span><small>maintenir le clic ou Espace</small>
-          </button>
-          <button id="duck-toggle" class="btn toggle" title="Baisse automatiquement la musique quand le micro est ouvert">AUTO</button>
-        </div>
-        <div class="meter mic-meter"><span>MIC</span><div class="meter-bar"><div class="meter-fill" id="meter-mic"></div></div></div>
-        <div class="sliders">
-          <label><span>Micro</span><input type="range" id="mic-gain" data-detents="0,6,-6" min="-24" max="12" step="0.5"><output id="mic-gain-v"></output></label>
-          <label><span>Musique</span><input type="range" id="music-gain" data-detents="0,-6,-12" min="-30" max="6" step="0.5"><output id="music-gain-v"></output></label>
-          <label><span>Ducking</span><input type="range" id="duck-db" data-detents="-12,-6,-18,-24" min="-30" max="0" step="1"><output id="duck-db-v"></output></label>
-        </div>
-        <!-- [HTM-25] -->
-        <div class="vfx-more">
-        <details class="eq">
-          <summary>Égaliseur micro</summary>
-          <div class="sliders">
-            <label><span>Grave</span><input type="range" id="eq-low" data-detents="0" min="-12" max="12" step="0.5"><output id="eq-low-v"></output></label>
-            <label><span>Médium</span><input type="range" id="eq-mid" data-detents="0" min="-12" max="12" step="0.5"><output id="eq-mid-v"></output></label>
-            <label><span>Aigu</span><input type="range" id="eq-high" data-detents="0" min="-12" max="12" step="0.5"><output id="eq-high-v"></output></label>
-            <label class="check"><input type="checkbox" id="eq-hpf"> Coupe-bas (souffle, vibrations)</label>
-          </div>
-        </details>
-        <details class="eq">
-          <summary>Temps du ducking</summary>
-          <div class="sliders">
-            <label title="Temps pour que la musique descende au niveau de ducking après l'ouverture du micro"><span>Descente</span><input type="range" id="duck-attack" min="0" max="3000" step="50"><output id="duck-attack-v"></output></label>
-            <label title="Temps pour que la musique remonte après la fermeture du micro"><span>Remontée</span><input type="range" id="duck-release" min="0" max="5000" step="50"><output id="duck-release-v"></output></label>
-          </div>
-        </details>
-        </div>
-      </section>
-
-      <!-- [HTM-08] -->
-      <section class="fx soundfx" id="soundfx">
-        <div class="fx-tabs">
-          <button class="fx-tab active" data-fx="pads">SOUND FX</button>
-          <button class="fx-tab" data-fx="jingles">JINGLES</button>
-          <button class="fx-tab" data-fx="obs">AURA &middot; OBS</button>
-        </div>
-        <!-- [HTM-17] -->
-        <div class="fx-head" data-fxpage="jingles" hidden>
-          <button class="btn ghost small" id="jingle-dir" title="Choisir le dossier des jingles">Dossier…</button>
-          <button class="btn ghost small pager" id="jingle-rescan" title="Relire le dossier">&#8635;</button>
-          <span id="jingle-info" class="muted fx-sub"></span>
+    <!-- [HTM-08] -->
+    <section class="panel fx soundfx" id="soundfx" data-panel="soundfx" data-title="Sound FX" data-selfhead>
+      <div class="fx-tabs ptools">
+        <button class="fx-tab active" data-fx="pads">SOUND FX</button>
+        <button class="fx-tab" data-fx="jingles">JINGLES</button>
+        <button class="fx-tab" data-fx="obs">AURA &middot; OBS</button>
+      </div>
+      <!-- [HTM-17] -->
+      <div class="fx-head" data-fxpage="jingles" hidden>
+        <button class="btn ghost small" id="jingle-dir" title="Choisir le dossier des jingles">Dossier…</button>
+        <button class="btn ghost small pager" id="jingle-rescan" title="Relire le dossier">&#8635;</button>
+        <span id="jingle-info" class="muted fx-sub"></span>
+        <span class="spacer"></span>
+        <input type="range" id="jingle-vol" data-detents="0,-6,-12" min="-30" max="6" step="0.5" title="Volume des jingles">
+        <button class="btn small danger" id="jingle-stop" title="Couper les jingles">STOP</button>
+      </div>
+      <div class="pads jingles" id="jingles" data-fxpage="jingles" hidden></div>
+      <div class="fx-page" data-fxpage="obs" hidden>
+        <div class="obs-status">
+          <span class="dot" id="obs-dot"></span>
+          <span id="obs-status-text">Déconnecté</span>
           <span class="spacer"></span>
-          <input type="range" id="jingle-vol" data-detents="0,-6,-12" min="-30" max="6" step="0.5" title="Volume des jingles">
-          <button class="btn small danger" id="jingle-stop" title="Couper les jingles">STOP</button>
+          <button class="btn small" id="obs-connect">Connecter</button>
         </div>
-        <div class="pads jingles" id="jingles" data-fxpage="jingles" hidden></div>
-        <div class="fx-page" data-fxpage="obs" hidden>
-          <div class="obs-status">
-            <span class="dot" id="obs-dot"></span>
-            <span id="obs-status-text">Déconnecté</span>
-            <span class="spacer"></span>
-            <button class="btn small" id="obs-connect">Connecter</button>
-          </div>
-          <div class="obs-grid">
-            <button class="hw" id="obs-stream" data-obs="stream"><span class="led"></span><b><svg class="ico"><use href="#i-play"/></svg></b><small>STREAM</small></button>
-            <button class="hw" id="obs-record" data-obs="record"><span class="led"></span><b><svg class="ico"><use href="#i-rec"/></svg></b><small>REC</small></button>
-            <button class="hw" id="obs-pause" data-obs="record_pause"><span class="led"></span><b><svg class="ico"><use href="#i-pause"/></svg></b><small>PAUSE REC</small></button>
-            <button class="hw" id="obs-replay" data-obs="replay"><b><svg class="ico"><use href="#i-replay"/></svg></b><small>REPLAY</small></button>
-            <button class="hw" id="obs-snap" data-obs="snap"><b><svg class="ico"><use href="#i-camera"/></svg></b><small>SNAP</small></button>
-            <button class="hw" id="obs-mute"><span class="led"></span><b><svg class="ico"><use href="#i-mute"/></svg></b><small>MUTE</small></button>
-          </div>
-          <div class="obs-label">SCÈNES</div>
-          <div class="obs-scenes" id="obs-scenes"></div>
-          <div class="obs-audio">
-            <select id="obs-input"></select>
-            <input type="range" id="obs-vol" min="0" max="100" step="1">
-            <output id="obs-vol-v">–</output>
-          </div>
+        <div class="obs-grid">
+          <button class="hw" id="obs-stream" data-obs="stream"><span class="led"></span><b><svg class="ico"><use href="#i-play"/></svg></b><small>STREAM</small></button>
+          <button class="hw" id="obs-record" data-obs="record"><span class="led"></span><b><svg class="ico"><use href="#i-rec"/></svg></b><small>REC</small></button>
+          <button class="hw" id="obs-pause" data-obs="record_pause"><span class="led"></span><b><svg class="ico"><use href="#i-pause"/></svg></b><small>PAUSE REC</small></button>
+          <button class="hw" id="obs-replay" data-obs="replay"><b><svg class="ico"><use href="#i-replay"/></svg></b><small>REPLAY</small></button>
+          <button class="hw" id="obs-snap" data-obs="snap"><b><svg class="ico"><use href="#i-camera"/></svg></b><small>SNAP</small></button>
+          <button class="hw" id="obs-mute"><span class="led"></span><b><svg class="ico"><use href="#i-mute"/></svg></b><small>MUTE</small></button>
         </div>
-        <div class="fx-head" data-fxpage="pads">
-          <button class="btn ghost small pager" id="pad-prev" title="Page précédente">&lsaquo;</button>
-          <span id="pad-page" class="muted">1/3</span>
-          <button class="btn ghost small pager" id="pad-next" title="Page suivante">&rsaquo;</button>
-          <span class="spacer"></span>
-          <input type="range" id="sfx-vol" data-detents="0,-6,-12" min="-30" max="6" step="0.5" title="Volume des sons">
-          <button class="btn small danger" id="sfx-stop" title="Couper tous les sons">STOP</button>
+        <div class="obs-label">SCÈNES</div>
+        <div class="obs-scenes" id="obs-scenes"></div>
+        <div class="obs-audio">
+          <select id="obs-input"></select>
+          <input type="range" id="obs-vol" min="0" max="100" step="1">
+          <output id="obs-vol-v">–</output>
         </div>
-        <div class="pads" id="pads" data-fxpage="pads"></div>
-      </section>
-    </aside>
+      </div>
+      <div class="fx-head" data-fxpage="pads">
+        <button class="btn ghost small pager" id="pad-prev" title="Page précédente">&lsaquo;</button>
+        <span id="pad-page" class="muted">1/3</span>
+        <button class="btn ghost small pager" id="pad-next" title="Page suivante">&rsaquo;</button>
+        <span class="spacer"></span>
+        <input type="range" id="sfx-vol" data-detents="0,-6,-12" min="-30" max="6" step="0.5" title="Volume des sons">
+        <button class="btn small danger" id="sfx-stop" title="Couper tous les sons">STOP</button>
+      </div>
+      <div class="pads" id="pads" data-fxpage="pads"></div>
     </section>
-  </main>
+  </div>
 
   <!-- [HTM-09] -->
   <div id="pad-menu" class="pad-menu hidden">
@@ -1038,6 +1074,9 @@
   <!-- [HTM-36] -->
   <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
 
+  <!-- [HTM-56] -->
+  <div id="layout-menu" class="layout-menu" hidden></div>
+  <div id="dock-hint" class="dock-hint" hidden></div>
   <div id="toasts" class="toasts"></div>
   <div id="ghost" class="drag-ghost"></div>
 

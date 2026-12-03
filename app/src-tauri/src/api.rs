@@ -61,6 +61,7 @@ pub struct SettingsView {
     master_presets: Vec<(&'static str, &'static str)>,
     secret_store: String,
     config_path: String,
+    layout: Option<String>,
     warning: Option<String>,
 }
 
@@ -80,6 +81,10 @@ impl App {
             aura_has_password: self.secrets.has(AURA_KEY),
             chat_has_token: self.secrets.has(crate::secrets::CHAT_KEY),
             ssn_has_session: self.secrets.has(crate::secrets::SSN_KEY),
+            layout: cfg
+                .layout
+                .clone()
+                .filter(|l| crate::config::valid_layout(l)),
             chat: cfg.chat.clone(),
             aura: cfg.aura,
             audio: cfg.audio,
@@ -566,6 +571,15 @@ pub async fn check_update(
             }
         }
     }
+}
+
+// [APP-51]
+#[tauri::command]
+pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), String> {
+    if !crate::config::valid_layout(&layout) {
+        return Err("Disposition invalide.".into());
+    }
+    state.commit(move |cfg| cfg.layout = Some(layout))
 }
 
 // [APP-48]

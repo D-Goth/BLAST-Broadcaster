@@ -34,8 +34,8 @@ ne pas le modifier à la main.
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 50 |
-| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 17 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 51 |
+| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 19 |
 | [`SEC`](#sec) | Mots de passe dans le trousseau du système | 9 |
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 30 |
 | [`JRN`](#jrn) | Journal de diagnostic (blast.log) | 8 |
@@ -43,9 +43,9 @@ ne pas le modifier à la main.
 | [`PL`](#pl) | Playlist côté application | 22 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 185 |
-| [`UI`](#ui) | Interface : modules JavaScript | 155 |
-| [`STY`](#sty) | Interface : feuille de style | 24 |
-| [`HTM`](#htm) | Interface : structure de la page | 49 |
+| [`UI`](#ui) | Interface : modules JavaScript | 170 |
+| [`STY`](#sty) | Interface : feuille de style | 26 |
+| [`HTM`](#htm) | Interface : structure de la page | 56 |
 
 ## CORE
 
@@ -5516,7 +5516,7 @@ pub struct SettingsView {
 
 Construit la vue des réglages, enregistre une modification puis la transmet au contrôleur, range un mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 67
+`app/src-tauri/src/api.rs` ligne 68
 
 ```rust
 impl App {
@@ -5538,7 +5538,7 @@ impl App {
 
 Transmet une commande de l'interface au contrôleur.
 
-`app/src-tauri/src/api.rs` ligne 128
+`app/src-tauri/src/api.rs` ligne 133
 
 ```rust
 #[tauri::command]
@@ -5551,7 +5551,7 @@ pub fn blast(state: tauri::State<'_, App>, cmd: UiCommand) -> Result<(), String>
 
 Liste les thèmes intégrés et ceux de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 134
+`app/src-tauri/src/api.rs` ligne 139
 
 ```rust
 #[tauri::command]
@@ -5565,7 +5565,7 @@ pub fn themes(app: tauri::AppHandle) -> Vec<serde_json::Value> {
 
 Crée et renvoie le dossier des thèmes de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 141
+`app/src-tauri/src/api.rs` ligne 146
 
 ```rust
 #[tauri::command]
@@ -5580,7 +5580,7 @@ pub fn themes_dir(app: tauri::AppHandle) -> Option<String> {
 
 Renvoie la vue des réglages.
 
-`app/src-tauri/src/api.rs` ligne 149
+`app/src-tauri/src/api.rs` ligne 154
 
 ```rust
 #[tauri::command]
@@ -5593,7 +5593,7 @@ pub fn get_settings(state: tauri::State<'_, App>) -> SettingsView {
 
 Valide et enregistre une sortie, range son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 155
+`app/src-tauri/src/api.rs` ligne 160
 
 ```rust
 #[tauri::command]
@@ -5615,7 +5615,7 @@ pub fn save_output(
 
 Supprime une sortie et son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 181
+`app/src-tauri/src/api.rs` ligne 186
 
 ```rust
 #[tauri::command]
@@ -5630,7 +5630,7 @@ pub fn delete_output(state: tauri::State<'_, App>, id: String) -> Result<Setting
 
 Teste une sortie sans l'enregistrer.
 
-`app/src-tauri/src/api.rs` ligne 189
+`app/src-tauri/src/api.rs` ligne 194
 
 ```rust
 #[tauri::command]
@@ -5652,7 +5652,7 @@ pub async fn test_output(
 
 Enregistre les réglages OBS et leur mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 208
+`app/src-tauri/src/api.rs` ligne 213
 
 ```rust
 #[tauri::command]
@@ -5674,7 +5674,7 @@ pub fn save_aura(
 
 Teste la connexion à OBS.
 
-`app/src-tauri/src/api.rs` ligne 282
+`app/src-tauri/src/api.rs` ligne 287
 
 ```rust
 #[tauri::command]
@@ -5696,7 +5696,7 @@ pub async fn test_aura(
 
 Enregistre la sortie audio, prise en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 312
+`app/src-tauri/src/api.rs` ligne 317
 
 ```rust
 #[tauri::command]
@@ -5718,7 +5718,7 @@ pub fn save_audio(
 
 Enregistre les réglages de Voice FX en conservant le choix du micro.
 
-`app/src-tauri/src/api.rs` ligne 330
+`app/src-tauri/src/api.rs` ligne 335
 
 ```rust
 #[tauri::command]
@@ -5740,7 +5740,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
 
 Enregistre le micro et son activation, pris en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 347
+`app/src-tauri/src/api.rs` ligne 352
 
 ```rust
 #[tauri::command]
@@ -5762,7 +5762,7 @@ pub fn save_input(
 
 Affecte un son à un pad.
 
-`app/src-tauri/src/api.rs` ligne 364
+`app/src-tauri/src/api.rs` ligne 369
 
 ```rust
 #[tauri::command]
@@ -5784,7 +5784,7 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
 
 Vide un pad.
 
-`app/src-tauri/src/api.rs` ligne 388
+`app/src-tauri/src/api.rs` ligne 393
 
 ```rust
 #[tauri::command]
@@ -5797,7 +5797,7 @@ pub fn clear_pad(state: tauri::State<'_, App>, index: u16) -> Result<(), String>
 
 Enregistre le volume de la Sound FX.
 
-`app/src-tauri/src/api.rs` ligne 394
+`app/src-tauri/src/api.rs` ligne 399
 
 ```rust
 #[tauri::command]
@@ -5810,7 +5810,7 @@ pub fn save_sfx_volume(state: tauri::State<'_, App>, volume_db: f32) -> Result<(
 
 Choisit le préréglage du traitement antenne.
 
-`app/src-tauri/src/api.rs` ligne 400
+`app/src-tauri/src/api.rs` ligne 405
 
 ```rust
 #[tauri::command]
@@ -5829,7 +5829,7 @@ pub fn save_master_preset(state: tauri::State<'_, App>, preset: String) -> Resul
 
 Enregistre les règles de séparation et la durée de conservation.
 
-`app/src-tauri/src/api.rs` ligne 412
+`app/src-tauri/src/api.rs` ligne 417
 
 ```rust
 #[tauri::command]
@@ -5851,7 +5851,7 @@ pub fn save_automation(
 
 Exporte en CSV l'historique complet de la base, filtré par catégorie et par période.
 
-`app/src-tauri/src/api.rs` ligne 469
+`app/src-tauri/src/api.rs` ligne 474
 
 ```rust
 #[tauri::command]
@@ -5873,7 +5873,7 @@ pub fn export_history(
 
 Version, dépôt, journal, dossier de réglages et préférences de mise à jour.
 
-`app/src-tauri/src/api.rs` ligne 503
+`app/src-tauri/src/api.rs` ligne 508
 
 ```rust
 #[derive(Serialize)]
@@ -5893,7 +5893,7 @@ pub struct AppInfo {
 
 Renvoie les informations de l'onglet À propos.
 
-`app/src-tauri/src/api.rs` ligne 516
+`app/src-tauri/src/api.rs` ligne 521
 
 ```rust
 #[tauri::command]
@@ -5915,7 +5915,7 @@ pub fn app_info(state: tauri::State<'_, App>) -> AppInfo {
 
 Interroge GitHub ; au démarrage, ne signale que les versions plus récentes et non ignorées.
 
-`app/src-tauri/src/api.rs` ligne 536
+`app/src-tauri/src/api.rs` ligne 541
 
 ```rust
 #[tauri::command]
@@ -5937,7 +5937,7 @@ pub async fn check_update(
 
 Enregistre la vérification au démarrage et la version ignorée.
 
-`app/src-tauri/src/api.rs` ligne 638
+`app/src-tauri/src/api.rs` ligne 652
 
 ```rust
 #[tauri::command]
@@ -5959,7 +5959,7 @@ pub fn save_updates(
 
 Ouvre dans le navigateur un lien du dépôt GitHub, et seulement celui-ci.
 
-`app/src-tauri/src/api.rs` ligne 655
+`app/src-tauri/src/api.rs` ligne 669
 
 ```rust
 #[tauri::command]
@@ -5976,7 +5976,7 @@ pub fn open_link(url: String) -> Result<(), String> {
 
 Ouvre le dossier du journal ou des réglages.
 
-`app/src-tauri/src/api.rs` ligne 665
+`app/src-tauri/src/api.rs` ligne 679
 
 ```rust
 #[tauri::command]
@@ -5996,7 +5996,7 @@ pub fn open_folder(state: tauri::State<'_, App>, which: String) -> Result<(), St
 
 Enregistre les mots-clés de dossier des jingles et des pubs ; la playlist est reclassée aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 427
+`app/src-tauri/src/api.rs` ligne 432
 
 ```rust
 #[tauri::command]
@@ -6018,7 +6018,7 @@ pub fn save_categories(
 
 Enregistre le dossier des jingles (vérifié) et leur volume.
 
-`app/src-tauri/src/api.rs` ligne 447
+`app/src-tauri/src/api.rs` ligne 452
 
 ```rust
 #[tauri::command]
@@ -6040,7 +6040,7 @@ pub fn save_jingles(
 
 JPEG, PNG, WebP et AVIF.
 
-`app/src-tauri/src/api.rs` ligne 678
+`app/src-tauri/src/api.rs` ligne 692
 
 ```rust
 const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
@@ -6050,7 +6050,7 @@ const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 40 Mo.
 
-`app/src-tauri/src/api.rs` ligne 680
+`app/src-tauri/src/api.rs` ligne 694
 
 ```rust
 const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
@@ -6060,7 +6060,7 @@ const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
 
 Réglages du verre dépoli et chemin de l'image de fond copiée.
 
-`app/src-tauri/src/api.rs` ligne 683
+`app/src-tauri/src/api.rs` ligne 697
 
 ```rust
 #[derive(Serialize)]
@@ -6074,7 +6074,7 @@ pub struct AppearanceView {
 
 Lit les réglages et vérifie que l'image de fond existe encore ; gère le dossier de BLAST où l'image est copiée et le ménage des anciennes images.
 
-`app/src-tauri/src/api.rs` ligne 698
+`app/src-tauri/src/api.rs` ligne 712
 
 ```rust
 fn appearance_view(&self) -> AppearanceView {
@@ -6096,7 +6096,7 @@ fn appearance_view(&self) -> AppearanceView {
 
 Renvoie l'apparence au démarrage de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 727
+`app/src-tauri/src/api.rs` ligne 741
 
 ```rust
 #[tauri::command]
@@ -6109,7 +6109,7 @@ pub fn get_appearance(state: tauri::State<'_, App>) -> AppearanceView {
 
 Enregistre activation, flou, opacité et assombrissement, bornés à des valeurs sûres.
 
-`app/src-tauri/src/api.rs` ligne 733
+`app/src-tauri/src/api.rs` ligne 747
 
 ```rust
 #[tauri::command]
@@ -6131,7 +6131,7 @@ pub fn save_appearance(
 
 Copie l'image choisie dans le dossier de BLAST sous un nom unique, active le verre et supprime l'image précédente.
 
-`app/src-tauri/src/api.rs` ligne 749
+`app/src-tauri/src/api.rs` ligne 763
 
 ```rust
 #[tauri::command]
@@ -6153,7 +6153,7 @@ pub fn set_background(
 
 Retire l'image de fond ; le verre s'affiche alors sur un dégradé du thème.
 
-`app/src-tauri/src/api.rs` ligne 777
+`app/src-tauri/src/api.rs` ligne 791
 
 ```rust
 #[tauri::command]
@@ -6168,7 +6168,7 @@ pub fn clear_background(state: tauri::State<'_, App>) -> Result<AppearanceView, 
 
 Enregistre les dossiers de la bibliothèque (vérifiés) ; le contrôleur les relit aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 785
+`app/src-tauri/src/api.rs` ligne 799
 
 ```rust
 #[tauri::command]
@@ -6188,7 +6188,7 @@ pub fn save_library_dirs(
 
 Valide puis enregistre catégories, grilles, planning et grille hors planning.
 
-`app/src-tauri/src/api.rs` ligne 798
+`app/src-tauri/src/api.rs` ligne 812
 
 ```rust
 #[tauri::command]
@@ -6210,7 +6210,7 @@ pub fn save_rotation(
 
 Compte les titres de la bibliothèque qui correspondent à des règles de catégorie, pour l'aperçu en direct.
 
-`app/src-tauri/src/api.rs` ligne 813
+`app/src-tauri/src/api.rs` ligne 827
 
 ```rust
 #[tauri::command]
@@ -6232,7 +6232,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 149
+`app/src-tauri/src/main.rs` ligne 150
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -6246,7 +6246,7 @@ fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
 
 Enregistre les réglages du chat ; le jeton Twitch et l'identifiant de session Social Stream Ninja vont au trousseau ; refuse d'activer Social Stream Ninja sans identifiant.
 
-`app/src-tauri/src/api.rs` ligne 223
+`app/src-tauri/src/api.rs` ligne 228
 
 ```rust
 #[tauri::command]
@@ -6268,7 +6268,7 @@ pub fn save_chat(
 
 Garde le volume des deux platines dans les réglages, arrondi au demi-décibel, quand le curseur est relâché.
 
-`app/src-tauri/src/api.rs` ligne 253
+`app/src-tauri/src/api.rs` ligne 258
 
 ```rust
 #[tauri::command]
@@ -6281,7 +6281,7 @@ pub fn save_deck_gains(state: tauri::State<'_, App>, gains: [f32; 2]) -> Result<
 
 Commande deck_cover : demande au contrôleur la pochette chargée et la renvoie en binaire brut (vide s'il n'y en a pas).
 
-`app/src-tauri/src/api.rs` ligne 259
+`app/src-tauri/src/api.rs` ligne 264
 
 ```rust
 #[tauri::command]
@@ -6303,7 +6303,7 @@ pub async fn deck_cover(
 
 Refuse pendant la diffusion, micro ouvert ou platine en lecture ; télécharge le paquet signé, vérifie la signature, prépare l'arrêt, installe puis redémarre BLAST.
 
-`app/src-tauri/src/api.rs` ligne 571
+`app/src-tauri/src/api.rs` ligne 585
 
 ```rust
 #[tauri::command]
@@ -6325,7 +6325,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 156
+`app/src-tauri/src/main.rs` ligne 157
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -6347,10 +6347,26 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
 
 Évènement envoyé environ tous les 256 Ko : octets reçus et taille totale.
 
-`app/src-tauri/src/api.rs` ligne 635
+`app/src-tauri/src/api.rs` ligne 649
 
 ```rust
 pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
+```
+
+### [APP-51] Enregistrer la disposition
+
+Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification.
+
+`app/src-tauri/src/api.rs` ligne 576
+
+```rust
+#[tauri::command]
+pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), String> {
+    if !crate::config::valid_layout(&layout) {
+        return Err("Disposition invalide.".into());
+    }
+    state.commit(move |cfg| cfg.layout = Some(layout))
+}
 ```
 
 
@@ -6484,7 +6500,7 @@ Contenu de config.toml ; aucun mot de passe n'y figure.
 
 Lit config.toml ; un fichier illisible est mis de côté et remplacé par les valeurs par défaut.
 
-`app/src-tauri/src/config.rs` ligne 296
+`app/src-tauri/src/config.rs` ligne 306
 
 ```rust
 pub fn load(path: &Path) -> (AppConfig, Option<String>) {
@@ -6506,7 +6522,7 @@ pub fn load(path: &Path) -> (AppConfig, Option<String>) {
 
 Écrit config.toml via un fichier temporaire renommé, pour ne jamais laisser de fichier à moitié écrit.
 
-`app/src-tauri/src/config.rs` ligne 317
+`app/src-tauri/src/config.rs` ligne 327
 
 ```rust
 pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
@@ -6638,6 +6654,29 @@ pub struct ChatSettings {
     pub cmd_request: bool,
     pub cmd_sfx: bool,
 …
+```
+
+### [CFG-18] Taille maximale d'une disposition
+
+Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko.
+
+`app/src-tauri/src/config.rs` ligne 297
+
+```rust
+pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
+```
+
+### [CFG-19] Disposition valide
+
+Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés.
+
+`app/src-tauri/src/config.rs` ligne 300
+
+```rust
+pub fn valid_layout(json: &str) -> bool {
+    json.len() <= LAYOUT_MAX_BYTES
+        && serde_json::from_str::<serde_json::Value>(json).is_ok_and(|v| v.is_object())
+}
 ```
 
 
@@ -11821,7 +11860,7 @@ export async function pickAudio(multiple, title) {
 
 Met à jour l'horloge de la barre du haut.
 
-`app/ui/js/main.js` ligne 20
+`app/ui/js/main.js` ligne 21
 
 ```js
 function tickClock() {
@@ -11833,7 +11872,7 @@ function tickClock() {
 
 Relie chaque événement blast:// à son module.
 
-`app/ui/js/main.js` ligne 25
+`app/ui/js/main.js` ligne 26
 
 ```js
 async function subscribe() {
@@ -11855,11 +11894,11 @@ async function subscribe() {
 
 Initialise les modules, s'abonne, charge thèmes et voix, active le glisser-déposer puis vérifie les mises à jour.
 
-`app/ui/js/main.js` ligne 48
+`app/ui/js/main.js` ligne 49
 
 ```js
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, layout]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");
@@ -12034,20 +12073,17 @@ Lignes, titres en attente, fichiers illisibles et durée totale.
 let playlistView = null;
 ```
 
-### [UI-27] Onglets playlist
+### [UI-27] Panneau affiché
 
-Bascule entre PLAYLIST et HISTORIQUE.
+Rafraîchit la playlist ou l'historique quand son panneau devient visible.
 
 `app/ui/js/playlist.js` ligne 73
 
 ```js
-function showPlaylistTab(tab) {
-  $$("[data-ptab]").forEach((t) => t.classList.toggle("active", t.dataset.ptab === tab));
-  $$("#playlist [data-ppage]").forEach((el) => (el.hidden = el.dataset.ppage !== tab));
-  if (tab === "playlist") $("#empty").classList.toggle("hidden", S.entries.length > 0);
-  if (tab === "playlist") playlistView.refresh();
-  if (tab === "history") historyView.refresh();
-  document.dispatchEvent(new CustomEvent("blast:ptab", { detail: tab }));
+function onPanel(e) {
+  if (!e.detail.shown) return;
+  if (e.detail.id === "playlist") playlistView.refresh();
+  if (e.detail.id === "history") historyView.refresh();
 }
 ```
 
@@ -12055,7 +12091,7 @@ function showPlaylistTab(tab) {
 
 Heure seule aujourd'hui, date et heure sinon.
 
-`app/ui/js/playlist.js` ligne 83
+`app/ui/js/playlist.js` ligne 80
 
 ```js
 function clockTime(secs) {
@@ -12069,7 +12105,7 @@ function clockTime(secs) {
 
 Reçoit les tampons et affiche celui du filtre choisi.
 
-`app/ui/js/playlist.js` ligne 90
+`app/ui/js/playlist.js` ligne 87
 
 ```js
 export function setHistory(h) {
@@ -12082,7 +12118,7 @@ export function setHistory(h) {
 
 Exporte la catégorie et la période choisies dans un fichier CSV.
 
-`app/ui/js/playlist.js` ligne 158
+`app/ui/js/playlist.js` ligne 155
 
 ```js
 async function exportHistory() {
@@ -13017,7 +13053,7 @@ async function pickDir() {
 
 Construit une ligne du filtre choisi à la demande de la liste virtuelle, avec le type du passage.
 
-`app/ui/js/playlist.js` ligne 96
+`app/ui/js/playlist.js` ligne 93
 
 ```js
 function historyRow(i) {
@@ -13039,7 +13075,7 @@ function historyRow(i) {
 
 Ouvre le choix de la catégorie et de la période, le mois en cours par défaut.
 
-`app/ui/js/playlist.js` ligne 140
+`app/ui/js/playlist.js` ligne 137
 
 ```js
 function openExportMenu(anchor) {
@@ -13378,7 +13414,7 @@ function renderClock(clock) {
 
 Mélanger, mélanger en espaçant les artistes, retirer les doublons.
 
-`app/ui/js/playlist.js` ligne 177
+`app/ui/js/playlist.js` ligne 174
 
 ```js
 function openShuffleMenu(anchor) {
@@ -13463,7 +13499,7 @@ export function setBlocked(list) {
 
 Demande l'emplacement du fichier M3U, nommé par défaut avec la date du jour.
 
-`app/ui/js/playlist.js` ligne 189
+`app/ui/js/playlist.js` ligne 186
 
 ```js
 async function saveM3u() {
@@ -14401,6 +14437,284 @@ async function installNow() {
 …
 ```
 
+### [UI-157] Panneaux et préréglages
+
+Liste des panneaux et dispositions de départ : A Antenne, B Préparation, C Live.
+
+`app/ui/js/layout.js` ligne 3
+
+```js
+const PANELS = ["playlist", "queue", "history", "chat", "voicefx", "soundfx"];
+```
+
+### [UI-158] Nettoyage d'une disposition
+
+Retire les panneaux inconnus ou en double, les groupes et colonnes vides ; borne les tailles et le nombre de colonnes.
+
+`app/ui/js/layout.js` ligne 50
+
+```js
+function normalize(l) {
+  const seen = new Set();
+  const cols = [];
+  for (const c of Array.isArray(l?.cols) ? l.cols : []) {
+    const groups = [];
+    for (const g of Array.isArray(c?.groups) ? c.groups : []) {
+      const panels = (Array.isArray(g?.panels) ? g.panels : []).filter((p) => PANELS.includes(p) && !seen.has(p) && seen.add(p));
+      if (!panels.length) continue;
+      groups.push({ h: num(g.h, 1, 0, 50), panels, active: panels.includes(g.active) ? g.active : panels[0] });
+    }
+    if (groups.length) cols.push({ w: num(c.w, 1, 0.05, 50), groups });
+  }
+…
+```
+
+### [UI-159] Sauvegarde de la disposition
+
+Enregistre les bureaux 400 ms après le dernier changement.
+
+`app/ui/js/layout.js` ligne 71
+
+```js
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    invoke("save_layout", { layout: JSON.stringify(state) }).catch((e) => toast("error", String(e)));
+  }, 400);
+}
+```
+
+### [UI-160] Rangement des panneaux
+
+Remet chaque panneau et ses outils dans la réserve avant un nouveau rendu.
+
+`app/ui/js/layout.js` ligne 79
+
+```js
+function park() {
+  const lot = $("#panel-park");
+  for (const [id, t] of tools) panelEl(id).prepend(t);
+  for (const p of $$("#dock .panel")) lot.append(p);
+}
+```
+
+### [UI-161] Rendu du bureau
+
+Construit les colonnes, séparateurs et groupes du bureau en cours.
+
+`app/ui/js/layout.js` ligne 86
+
+```js
+function render() {
+  park();
+  const dock = $("#dock");
+  dock.innerHTML = "";
+  const L = current();
+  L.cols.forEach((c, ci) => {
+    if (ci) dock.append(splitter("v", ci));
+    const col = el("div", "dcol");
+    col.style.flex = `${c.w} 1 0`;
+    c.groups.forEach((g, gi) => {
+      if (gi) col.append(splitter("h", ci, gi));
+      col.append(group(g, ci, gi));
+…
+```
+
+### [UI-162] Groupe de panneaux
+
+En-tête à onglets (ou outils seuls pour un panneau qui a son propre titre), outils du panneau actif et contenu ; l'en-tête sert de poignée de glisser.
+
+`app/ui/js/layout.js` ligne 111
+
+```js
+function group(g, ci, gi) {
+  const box = el("div", "pgroup");
+  box.style.flex = g.h ? `${g.h} 1 0` : "0 0 auto";
+  box.dataset.ci = ci;
+  box.dataset.gi = gi;
+  const head = el("div", "pg-head");
+  const tabbed = g.panels.length > 1 || !panelEl(g.active).hasAttribute("data-selfhead");
+  head.classList.toggle("tabbed", tabbed);
+  head.draggable = true;
+  head.addEventListener("dragstart", (e) => {
+    if (e.target.closest("button, select, input, label") && e.target !== head) return e.preventDefault();
+    startDrag(e, g.active);
+…
+```
+
+### [UI-163] Panneaux visibles
+
+Prévient les modules quand un panneau apparaît ou disparaît, puis signale le changement de disposition.
+
+`app/ui/js/layout.js` ligne 158
+
+```js
+function announce() {
+  const next = new Map(PANELS.map((id) => [id, false]));
+  for (const c of current().cols) for (const g of c.groups) next.set(g.active, true);
+  for (const [id, on] of next) {
+    if (shown.get(id) === on) continue;
+    document.dispatchEvent(new CustomEvent("blast:panel", { detail: { id, shown: on } }));
+  }
+  shown = next;
+  document.dispatchEvent(new CustomEvent("blast:layout"));
+}
+```
+
+### [UI-164] Séparateurs
+
+Redimensionne deux colonnes ou deux groupes voisins à la souris, avec une taille minimale.
+
+`app/ui/js/layout.js` ligne 172
+
+```js
+function splitter(kind, ci, gi) {
+  const s = el("div", `dsplit ${kind}`);
+  s.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    s.setPointerCapture(e.pointerId);
+    const L = current();
+    const dock = $("#dock");
+    if (kind === "v") {
+      const cols = $$(":scope > .dcol", dock);
+      const a = cols[ci - 1].getBoundingClientRect().width;
+      const b = cols[ci].getBoundingClientRect().width;
+      const total = L.cols[ci - 1].w + L.cols[ci].w;
+…
+```
+
+### [UI-165] Glisser un panneau
+
+Début et fin du glisser d'un onglet ou d'un en-tête.
+
+`app/ui/js/layout.js` ligne 232
+
+```js
+function startDrag(e, id) {
+  dragId = id;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("application/x-blast-panel", id);
+  document.body.classList.add("panel-dragging");
+}
+```
+
+### [UI-166] Zone de dépôt
+
+Selon la position : regrouper en onglets, nouvelle colonne à gauche ou à droite, ou nouveau groupe en dessous.
+
+`app/ui/js/layout.js` ligne 246
+
+```js
+function dropZone(e) {
+  const box = document.elementFromPoint(e.clientX, e.clientY)?.closest("#dock .pgroup");
+  const dock = $("#dock");
+  if (!box) {
+    if (!current().cols.length && dock.contains(document.elementFromPoint(e.clientX, e.clientY))) {
+      return { where: "first", rect: dock.getBoundingClientRect() };
+    }
+    return null;
+  }
+  const r = box.getBoundingClientRect();
+  const ci = Number(box.dataset.ci);
+  const gi = Number(box.dataset.gi);
+…
+```
+
+### [UI-167] Déplacer un panneau
+
+Insère le panneau à sa nouvelle place, le retire de l'ancienne et nettoie la disposition.
+
+`app/ui/js/layout.js` ligne 269
+
+```js
+function place(id, z) {
+  const L = current();
+  const token = "__drop__";
+  const neo = { h: 1, panels: [token], active: token };
+  if (z.where === "first") L.cols.push({ w: 1, groups: [neo] });
+  else if (z.where === "merge") {
+    const g = L.cols[z.ci].groups[z.gi];
+    g.panels.push(token);
+    g.active = token;
+  } else if (z.where === "below") L.cols[z.ci].groups.splice(z.gi + 1, 0, neo);
+  else {
+    const w = L.cols[z.ci].w;
+…
+```
+
+### [UI-168] Afficher ou masquer un panneau
+
+Masquer le retire du bureau ; l'afficher l'ajoute en nouvelle colonne, ou en onglet s'il y a déjà 4 colonnes.
+
+`app/ui/js/layout.js` ligne 296
+
+```js
+function hide(id) {
+  const L = current();
+  for (const c of L.cols) for (const g of c.groups) g.panels = g.panels.filter((p) => p !== id);
+  state.desks[state.desk] = normalize(L);
+}
+```
+
+### [UI-169] Changer de bureau
+
+Bascule sur A, B ou C (boutons ou Ctrl+1/2/3).
+
+`app/ui/js/layout.js` ligne 314
+
+```js
+export function switchDesk(desk) {
+  if (!DESKS.includes(desk) || desk === state.desk) return;
+  state.desk = desk;
+  render();
+  save();
+}
+```
+
+### [UI-170] Menu de disposition
+
+Cases des panneaux du bureau, réinitialisation du bureau et rappel des gestes.
+
+`app/ui/js/layout.js` ligne 322
+
+```js
+function openMenu(anchor) {
+  const menu = $("#layout-menu");
+  const placed = new Set(current().cols.flatMap((c) => c.groups.flatMap((g) => g.panels)));
+  menu.innerHTML = "";
+  const head = el("div", "lm-title");
+  head.textContent = `Bureau ${state.desk} · ${DESK_NAMES[state.desk]}`;
+  menu.append(head);
+  for (const id of PANELS) {
+    const row = el("label", "lm-row");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = placed.has(id);
+…
+```
+
+### [UI-171] Disposition enregistrée
+
+Recharge les bureaux sauvegardés au démarrage ; préréglages si la disposition est absente ou illisible.
+
+`app/ui/js/layout.js` ligne 366
+
+```js
+export function apply(saved) {
+  try {
+    const parsed = typeof saved === "string" ? JSON.parse(saved) : null;
+    if (parsed && typeof parsed === "object") {
+      state.desk = DESKS.includes(parsed.desk) ? parsed.desk : "A";
+      state.desks = {};
+      for (const d of DESKS) if (parsed.desks?.[d]) state.desks[d] = normalize(parsed.desks[d]);
+    }
+  } catch {
+    state = { desk: "A", desks: {} };
+  }
+  render();
+…
+```
+
 
 ## STY
 
@@ -14487,7 +14801,7 @@ Grille des platines, du mixeur et de la partie basse.
 
 Cadres, effet Rainbow, temps, barre de progression et zone de fondu.
 
-`app/ui/style.css` ligne 215
+`app/ui/style.css` ligne 212
 
 ```css
 @property --angle {
@@ -14501,7 +14815,7 @@ Cadres, effet Rainbow, temps, barre de progression et zone de fondu.
 
 Crossfader, fondu, préréglage antenne, vumètres et témoin CLIP.
 
-`app/ui/style.css` ligne 329
+`app/ui/style.css` ligne 326
 
 ```css
 .mixer {
@@ -14517,27 +14831,19 @@ Crossfader, fondu, préréglage antenne, vumètres et témoin CLIP.
 
 ### [STY-07] Playlist et historique
 
-Onglets, lignes, titres en attente, marqueurs de dépôt et historique.
+Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique.
 
-`app/ui/style.css` ligne 381
+`app/ui/style.css` ligne 378
 
 ```css
-.playlist {
-  position: relative;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
+.panel.drop-target { box-shadow: inset 0 0 0 2px var(--accent); }
 ```
 
 ### [STY-08] Glisser-déposer
 
 Étiquette qui suit le pointeur et curseur pendant le glisser.
 
-`app/ui/style.css` ligne 502
+`app/ui/style.css` ligne 488
 
 ```css
 .drag-ghost {
@@ -14559,7 +14865,7 @@ Onglets, lignes, titres en attente, marqueurs de dépôt et historique.
 
 Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
-`app/ui/style.css` ligne 521
+`app/ui/style.css` ligne 507
 
 ```css
 .fx { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -14569,7 +14875,7 @@ Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
 VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
-`app/ui/style.css` ligne 539
+`app/ui/style.css` ligne 525
 
 ```css
 .vfx-main { display: grid; grid-template-columns: 78px 1fr 60px; gap: 8px; height: 48px; }
@@ -14579,7 +14885,7 @@ VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
 Grille de pads, état de lecture et menu de pad.
 
-`app/ui/style.css` ligne 578
+`app/ui/style.css` ligne 564
 
 ```css
 .soundfx { flex: 1 0 196px; min-height: 196px; overflow: hidden; }
@@ -14589,7 +14895,7 @@ Grille de pads, état de lecture et menu de pad.
 
 Boutons matériels, scènes et sources audio.
 
-`app/ui/style.css` ligne 620
+`app/ui/style.css` ligne 606
 
 ```css
 .obs-status { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -14599,7 +14905,7 @@ Boutons matériels, scènes et sources audio.
 
 Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À propos.
 
-`app/ui/style.css` ligne 648
+`app/ui/style.css` ligne 634
 
 ```css
 .about-head { display: flex; flex-direction: column; gap: 4px; }
@@ -14609,7 +14915,7 @@ Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À pro
 
 Pile des notifications et notification de mise à jour.
 
-`app/ui/style.css` ligne 844
+`app/ui/style.css` ligne 830
 
 ```css
 .toasts { position: fixed; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -14619,7 +14925,7 @@ Pile des notifications et notification de mise à jour.
 
 Sortie audio et résumé de la diffusion.
 
-`app/ui/style.css` ligne 863
+`app/ui/style.css` ligne 849
 
 ```css
 .statusbar {
@@ -14637,7 +14943,7 @@ Sortie audio et résumé de la diffusion.
 
 Masque un élément quel que soit son style.
 
-`app/ui/style.css` ligne 898
+`app/ui/style.css` ligne 884
 
 ```css
 .hidden { display: none !important; }
@@ -14647,7 +14953,7 @@ Masque un élément quel que soit son style.
 
 Image de fond assombrie sous la page ; panneaux translucides qui floutent ce qui est derrière eux (backdrop-filter).
 
-`app/ui/style.css` ligne 874
+`app/ui/style.css` ligne 860
 
 ```css
 html.glass body {
@@ -14661,7 +14967,7 @@ html.glass body {
 
 Mise en page de l'onglet dans les Réglages : liste des serveurs, en-tête, tuiles, graphique, tableaux, formulaires, journal et barre d'enregistrement.
 
-`app/ui/style.css` ligne 753
+`app/ui/style.css` ligne 739
 
 ```css
 .tab-page.ice-tab { padding: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); overflow: hidden; }
@@ -14681,7 +14987,7 @@ Bouton « + » accolé à DIFFUSER et panneau de détail des sorties.
 
 Pastille de messages non lus, état, messages, plateformes, badges, dons, annonces, champ d'envoi et cartes de demandes.
 
-`app/ui/style.css` ligne 405
+`app/ui/style.css` ligne 393
 
 ```css
 .tab-badge { margin-left: 6px; min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0; line-height: 16px; display: inline-block; text-align: center; }
@@ -14691,7 +14997,7 @@ Pastille de messages non lus, état, messages, plateformes, badges, dons, annonc
 
 Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, valeur et VU-mètre fin.
 
-`app/ui/style.css` ligne 306
+`app/ui/style.css` ligne 303
 
 ```css
 .deck-level { display: grid; grid-template-columns: auto minmax(60px, 1fr) 62px minmax(80px, 1.2fr); align-items: center; gap: 8px; margin-top: 10px; }
@@ -14701,7 +15007,7 @@ Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, 
 
 Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrandissement plein écran.
 
-`app/ui/style.css` ligne 901
+`app/ui/style.css` ligne 887
 
 ```css
 .deck-id { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -14711,7 +15017,7 @@ Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrand
 
 Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitch n'est pas à 0 %.
 
-`app/ui/style.css` ligne 940
+`app/ui/style.css` ligne 926
 
 ```css
 .deck-pitch { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 210px; }
@@ -14721,7 +15027,7 @@ Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitc
 
 Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
-`app/ui/style.css` ligne 958
+`app/ui/style.css` ligne 944
 
 ```css
 .deck-head .cue-btn {
@@ -14737,6 +15043,26 @@ Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
   border: 1px solid var(--border);
   background: var(--panel-alt);
 …
+```
+
+### [STY-25] Bureaux et panneaux
+
+Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et menu de disposition.
+
+`app/ui/style.css` ligne 965
+
+```css
+.dock { display: flex; min-height: 0; min-width: 0; }
+```
+
+### [STY-26] Panneaux étroits
+
+Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
+
+`app/ui/style.css` ligne 1006
+
+```css
+.pg-body > .panel { container-type: inline-size; }
 ```
 
 
@@ -14778,7 +15104,7 @@ Logo, ON AIR, DIFFUSER, OBS, horloge, thème et réglages.
 
 Titre, temps, progression et commandes de la platine A.
 
-`app/ui/index.html` ligne 66
+`app/ui/index.html` ligne 73
 
 ```html
 <article class="deck" data-deck="A">
@@ -14790,7 +15116,7 @@ Titre, temps, progression et commandes de la platine A.
 
 Crossfader, fondu, auto-mix, préréglage antenne et vumètres.
 
-`app/ui/index.html` ligne 118
+`app/ui/index.html` ligne 125
 
 ```html
 <section class="mixer">
@@ -14805,7 +15131,7 @@ Crossfader, fondu, auto-mix, préréglage antenne et vumètres.
 
 Titre, temps, progression et commandes de la platine B.
 
-`app/ui/index.html` ligne 144
+`app/ui/index.html` ligne 151
 
 ```html
 <article class="deck" data-deck="B">
@@ -14813,30 +15139,30 @@ Titre, temps, progression et commandes de la platine B.
     <span class="deck-label">PLATINE B</span>
 ```
 
-### [HTM-06] Playlist et historique
+### [HTM-06] Panneau Playlist
 
-Barre d'outils, lignes de playlist et historique de diffusion.
+Outils (ajout, mélange, M3U, vider), en-tête et lignes de la playlist, aide quand elle est vide.
 
-`app/ui/index.html` ligne 198
+`app/ui/index.html` ligne 210
 
 ```html
-<section class="playlist" id="playlist">
-  <div class="playlist-bar">
-    <div class="fx-tabs ptabs">
-      <button class="fx-tab active" data-ptab="playlist">PLAYLIST</button>
-      <button class="fx-tab" data-ptab="history">HISTORIQUE</button>
-      <button class="fx-tab" data-ptab="chat">CHAT<span id="chat-unread" class="tab-badge hidden"></span></button>
+<section class="panel playlist" id="playlist" data-panel="playlist" data-title="Playlist">
+  <div class="ptools">
+    <span id="playlist-info" class="muted">0 titre</span>
+    <div class="spacer"></div>
+    <button id="add-files" class="btn small">+ Fichiers</button>
+    <button id="add-folder" class="btn small">+ Dossier</button>
 ```
 
 ### [HTM-07] Voice FX
 
 Préréglage de voix, VERROU, PARLER, ducking, curseurs et égaliseur.
 
-`app/ui/index.html` ligne 257
+`app/ui/index.html` ligne 295
 
 ```html
-<section class="fx voicefx" id="voicefx">
-  <div class="fx-head">
+<section class="panel fx voicefx" id="voicefx" data-panel="voicefx" data-title="Voice FX" data-selfhead>
+  <div class="fx-head ptools">
     <span class="fx-title" id="mic-name">VOICE FX</span>
     <label class="fx-select head-select" title="Effet appliqué à la voix"><select id="voice-preset"></select></label>
   </div>
@@ -14847,11 +15173,11 @@ Préréglage de voix, VERROU, PARLER, ducking, curseurs et égaliseur.
 
 Pads et panneau de pilotage d'OBS.
 
-`app/ui/index.html` ligne 297
+`app/ui/index.html` ligne 335
 
 ```html
-<section class="fx soundfx" id="soundfx">
-  <div class="fx-tabs">
+<section class="panel fx soundfx" id="soundfx" data-panel="soundfx" data-title="Sound FX" data-selfhead>
+  <div class="fx-tabs ptools">
     <button class="fx-tab active" data-fx="pads">SOUND FX</button>
     <button class="fx-tab" data-fx="jingles">JINGLES</button>
     <button class="fx-tab" data-fx="obs">AURA &middot; OBS</button>
@@ -14862,7 +15188,7 @@ Pads et panneau de pilotage d'OBS.
 
 Renommer, choisir un son, vider.
 
-`app/ui/index.html` ligne 351
+`app/ui/index.html` ligne 387
 
 ```html
 <div id="pad-menu" class="pad-menu hidden">
@@ -14877,7 +15203,7 @@ Renommer, choisir un son, vider.
 
 Sortie audio et résumé de diffusion.
 
-`app/ui/index.html` ligne 383
+`app/ui/index.html` ligne 419
 
 ```html
 <footer class="statusbar">
@@ -14892,7 +15218,7 @@ Sortie audio et résumé de diffusion.
 
 Fenêtre des réglages et ses onglets.
 
-`app/ui/index.html` ligne 391
+`app/ui/index.html` ligne 427
 
 ```html
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true">
@@ -14907,7 +15233,7 @@ Fenêtre des réglages et ses onglets.
 
 Liste et formulaire des sorties Icecast / Shoutcast.
 
-`app/ui/index.html` ligne 410
+`app/ui/index.html` ligne 446
 
 ```html
 <section class="tab-page" data-page="cast">
@@ -14922,7 +15248,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 463
+`app/ui/index.html` ligne 499
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -14937,7 +15263,7 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 519
+`app/ui/index.html` ligne 555
 
 ```html
 <section class="tab-page hidden" data-page="automation">
@@ -14952,7 +15278,7 @@ Règles de séparation et conservation de l'historique.
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 553
+`app/ui/index.html` ligne 589
 
 ```html
 <section class="tab-page hidden" data-page="audio">
@@ -14967,7 +15293,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 727
+`app/ui/index.html` ligne 763
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -14982,7 +15308,7 @@ Version, mises à jour et diagnostic.
 
 Dossier, relecture, volume, arrêt et grille des jingles.
 
-`app/ui/index.html` ligne 304
+`app/ui/index.html` ligne 342
 
 ```html
 <div class="fx-head" data-fxpage="jingles" hidden>
@@ -14997,10 +15323,10 @@ Dossier, relecture, volume, arrêt et grille des jingles.
 
 Tout, Morceaux, Jingles, Pubs.
 
-`app/ui/index.html` ligne 209
+`app/ui/index.html` ligne 253
 
 ```html
-<div class="hfilters" data-ppage="history" hidden>
+<div class="hfilters">
   <button class="chip-btn active" data-hfilter="all">Tout</button>
   <button class="chip-btn" data-hfilter="morceau">Morceaux</button>
   <button class="chip-btn" data-hfilter="jingle">Jingles</button>
@@ -15012,7 +15338,7 @@ Tout, Morceaux, Jingles, Pubs.
 
 Catégorie et période de l'export CSV de l'historique.
 
-`app/ui/index.html` ligne 359
+`app/ui/index.html` ligne 395
 
 ```html
 <div id="export-menu" class="pad-menu export-menu hidden">
@@ -15027,7 +15353,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 538
+`app/ui/index.html` ligne 574
 
 ```html
 <form class="form" id="categories-form">
@@ -15042,7 +15368,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 702
+`app/ui/index.html` ligne 738
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -15057,7 +15383,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 591
+`app/ui/index.html` ligne 627
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -15072,7 +15398,7 @@ Bibliothèque, catégories, grilles et planning de la semaine.
 
 Actions de mélange et de nettoyage de la playlist.
 
-`app/ui/index.html` ligne 376
+`app/ui/index.html` ligne 412
 
 ```html
 <div id="shuffle-menu" class="pad-menu shuffle-menu hidden">
@@ -15086,7 +15412,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 670
+`app/ui/index.html` ligne 706
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -15101,7 +15427,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Égaliseur micro et temps du ducking ; repliés sur une même ligne, une section ouverte prend toute la largeur.
 
-`app/ui/index.html` ligne 276
+`app/ui/index.html` ligne 314
 
 ```html
 <div class="vfx-more">
@@ -15116,7 +15442,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 756
+`app/ui/index.html` ligne 792
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -15131,7 +15457,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 764
+`app/ui/index.html` ligne 800
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -15146,7 +15472,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 777
+`app/ui/index.html` ligne 813
 
 ```html
 <header class="ice-head">
@@ -15161,7 +15487,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 799
+`app/ui/index.html` ligne 835
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -15176,7 +15502,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 826
+`app/ui/index.html` ligne 862
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -15191,7 +15517,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 891
+`app/ui/index.html` ligne 927
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -15206,7 +15532,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 942
+`app/ui/index.html` ligne 978
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -15221,7 +15547,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 959
+`app/ui/index.html` ligne 995
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -15236,7 +15562,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 972
+`app/ui/index.html` ligne 1008
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -15251,7 +15577,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1010
+`app/ui/index.html` ligne 1046
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -15266,22 +15592,17 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1038
+`app/ui/index.html` ligne 1074
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
-
-<div id="toasts" class="toasts"></div>
-<div id="ghost" class="drag-ghost"></div>
-
-<script type="module" src="js/main.js"></script>
 ```
 
 ### [HTM-37] Panneau de diffusion
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1025
+`app/ui/index.html` ligne 1061
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -15296,10 +15617,10 @@ Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et bo
 
 Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'historique.
 
-`app/ui/index.html` ligne 235
+`app/ui/index.html` ligne 279
 
 ```html
-<div class="chat-page" data-ppage="chat" hidden>
+<div class="chat-page">
   <div class="chat-main">
     <div class="chat-log" id="chat-log"></div>
     <form class="chat-form" id="chat-form" autocomplete="off">
@@ -15311,7 +15632,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 482
+`app/ui/index.html` ligne 518
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -15326,7 +15647,7 @@ Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifi
 
 Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine A.
 
-`app/ui/index.html` ligne 105
+`app/ui/index.html` ligne 112
 
 ```html
 <div class="deck-level">
@@ -15341,7 +15662,7 @@ Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine A.
 
 Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine B.
 
-`app/ui/index.html` ligne 183
+`app/ui/index.html` ligne 190
 
 ```html
 <div class="deck-level">
@@ -15356,7 +15677,7 @@ Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine B.
 
 Pochette, titre, artiste et format du titre chargé sur la platine A.
 
-`app/ui/index.html` ligne 74
+`app/ui/index.html` ligne 81
 
 ```html
 <div class="deck-id">
@@ -15371,7 +15692,7 @@ Pochette, titre, artiste et format du titre chargé sur la platine A.
 
 Pochette, titre, artiste et format du titre chargé sur la platine B.
 
-`app/ui/index.html` ligne 152
+`app/ui/index.html` ligne 159
 
 ```html
 <div class="deck-id">
@@ -15386,7 +15707,7 @@ Pochette, titre, artiste et format du titre chargé sur la platine B.
 
 Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
-`app/ui/index.html` ligne 98
+`app/ui/index.html` ligne 105
 
 ```html
   <div class="deck-pitch" title="Pitch : accélère ou ralentit le titre (vitesse et tonalité ensemble, comme une platine vinyle). Double-clic ou clic sur la valeur : 0 %">
@@ -15401,7 +15722,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
-`app/ui/index.html` ligne 176
+`app/ui/index.html` ligne 183
 
 ```html
   <div class="deck-pitch" title="Pitch : accélère ou ralentit le titre (vitesse et tonalité ensemble, comme une platine vinyle). Double-clic ou clic sur la valeur : 0 %">
@@ -15416,7 +15737,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 577
+`app/ui/index.html` ligne 613
 
 ```html
   <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -15431,7 +15752,7 @@ Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie 
 
 Bouton de pré-écoute de la platine A.
 
-`app/ui/index.html` ligne 70
+`app/ui/index.html` ligne 77
 
 ```html
   <button type="button" class="cue-btn" title="Pré-écoute (CUE) de la platine A : l'entendre au casque sans l'envoyer à l'antenne"><svg class="ico"><use href="#i-cue"/></svg>CUE</button>
@@ -15443,7 +15764,7 @@ Bouton de pré-écoute de la platine A.
 
 Bouton de pré-écoute de la platine B.
 
-`app/ui/index.html` ligne 148
+`app/ui/index.html` ligne 155
 
 ```html
   <button type="button" class="cue-btn" title="Pré-écoute (CUE) de la platine B : l'entendre au casque sans l'envoyer à l'antenne"><svg class="ico"><use href="#i-cue"/></svg>CUE</button>
@@ -15455,7 +15776,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 736
+`app/ui/index.html` ligne 772
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -15464,4 +15785,97 @@ Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (
 <div class="form-actions">
   <button type="button" class="btn ghost small" id="about-repo">Projet sur GitHub</button>
   <span class="spacer"></span>
+```
+
+### [HTM-50] Zone des panneaux
+
+Partie basse de l'écran où les panneaux sont rangés en colonnes et en onglets selon le bureau.
+
+`app/ui/index.html` ligne 204
+
+```html
+  <section class="bottom dock" id="dock"></section>
+</main>
+```
+
+### [HTM-51] Réserve des panneaux
+
+Panneaux pas encore placés ou masqués sur le bureau en cours.
+
+`app/ui/index.html` ligne 208
+
+```html
+<div id="panel-park" hidden>
+```
+
+### [HTM-52] Panneau À suivre
+
+File des titres qui passent avant la playlist : outils, en-tête, lignes, aide quand elle est vide.
+
+`app/ui/index.html` ligne 232
+
+```html
+<section class="panel queue" id="queue" data-panel="queue" data-title="À suivre">
+  <div class="ptools">
+    <span id="queue-info" class="muted">vide</span>
+    <div class="spacer"></div>
+    <button id="queue-clear" class="btn ghost small">Vider</button>
+  </div>
+```
+
+### [HTM-53] Panneau Historique
+
+Filtres, export, effacement et lignes de l'historique de diffusion.
+
+`app/ui/index.html` ligne 249
+
+```html
+<section class="panel history" id="history" data-panel="history" data-title="Historique">
+  <div class="ptools">
+    <span id="history-info" class="muted"></span>
+```
+
+### [HTM-54] Panneau Chat
+
+État de la connexion, réglages, messages, saisie et demandes des viewers ; pastille des messages non lus.
+
+`app/ui/index.html` ligne 270
+
+```html
+<section class="panel chat" id="chat" data-panel="chat" data-title="Chat" data-badge="chat-unread">
+  <span id="chat-unread" class="tab-badge hidden"></span>
+  <div class="ptools">
+    <span id="chat-info" class="chat-info"><span class="dot" id="chat-dot"></span><span id="chat-status">Twitch</span></span>
+    <div class="spacer"></div>
+    <button id="chat-settings" class="btn ghost small">Réglages…</button>
+```
+
+### [HTM-55] Choix du bureau
+
+Boutons A, B, C et menu de disposition dans la barre du haut.
+
+`app/ui/index.html` ligne 52
+
+```html
+<div class="desks" id="desks" title="Bureaux : Ctrl+1, Ctrl+2, Ctrl+3">
+  <button type="button" class="desk-btn" data-desk="A" title="Bureau A · Antenne (Ctrl+1)">A</button>
+  <button type="button" class="desk-btn" data-desk="B" title="Bureau B · Préparation (Ctrl+2)">B</button>
+  <button type="button" class="desk-btn" data-desk="C" title="Bureau C · Live (Ctrl+3)">C</button>
+  <button type="button" class="desk-btn desk-menu" id="layout-btn" title="Disposition du bureau : panneaux affichés, réinitialisation">&#8942;</button>
+</div>
+```
+
+### [HTM-56] Menu et repère de disposition
+
+Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
+
+`app/ui/index.html` ligne 1077
+
+```html
+<div id="layout-menu" class="layout-menu" hidden></div>
+<div id="dock-hint" class="dock-hint" hidden></div>
+<div id="toasts" class="toasts"></div>
+<div id="ghost" class="drag-ghost"></div>
+
+<script type="module" src="js/main.js"></script>
 ```

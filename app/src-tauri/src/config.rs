@@ -291,6 +291,16 @@ pub struct AppConfig {
     pub rotation: blast_library::Rotation,
     pub icecast: IcecastSettings,
     pub chat: ChatSettings,
+    pub layout: Option<String>,
+}
+
+// [CFG-18]
+pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
+
+// [CFG-19]
+pub fn valid_layout(json: &str) -> bool {
+    json.len() <= LAYOUT_MAX_BYTES
+        && serde_json::from_str::<serde_json::Value>(json).is_ok_and(|v| v.is_object())
 }
 
 // [CFG-09]
@@ -327,6 +337,23 @@ pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_reasonable_json_objects_are_kept_as_layouts() {
+        assert!(valid_layout(r#"{"desk":"B","desks":{}}"#));
+        assert!(!valid_layout("[1,2]"));
+        assert!(!valid_layout("pas du json"));
+        assert!(!valid_layout(&format!(
+            r#"{{"x":"{}"}}"#,
+            "a".repeat(LAYOUT_MAX_BYTES)
+        )));
+        let cfg = AppConfig {
+            layout: Some(r#"{"desk":"C"}"#.into()),
+            ..AppConfig::default()
+        };
+        let back: AppConfig = toml::from_str(&toml::to_string(&cfg).unwrap()).unwrap();
+        assert_eq!(back.layout, cfg.layout);
+    }
+
     #[test]
     fn full_config_survives_a_toml_round_trip() {
         let mut cfg = super::AppConfig::default();

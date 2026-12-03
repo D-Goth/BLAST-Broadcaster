@@ -197,8 +197,9 @@ export function onEvent(e) {
 }
 
 export function init() {
-  document.addEventListener("blast:ptab", (e) => {
-    visible = e.detail === "chat";
+  document.addEventListener("blast:panel", (e) => {
+    if (e.detail.id !== "chat") return;
+    visible = e.detail.shown;
     if (visible) {
       unread = 0;
       renderUnread();

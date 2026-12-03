@@ -1539,8 +1539,8 @@ titre = "Affichage de la playlist"
 definition = "Lignes, titres en attente, fichiers illisibles et durée totale."
 
 [codes.UI-27]
-titre = "Onglets playlist"
-definition = "Bascule entre PLAYLIST et HISTORIQUE."
+titre = "Panneau affiché"
+definition = "Rafraîchit la playlist ou l'historique quand son panneau devient visible."
 
 [codes.UI-28]
 titre = "Heure d'un passage"
@@ -1772,7 +1772,7 @@ definition = "Crossfader, fondu, préréglage antenne, vumètres et témoin CLIP
 
 [codes.STY-07]
 titre = "Playlist et historique"
-definition = "Onglets, lignes, titres en attente, marqueurs de dépôt et historique."
+definition = "Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique."
 
 [codes.STY-08]
 titre = "Glisser-déposer"
@@ -1831,8 +1831,8 @@ titre = "Platine B"
 definition = "Titre, temps, progression et commandes de la platine B."
 
 [codes.HTM-06]
-titre = "Playlist et historique"
-definition = "Barre d'outils, lignes de playlist et historique de diffusion."
+titre = "Panneau Playlist"
+definition = "Outils (ajout, mélange, M3U, vider), en-tête et lignes de la playlist, aide quand elle est vide."
 
 [codes.HTM-07]
 titre = "Voice FX"
@@ -3478,3 +3478,111 @@ definition = "Bandeau de progression unique, mis à jour pendant le télécharge
 [codes.UI-156]
 titre = "Lancer la mise à jour"
 definition = "Bouton « Installer et redémarrer » du bandeau ou des réglages ; affiche le refus ou l'erreur éventuelle."
+
+[codes.APP-51]
+titre = "Enregistrer la disposition"
+definition = "Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification."
+
+[codes.CFG-18]
+titre = "Taille maximale d'une disposition"
+definition = "Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko."
+
+[codes.CFG-19]
+titre = "Disposition valide"
+definition = "Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés."
+
+[codes.HTM-50]
+titre = "Zone des panneaux"
+definition = "Partie basse de l'écran où les panneaux sont rangés en colonnes et en onglets selon le bureau."
+
+[codes.HTM-51]
+titre = "Réserve des panneaux"
+definition = "Panneaux pas encore placés ou masqués sur le bureau en cours."
+
+[codes.HTM-52]
+titre = "Panneau À suivre"
+definition = "File des titres qui passent avant la playlist : outils, en-tête, lignes, aide quand elle est vide."
+
+[codes.HTM-53]
+titre = "Panneau Historique"
+definition = "Filtres, export, effacement et lignes de l'historique de diffusion."
+
+[codes.HTM-54]
+titre = "Panneau Chat"
+definition = "État de la connexion, réglages, messages, saisie et demandes des viewers ; pastille des messages non lus."
+
+[codes.HTM-55]
+titre = "Choix du bureau"
+definition = "Boutons A, B, C et menu de disposition dans la barre du haut."
+
+[codes.HTM-56]
+titre = "Menu et repère de disposition"
+definition = "Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet."
+
+[codes.STY-25]
+titre = "Bureaux et panneaux"
+definition = "Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et menu de disposition."
+
+[codes.STY-26]
+titre = "Panneaux étroits"
+definition = "Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau."
+
+[codes.UI-157]
+titre = "Panneaux et préréglages"
+definition = "Liste des panneaux et dispositions de départ : A Antenne, B Préparation, C Live."
+
+[codes.UI-158]
+titre = "Nettoyage d'une disposition"
+definition = "Retire les panneaux inconnus ou en double, les groupes et colonnes vides ; borne les tailles et le nombre de colonnes."
+
+[codes.UI-159]
+titre = "Sauvegarde de la disposition"
+definition = "Enregistre les bureaux 400 ms après le dernier changement."
+
+[codes.UI-160]
+titre = "Rangement des panneaux"
+definition = "Remet chaque panneau et ses outils dans la réserve avant un nouveau rendu."
+
+[codes.UI-161]
+titre = "Rendu du bureau"
+definition = "Construit les colonnes, séparateurs et groupes du bureau en cours."
+
+[codes.UI-162]
+titre = "Groupe de panneaux"
+definition = "En-tête à onglets (ou outils seuls pour un panneau qui a son propre titre), outils du panneau actif et contenu ; l'en-tête sert de poignée de glisser."
+
+[codes.UI-163]
+titre = "Panneaux visibles"
+definition = "Prévient les modules quand un panneau apparaît ou disparaît, puis signale le changement de disposition."
+
+[codes.UI-164]
+titre = "Séparateurs"
+definition = "Redimensionne deux colonnes ou deux groupes voisins à la souris, avec une taille minimale."
+
+[codes.UI-165]
+titre = "Glisser un panneau"
+definition = "Début et fin du glisser d'un onglet ou d'un en-tête."
+
+[codes.UI-166]
+titre = "Zone de dépôt"
+definition = "Selon la position : regrouper en onglets, nouvelle colonne à gauche ou à droite, ou nouveau groupe en dessous."
+
+[codes.UI-167]
+titre = "Déplacer un panneau"
+definition = "Insère le panneau à sa nouvelle place, le retire de l'ancienne et nettoie la disposition."
+
+[codes.UI-168]
+titre = "Afficher ou masquer un panneau"
+definition = "Masquer le retire du bureau ; l'afficher l'ajoute en nouvelle colonne, ou en onglet s'il y a déjà 4 colonnes."
+
+[codes.UI-169]
+titre = "Changer de bureau"
+definition = "Bascule sur A, B ou C (boutons ou Ctrl+1/2/3)."
+
+[codes.UI-170]
+titre = "Menu de disposition"
+definition = "Cases des panneaux du bureau, réinitialisation du bureau et rappel des gestes."
+
+[codes.UI-171]
+titre = "Disposition enregistrée"
+definition = "Recharge les bureaux sauvegardés au démarrage ; préréglages si la disposition est absente ou illisible."
