@@ -54,6 +54,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let _ = tx.send(controller::UiCommand::AddPaths {
             paths: files,
             index: None,
+            queue: false,
         });
     }
     let data_dir = db_path

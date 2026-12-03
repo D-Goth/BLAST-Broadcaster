@@ -79,7 +79,15 @@ pub enum UiCommand {
     AddPaths {
         paths: Vec<PathBuf>,
         index: Option<usize>,
+        #[serde(default)]
+        queue: bool,
     },
+    Transfer {
+        id: u64,
+        to_queue: bool,
+        index: Option<usize>,
+    },
+    QueueClear,
     LoadPaths {
         deck: Deck,
         paths: Vec<PathBuf>,

@@ -2,14 +2,20 @@ use std::path::PathBuf;
 use std::thread;
 
 use super::commands::Deck;
-use super::views::{BlockedView, PlaylistView, EV_BLOCKED, EV_PLAYLIST};
+use super::views::{BlockedView, PlaylistView, EV_BLOCKED, EV_PLAYLIST, EV_UPNEXT};
 use super::{now_secs, Controller, Work};
 use crate::journal;
 use crate::playlist::{self, Entry};
 
 impl Controller {
     // [CTL-105]
-    pub(super) fn scan(&self, paths: Vec<PathBuf>, index: Option<usize>, to_deck: Option<Deck>) {
+    pub(super) fn scan(
+        &self,
+        paths: Vec<PathBuf>,
+        index: Option<usize>,
+        to_deck: Option<Deck>,
+        upnext: bool,
+    ) {
         let tx = self.work_tx.clone();
         let cats = self.categories.clone();
         thread::spawn(move || {
@@ -22,6 +28,7 @@ impl Controller {
                 entries,
                 index,
                 to_deck,
+                upnext,
             });
         });
     }
@@ -32,6 +39,7 @@ impl Controller {
         mut entries: Vec<Entry>,
         index: Option<usize>,
         to_deck: Option<Deck>,
+        upnext: bool,
     ) {
         if entries.is_empty() {
             self.notice("warn", "Aucun fichier audio trouvé.");
@@ -64,7 +72,11 @@ impl Controller {
             }
         }
         if !entries.is_empty() {
-            self.playlist.insert(entries, index);
+            if upnext {
+                self.upnext.insert(entries, index);
+            } else {
+                self.playlist.insert(entries, index);
+            }
         }
         if errors > 0 {
             self.notice(
@@ -132,7 +144,28 @@ impl Controller {
         self.emit(EV_BLOCKED, &BlockedView { blocked });
     }
 
+    // [CTL-196]
+    pub(super) fn transfer(&mut self, id: u64, to_queue: bool, index: Option<usize>) {
+        let (from, to) = if to_queue {
+            (&mut self.playlist, &mut self.upnext)
+        } else {
+            (&mut self.upnext, &mut self.playlist)
+        };
+        if let Some(e) = from.remove(id) {
+            to.insert(vec![e], index);
+            self.emit_playlist();
+            self.fill_automix();
+        }
+    }
+
     pub(super) fn emit_playlist(&self) {
+        self.emit(
+            EV_UPNEXT,
+            &PlaylistView {
+                entries: self.upnext.entries(),
+                total: self.upnext.total_secs(),
+            },
+        );
         self.queue.mark();
         let now = now_secs();
         let entries: Vec<Entry> = self

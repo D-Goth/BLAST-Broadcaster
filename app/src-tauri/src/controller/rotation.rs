@@ -259,7 +259,8 @@ impl Controller {
             }
         }
         let mut added = Vec::new();
-        while self.playlist.entries().len() + added.len() < LOOKAHEAD {
+        while self.upnext.entries().len() + self.playlist.entries().len() + added.len() < LOOKAHEAD
+        {
             let next = if clock.program {
                 let tag = SlotTag {
                     name: clock.name.clone(),
@@ -281,7 +282,7 @@ impl Controller {
         if added.is_empty() {
             return false;
         }
-        self.playlist.insert(added, None);
+        self.upnext.insert(added, None);
         true
     }
 
@@ -384,6 +385,7 @@ impl Controller {
             .playlist
             .entries()
             .iter()
+            .chain(self.upnext.entries())
             .chain(pending)
             .map(|e| e.path.clone())
             .chain(self.decks.iter().filter_map(|d| d.meta.path.clone()))
@@ -392,6 +394,7 @@ impl Controller {
             .playlist
             .entries()
             .iter()
+            .chain(self.upnext.entries())
             .chain(pending)
             .filter(|e| e.kind == Kind::Morceau && !e.artist.trim().is_empty())
             .map(|e| e.artist.trim().to_lowercase())

@@ -26,6 +26,7 @@ function playlistRow(i) {
     <span class="actions">
       <button class="btn ghost a" data-load="A" title="Charger dans la platine A">A</button>
       <button class="btn ghost b" data-load="B" title="Charger dans la platine B">B</button>
+      <button class="btn ghost" data-enqueue title="Ajouter à la file À suivre">&#8594;</button>
       <button class="btn ghost" data-remove title="Retirer de la playlist">&#10005;</button>
     </span>`;
   $(".title", row).textContent = e.title;
@@ -211,6 +212,7 @@ export function init() {
     if (!btn) return;
     const id = Number(btn.closest(".row").dataset.id);
     if (btn.dataset.load) send({ type: "load_entry", id, deck: btn.dataset.load });
+    else if ("enqueue" in btn.dataset) send({ type: "transfer", id, to_queue: true, index: null });
     else if ("remove" in btn.dataset) send({ type: "remove", id });
   });
   $("#shuffle").addEventListener("click", (e) => openShuffleMenu(e.currentTarget));
