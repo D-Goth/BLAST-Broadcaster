@@ -1,4 +1,6 @@
 import { $, $$, S, send, invoke, toast, pickAudio } from "./core.js";
+import { padKeyLabel, startCapture } from "./shortcuts.js";
+import { openSettings } from "./settings.js";
 
 // [UI-60]
 export const PADS_PER_PAGE = 12;
@@ -8,6 +10,7 @@ let menuPad = null;
 
 const padAt = (index) => pads.pads.find((x) => x.index === index);
 export const currentPage = () => page;
+export const padList = () => pads.pads.filter((p) => p.path);
 
 function padColor(i) {
   const palette = ["var(--accent)", "var(--deck-b)", "var(--meter-mid)", "var(--meter-low)"];
@@ -26,7 +29,7 @@ function padButton(index, k) {
   label.textContent = p ? p.name : "+";
   const key = document.createElement("span");
   key.className = "key";
-  key.textContent = `F${k + 1}`;
+  key.textContent = padKeyLabel(index);
   el.append(label, key);
   return el;
 }
@@ -89,6 +92,7 @@ function openPadMenu(e, index) {
   $("#pad-name").value = p ? p.name : "";
   $("#pad-rename").disabled = !p;
   $("#pad-clear").disabled = !p;
+  $("#pad-shortcut").disabled = !p;
   const menu = $("#pad-menu");
   menu.classList.remove("hidden");
   const r = menu.getBoundingClientRect();
@@ -145,6 +149,13 @@ export function init() {
     closePadMenu();
     invoke("clear_pad", { index }).catch((err) => toast("error", String(err)));
   });
+  $("#pad-shortcut").addEventListener("click", async () => {
+    const index = menuPad;
+    closePadMenu();
+    await openSettings("shortcuts");
+    startCapture(`pad:${index}`, true);
+  });
+  document.addEventListener("blast:shortcuts", renderPads);
   $("#pad-prev").addEventListener("click", () => turnPage(-1));
   $("#pad-next").addEventListener("click", () => turnPage(1));
   $("#sfx-stop").addEventListener("click", () => send({ type: "pad_stop_all" }));

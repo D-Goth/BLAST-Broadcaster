@@ -34,18 +34,19 @@ ne pas le modifier à la main.
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 51 |
-| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 19 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 54 |
+| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 24 |
 | [`SEC`](#sec) | Mots de passe dans le trousseau du système | 9 |
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 30 |
 | [`JRN`](#jrn) | Journal de diagnostic (blast.log) | 8 |
-| [`UPD`](#upd) | Vérification des mises à jour sur GitHub | 11 |
+| [`UPD`](#upd) | Vérification et installation des mises à jour | 11 |
 | [`PL`](#pl) | Playlist côté application | 24 |
+| [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 187 |
-| [`UI`](#ui) | Interface : modules JavaScript | 172 |
-| [`STY`](#sty) | Interface : feuille de style | 27 |
-| [`HTM`](#htm) | Interface : structure de la page | 56 |
+| [`UI`](#ui) | Interface : modules JavaScript | 181 |
+| [`STY`](#sty) | Interface : feuille de style | 28 |
+| [`HTM`](#htm) | Interface : structure de la page | 57 |
 
 ## CORE
 
@@ -5418,7 +5419,7 @@ Démarrage de l'application et commandes Tauri
 
 Ouvre le journal, charge les réglages, lance le contrôleur et ajoute les fichiers passés en argument.
 
-`app/src-tauri/src/main.rs` ligne 18
+`app/src-tauri/src/main.rs` ligne 19
 
 ```rust
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -5440,21 +5441,21 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 Construit l'application Tauri, déclare les commandes et journalise un arrêt anormal.
 
-`app/src-tauri/src/main.rs` ligne 80
+`app/src-tauri/src/main.rs` ligne 86
 
 ```rust
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkeys::on_shortcut)
+                .build(),
+        )
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             api::blast,
-            api::themes,
-            api::themes_dir,
-            api::get_settings,
-            api::save_output,
-            api::delete_output,
 …
 ```
 
@@ -5516,7 +5517,7 @@ pub struct SettingsView {
 
 Construit la vue des réglages, enregistre une modification puis la transmet au contrôleur, range un mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 68
+`app/src-tauri/src/api.rs` ligne 69
 
 ```rust
 impl App {
@@ -5538,7 +5539,7 @@ impl App {
 
 Transmet une commande de l'interface au contrôleur.
 
-`app/src-tauri/src/api.rs` ligne 133
+`app/src-tauri/src/api.rs` ligne 146
 
 ```rust
 #[tauri::command]
@@ -5551,7 +5552,7 @@ pub fn blast(state: tauri::State<'_, App>, cmd: UiCommand) -> Result<(), String>
 
 Liste les thèmes intégrés et ceux de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 139
+`app/src-tauri/src/api.rs` ligne 152
 
 ```rust
 #[tauri::command]
@@ -5565,7 +5566,7 @@ pub fn themes(app: tauri::AppHandle) -> Vec<serde_json::Value> {
 
 Crée et renvoie le dossier des thèmes de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 146
+`app/src-tauri/src/api.rs` ligne 159
 
 ```rust
 #[tauri::command]
@@ -5580,7 +5581,7 @@ pub fn themes_dir(app: tauri::AppHandle) -> Option<String> {
 
 Renvoie la vue des réglages.
 
-`app/src-tauri/src/api.rs` ligne 154
+`app/src-tauri/src/api.rs` ligne 167
 
 ```rust
 #[tauri::command]
@@ -5593,7 +5594,7 @@ pub fn get_settings(state: tauri::State<'_, App>) -> SettingsView {
 
 Valide et enregistre une sortie, range son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 160
+`app/src-tauri/src/api.rs` ligne 173
 
 ```rust
 #[tauri::command]
@@ -5615,7 +5616,7 @@ pub fn save_output(
 
 Supprime une sortie et son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 186
+`app/src-tauri/src/api.rs` ligne 199
 
 ```rust
 #[tauri::command]
@@ -5630,7 +5631,7 @@ pub fn delete_output(state: tauri::State<'_, App>, id: String) -> Result<Setting
 
 Teste une sortie sans l'enregistrer.
 
-`app/src-tauri/src/api.rs` ligne 194
+`app/src-tauri/src/api.rs` ligne 207
 
 ```rust
 #[tauri::command]
@@ -5652,7 +5653,7 @@ pub async fn test_output(
 
 Enregistre les réglages OBS et leur mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 213
+`app/src-tauri/src/api.rs` ligne 226
 
 ```rust
 #[tauri::command]
@@ -5674,7 +5675,7 @@ pub fn save_aura(
 
 Teste la connexion à OBS.
 
-`app/src-tauri/src/api.rs` ligne 287
+`app/src-tauri/src/api.rs` ligne 300
 
 ```rust
 #[tauri::command]
@@ -5696,7 +5697,7 @@ pub async fn test_aura(
 
 Enregistre la sortie audio, prise en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 317
+`app/src-tauri/src/api.rs` ligne 330
 
 ```rust
 #[tauri::command]
@@ -5718,7 +5719,7 @@ pub fn save_audio(
 
 Enregistre les réglages de Voice FX en conservant le choix du micro.
 
-`app/src-tauri/src/api.rs` ligne 335
+`app/src-tauri/src/api.rs` ligne 348
 
 ```rust
 #[tauri::command]
@@ -5740,7 +5741,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
 
 Enregistre le micro et son activation, pris en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 352
+`app/src-tauri/src/api.rs` ligne 365
 
 ```rust
 #[tauri::command]
@@ -5762,7 +5763,7 @@ pub fn save_input(
 
 Affecte un son à un pad.
 
-`app/src-tauri/src/api.rs` ligne 369
+`app/src-tauri/src/api.rs` ligne 382
 
 ```rust
 #[tauri::command]
@@ -5784,7 +5785,7 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
 
 Vide un pad.
 
-`app/src-tauri/src/api.rs` ligne 393
+`app/src-tauri/src/api.rs` ligne 406
 
 ```rust
 #[tauri::command]
@@ -5797,7 +5798,7 @@ pub fn clear_pad(state: tauri::State<'_, App>, index: u16) -> Result<(), String>
 
 Enregistre le volume de la Sound FX.
 
-`app/src-tauri/src/api.rs` ligne 399
+`app/src-tauri/src/api.rs` ligne 412
 
 ```rust
 #[tauri::command]
@@ -5810,7 +5811,7 @@ pub fn save_sfx_volume(state: tauri::State<'_, App>, volume_db: f32) -> Result<(
 
 Choisit le préréglage du traitement antenne.
 
-`app/src-tauri/src/api.rs` ligne 405
+`app/src-tauri/src/api.rs` ligne 418
 
 ```rust
 #[tauri::command]
@@ -5829,7 +5830,7 @@ pub fn save_master_preset(state: tauri::State<'_, App>, preset: String) -> Resul
 
 Enregistre les règles de séparation et la durée de conservation.
 
-`app/src-tauri/src/api.rs` ligne 417
+`app/src-tauri/src/api.rs` ligne 430
 
 ```rust
 #[tauri::command]
@@ -5851,7 +5852,7 @@ pub fn save_automation(
 
 Exporte en CSV l'historique complet de la base, filtré par catégorie et par période.
 
-`app/src-tauri/src/api.rs` ligne 474
+`app/src-tauri/src/api.rs` ligne 487
 
 ```rust
 #[tauri::command]
@@ -5873,7 +5874,7 @@ pub fn export_history(
 
 Version, dépôt, journal, dossier de réglages et préférences de mise à jour.
 
-`app/src-tauri/src/api.rs` ligne 508
+`app/src-tauri/src/api.rs` ligne 521
 
 ```rust
 #[derive(Serialize)]
@@ -5893,7 +5894,7 @@ pub struct AppInfo {
 
 Renvoie les informations de l'onglet À propos.
 
-`app/src-tauri/src/api.rs` ligne 521
+`app/src-tauri/src/api.rs` ligne 534
 
 ```rust
 #[tauri::command]
@@ -5915,7 +5916,7 @@ pub fn app_info(state: tauri::State<'_, App>) -> AppInfo {
 
 Interroge GitHub ; au démarrage, ne signale que les versions plus récentes et non ignorées.
 
-`app/src-tauri/src/api.rs` ligne 541
+`app/src-tauri/src/api.rs` ligne 554
 
 ```rust
 #[tauri::command]
@@ -5937,7 +5938,7 @@ pub async fn check_update(
 
 Enregistre la vérification au démarrage et la version ignorée.
 
-`app/src-tauri/src/api.rs` ligne 652
+`app/src-tauri/src/api.rs` ligne 704
 
 ```rust
 #[tauri::command]
@@ -5959,7 +5960,7 @@ pub fn save_updates(
 
 Ouvre dans le navigateur un lien du dépôt GitHub, et seulement celui-ci.
 
-`app/src-tauri/src/api.rs` ligne 669
+`app/src-tauri/src/api.rs` ligne 721
 
 ```rust
 #[tauri::command]
@@ -5976,7 +5977,7 @@ pub fn open_link(url: String) -> Result<(), String> {
 
 Ouvre le dossier du journal ou des réglages.
 
-`app/src-tauri/src/api.rs` ligne 679
+`app/src-tauri/src/api.rs` ligne 731
 
 ```rust
 #[tauri::command]
@@ -5996,7 +5997,7 @@ pub fn open_folder(state: tauri::State<'_, App>, which: String) -> Result<(), St
 
 Enregistre les mots-clés de dossier des jingles et des pubs ; la playlist est reclassée aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 432
+`app/src-tauri/src/api.rs` ligne 445
 
 ```rust
 #[tauri::command]
@@ -6018,7 +6019,7 @@ pub fn save_categories(
 
 Enregistre le dossier des jingles (vérifié) et leur volume.
 
-`app/src-tauri/src/api.rs` ligne 452
+`app/src-tauri/src/api.rs` ligne 465
 
 ```rust
 #[tauri::command]
@@ -6040,7 +6041,7 @@ pub fn save_jingles(
 
 JPEG, PNG, WebP et AVIF.
 
-`app/src-tauri/src/api.rs` ligne 692
+`app/src-tauri/src/api.rs` ligne 744
 
 ```rust
 const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
@@ -6050,7 +6051,7 @@ const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 40 Mo.
 
-`app/src-tauri/src/api.rs` ligne 694
+`app/src-tauri/src/api.rs` ligne 746
 
 ```rust
 const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
@@ -6060,7 +6061,7 @@ const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
 
 Réglages du verre dépoli et chemin de l'image de fond copiée.
 
-`app/src-tauri/src/api.rs` ligne 697
+`app/src-tauri/src/api.rs` ligne 749
 
 ```rust
 #[derive(Serialize)]
@@ -6074,7 +6075,7 @@ pub struct AppearanceView {
 
 Lit les réglages et vérifie que l'image de fond existe encore ; gère le dossier de BLAST où l'image est copiée et le ménage des anciennes images.
 
-`app/src-tauri/src/api.rs` ligne 712
+`app/src-tauri/src/api.rs` ligne 764
 
 ```rust
 fn appearance_view(&self) -> AppearanceView {
@@ -6096,7 +6097,7 @@ fn appearance_view(&self) -> AppearanceView {
 
 Renvoie l'apparence au démarrage de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 741
+`app/src-tauri/src/api.rs` ligne 793
 
 ```rust
 #[tauri::command]
@@ -6109,7 +6110,7 @@ pub fn get_appearance(state: tauri::State<'_, App>) -> AppearanceView {
 
 Enregistre activation, flou, opacité et assombrissement, bornés à des valeurs sûres.
 
-`app/src-tauri/src/api.rs` ligne 747
+`app/src-tauri/src/api.rs` ligne 799
 
 ```rust
 #[tauri::command]
@@ -6131,7 +6132,7 @@ pub fn save_appearance(
 
 Copie l'image choisie dans le dossier de BLAST sous un nom unique, active le verre et supprime l'image précédente.
 
-`app/src-tauri/src/api.rs` ligne 763
+`app/src-tauri/src/api.rs` ligne 815
 
 ```rust
 #[tauri::command]
@@ -6153,7 +6154,7 @@ pub fn set_background(
 
 Retire l'image de fond ; le verre s'affiche alors sur un dégradé du thème.
 
-`app/src-tauri/src/api.rs` ligne 791
+`app/src-tauri/src/api.rs` ligne 843
 
 ```rust
 #[tauri::command]
@@ -6168,7 +6169,7 @@ pub fn clear_background(state: tauri::State<'_, App>) -> Result<AppearanceView, 
 
 Enregistre les dossiers de la bibliothèque (vérifiés) ; le contrôleur les relit aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 799
+`app/src-tauri/src/api.rs` ligne 851
 
 ```rust
 #[tauri::command]
@@ -6188,7 +6189,7 @@ pub fn save_library_dirs(
 
 Valide puis enregistre catégories, grilles, planning et grille hors planning.
 
-`app/src-tauri/src/api.rs` ligne 812
+`app/src-tauri/src/api.rs` ligne 864
 
 ```rust
 #[tauri::command]
@@ -6210,7 +6211,7 @@ pub fn save_rotation(
 
 Compte les titres de la bibliothèque qui correspondent à des règles de catégorie, pour l'aperçu en direct.
 
-`app/src-tauri/src/api.rs` ligne 827
+`app/src-tauri/src/api.rs` ligne 879
 
 ```rust
 #[tauri::command]
@@ -6232,7 +6233,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 151
+`app/src-tauri/src/main.rs` ligne 164
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -6246,7 +6247,7 @@ fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
 
 Enregistre les réglages du chat ; le jeton Twitch et l'identifiant de session Social Stream Ninja vont au trousseau ; refuse d'activer Social Stream Ninja sans identifiant.
 
-`app/src-tauri/src/api.rs` ligne 228
+`app/src-tauri/src/api.rs` ligne 241
 
 ```rust
 #[tauri::command]
@@ -6268,7 +6269,7 @@ pub fn save_chat(
 
 Garde le volume des deux platines dans les réglages, arrondi au demi-décibel, quand le curseur est relâché.
 
-`app/src-tauri/src/api.rs` ligne 258
+`app/src-tauri/src/api.rs` ligne 271
 
 ```rust
 #[tauri::command]
@@ -6281,7 +6282,7 @@ pub fn save_deck_gains(state: tauri::State<'_, App>, gains: [f32; 2]) -> Result<
 
 Commande deck_cover : demande au contrôleur la pochette chargée et la renvoie en binaire brut (vide s'il n'y en a pas).
 
-`app/src-tauri/src/api.rs` ligne 264
+`app/src-tauri/src/api.rs` ligne 277
 
 ```rust
 #[tauri::command]
@@ -6303,7 +6304,7 @@ pub async fn deck_cover(
 
 Refuse pendant la diffusion, micro ouvert ou platine en lecture ; télécharge le paquet signé, vérifie la signature, prépare l'arrêt, installe puis redémarre BLAST.
 
-`app/src-tauri/src/api.rs` ligne 585
+`app/src-tauri/src/api.rs` ligne 637
 
 ```rust
 #[tauri::command]
@@ -6325,7 +6326,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 158
+`app/src-tauri/src/main.rs` ligne 171
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -6347,7 +6348,7 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
 
 Évènement envoyé environ tous les 256 Ko : octets reçus et taille totale.
 
-`app/src-tauri/src/api.rs` ligne 649
+`app/src-tauri/src/api.rs` ligne 701
 
 ```rust
 pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
@@ -6357,7 +6358,7 @@ pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
 
 Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification.
 
-`app/src-tauri/src/api.rs` ligne 576
+`app/src-tauri/src/api.rs` ligne 589
 
 ```rust
 #[tauri::command]
@@ -6366,6 +6367,60 @@ pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), S
         return Err("Disposition invalide.".into());
     }
     state.commit(move |cfg| cfg.layout = Some(layout))
+}
+```
+
+### [APP-52] État des raccourcis
+
+Raccourcis en vigueur, raccourcis globaux refusés et session Wayland.
+
+`app/src-tauri/src/api.rs` ligne 598
+
+```rust
+#[derive(Serialize)]
+pub struct HotkeyStatus {
+    bindings: Vec<crate::config::Binding>,
+    errors: Vec<String>,
+    wayland: bool,
+}
+```
+
+### [APP-53] Enregistrer les raccourcis
+
+Vérifie la liste, réenregistre les raccourcis globaux et la garde dans les réglages ; sans liste, revient aux raccourcis d'origine.
+
+`app/src-tauri/src/api.rs` ligne 606
+
+```rust
+#[tauri::command]
+pub fn save_shortcuts(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, App>,
+    bindings: Option<Vec<crate::config::Binding>>,
+) -> Result<HotkeyStatus, String> {
+    if bindings
+        .as_deref()
+        .is_some_and(|b| !crate::config::valid_bindings(b))
+    {
+        return Err("Raccourcis invalides.".into());
+    }
+…
+```
+
+### [APP-54] Lire l'état des raccourcis
+
+Raccourcis en vigueur et problèmes éventuels des raccourcis globaux.
+
+`app/src-tauri/src/api.rs` ligne 627
+
+```rust
+#[tauri::command]
+pub fn hotkey_status(app: tauri::AppHandle, state: tauri::State<'_, App>) -> HotkeyStatus {
+    HotkeyStatus {
+        bindings: state.shortcuts(),
+        errors: crate::hotkeys::errors(&app),
+        wayland: crate::hotkeys::wayland(),
+    }
 }
 ```
 
@@ -6500,7 +6555,7 @@ Contenu de config.toml ; aucun mot de passe n'y figure.
 
 Lit config.toml ; un fichier illisible est mis de côté et remplacé par les valeurs par défaut.
 
-`app/src-tauri/src/config.rs` ligne 306
+`app/src-tauri/src/config.rs` ligne 388
 
 ```rust
 pub fn load(path: &Path) -> (AppConfig, Option<String>) {
@@ -6522,7 +6577,7 @@ pub fn load(path: &Path) -> (AppConfig, Option<String>) {
 
 Écrit config.toml via un fichier temporaire renommé, pour ne jamais laisser de fichier à moitié écrit.
 
-`app/src-tauri/src/config.rs` ligne 327
+`app/src-tauri/src/config.rs` ligne 409
 
 ```rust
 pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
@@ -6660,7 +6715,7 @@ pub struct ChatSettings {
 
 Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko.
 
-`app/src-tauri/src/config.rs` ligne 297
+`app/src-tauri/src/config.rs` ligne 379
 
 ```rust
 pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
@@ -6670,12 +6725,104 @@ pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
 
 Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés.
 
-`app/src-tauri/src/config.rs` ligne 300
+`app/src-tauri/src/config.rs` ligne 382
 
 ```rust
 pub fn valid_layout(json: &str) -> bool {
     json.len() <= LAYOUT_MAX_BYTES
         && serde_json::from_str::<serde_json::Value>(json).is_ok_and(|v| v.is_object())
+}
+```
+
+### [CFG-20] Raccourci clavier
+
+Action, combinaison en touches physiques (indépendante du clavier AZERTY/QWERTY), libellé affiché et option globale.
+
+`app/src-tauri/src/config.rs` ligne 298
+
+```rust
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Binding {
+    pub action: String,
+    pub code: String,
+    pub label: String,
+    pub global: bool,
+}
+```
+
+### [CFG-21] Raccourcis d'origine
+
+F1 à F12 pour les emplacements de pads, Espace pour parler, M pour le verrou, Ctrl+1/2/3 pour les bureaux.
+
+`app/src-tauri/src/config.rs` ligne 308
+
+```rust
+pub fn default_shortcuts() -> Vec<Binding> {
+    let bind = |action: String, code: &str, label: &str| Binding {
+        action,
+        code: code.into(),
+        label: label.into(),
+        global: false,
+    };
+    let mut list: Vec<Binding> = (1..=12)
+        .map(|n| bind(format!("slot:{n}"), &format!("F{n}"), &format!("F{n}")))
+        .collect();
+    list.push(bind("ptt".into(), "Space", "Espace"));
+    list.push(bind("lock".into(), "", "M"));
+…
+```
+
+### [CFG-22] Nombre maximal de raccourcis
+
+256 raccourcis au plus.
+
+`app/src-tauri/src/config.rs` ligne 332
+
+```rust
+pub const SHORTCUTS_MAX: usize = 256;
+```
+
+### [CFG-23] Actions autorisées
+
+Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants et jingles (par chemin).
+
+`app/src-tauri/src/config.rs` ligne 335
+
+```rust
+pub fn valid_action(action: &str) -> bool {
+    const FIXED: &[&str] = &[
+        "ptt",
+        "lock",
+        "fade",
+        "automix",
+        "stop_sfx",
+        "desk:A",
+        "desk:B",
+        "desk:C",
+        "deck:A:play",
+        "deck:A:pause",
+…
+```
+
+### [CFG-24] Raccourcis valides
+
+Actions connues, combinaisons courtes faites de lettres, chiffres et +, pas de raccourci global sans touche physique.
+
+`app/src-tauri/src/config.rs` ligne 365
+
+```rust
+pub fn valid_bindings(list: &[Binding]) -> bool {
+    list.len() <= SHORTCUTS_MAX
+        && list.iter().all(|b| {
+            valid_action(&b.action)
+                && b.code.len() <= 64
+                && b.label.chars().count() <= 48
+                && b.code
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '+')
+                && !(b.global && b.code.is_empty())
+        })
 }
 ```
 
@@ -7510,7 +7657,7 @@ pub fn error(message: impl AsRef<str>) {
 
 ## UPD
 
-Vérification des mises à jour sur GitHub
+Vérification et installation des mises à jour
 
 ### [UPD-01] Dépôt
 
@@ -8170,6 +8317,120 @@ pub struct Restored {
     pub entries: Vec<Entry>,
     pub upnext: Vec<Entry>,
     pub decks: Vec<PathBuf>,
+}
+```
+
+
+## HOT
+
+Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST)
+
+### [HOT-01] Évènement de raccourci global
+
+Nom de l'évènement envoyé à l'interface quand un raccourci global est pressé ou relâché.
+
+`app/src-tauri/src/hotkeys.rs` ligne 9
+
+```rust
+pub const EV_HOTKEY: &str = "blast://hotkey";
+```
+
+### [HOT-02] Raccourcis globaux actifs
+
+Correspondance raccourci → action et erreurs d'enregistrement.
+
+`app/src-tauri/src/hotkeys.rs` ligne 12
+
+```rust
+#[derive(Default)]
+pub struct Hotkeys {
+    actions: Mutex<HashMap<u32, String>>,
+    errors: Mutex<Vec<String>>,
+}
+```
+
+### [HOT-03] Raccourci déclenché
+
+Action et état (pressé ou relâché) transmis à l'interface.
+
+`app/src-tauri/src/hotkeys.rs` ligne 19
+
+```rust
+#[derive(serde::Serialize, Clone)]
+struct Fired<'a> {
+    action: &'a str,
+    pressed: bool,
+}
+```
+
+### [HOT-04] Réception d'un raccourci global
+
+Retrouve l'action du raccourci pressé ou relâché et la transmet à l'interface.
+
+`app/src-tauri/src/hotkeys.rs` ligne 26
+
+```rust
+pub fn on_shortcut<R: Runtime>(app: &AppHandle<R>, shortcut: &Shortcut, event: ShortcutEvent) {
+    let Some(state) = app.try_state::<Hotkeys>() else {
+        return;
+    };
+    let Ok(actions) = state.actions.lock() else {
+        return;
+    };
+    if let Some(action) = actions.get(&shortcut.id()) {
+        let _ = app.emit(
+            EV_HOTKEY,
+            Fired {
+                action,
+…
+```
+
+### [HOT-05] Session Wayland
+
+Détecte une session Wayland, où les raccourcis globaux peuvent ne pas répondre quand une autre application a le focus.
+
+`app/src-tauri/src/hotkeys.rs` ligne 45
+
+```rust
+pub fn wayland() -> bool {
+    std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s.eq_ignore_ascii_case("wayland"))
+        || std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+```
+
+### [HOT-06] Enregistrement des raccourcis globaux
+
+Retire les anciens, enregistre ceux marqués « global » auprès du système et note ceux refusés (déjà pris).
+
+`app/src-tauri/src/hotkeys.rs` ligne 51
+
+```rust
+pub fn apply<R: Runtime>(app: &AppHandle<R>, bindings: &[Binding]) {
+    let Some(state) = app.try_state::<Hotkeys>() else {
+        return;
+    };
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    let mut actions = HashMap::new();
+    let mut errors = Vec::new();
+    for b in bindings.iter().filter(|b| b.global && !b.code.is_empty()) {
+        match b.code.parse::<Shortcut>() {
+            Ok(sc) => match gs.register(sc) {
+                Ok(()) => {
+…
+```
+
+### [HOT-07] Raccourcis refusés
+
+Liste des raccourcis globaux que le système a refusés.
+
+`app/src-tauri/src/hotkeys.rs` ligne 79
+
+```rust
+pub fn errors<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
+    app.try_state::<Hotkeys>()
+        .and_then(|s| s.errors.lock().ok().map(|e| e.clone()))
+        .unwrap_or_default()
 }
 ```
 
@@ -12706,7 +12967,7 @@ export function applySettings(view) {
 
 12 pads par page, touches F1 à F12.
 
-`app/ui/js/pads.js` ligne 3
+`app/ui/js/pads.js` ligne 5
 
 ```js
 export const PADS_PER_PAGE = 12;
@@ -12716,7 +12977,7 @@ export const PADS_PER_PAGE = 12;
 
 Pad affecté, vide, en chargement ou en erreur, avec sa touche.
 
-`app/ui/js/pads.js` ligne 17
+`app/ui/js/pads.js` ligne 20
 
 ```js
 function padButton(index, k) {
@@ -12730,7 +12991,7 @@ function padButton(index, k) {
   label.textContent = p ? p.name : "+";
   const key = document.createElement("span");
   key.className = "key";
-  key.textContent = `F${k + 1}`;
+  key.textContent = padKeyLabel(index);
 …
 ```
 
@@ -12738,7 +12999,7 @@ function padButton(index, k) {
 
 Page courante de la Sound FX.
 
-`app/ui/js/pads.js` ligne 34
+`app/ui/js/pads.js` ligne 37
 
 ```js
 function renderPads() {
@@ -12760,7 +13021,7 @@ function renderPads() {
 
 Allume les pads qui jouent.
 
-`app/ui/js/pads.js` ligne 54
+`app/ui/js/pads.js` ligne 57
 
 ```js
 export function renderPadStates() {
@@ -12775,7 +13036,7 @@ export function renderPadStates() {
 
 Enregistre un son sur un pad.
 
-`app/ui/js/pads.js` ligne 64
+`app/ui/js/pads.js` ligne 67
 
 ```js
 export async function assignPad(index, path, name) {
@@ -12791,7 +13052,7 @@ export async function assignPad(index, path, name) {
 
 Joue le pad s'il est affecté.
 
-`app/ui/js/pads.js` ligne 73
+`app/ui/js/pads.js` ligne 76
 
 ```js
 export function playPad(index) {
@@ -12805,7 +13066,7 @@ export function playPad(index) {
 
 Renommer, changer de son ou vider un pad (clic droit).
 
-`app/ui/js/pads.js` ligne 85
+`app/ui/js/pads.js` ligne 88
 
 ```js
 function openPadMenu(e, index) {
@@ -12814,12 +13075,12 @@ function openPadMenu(e, index) {
   $("#pad-name").value = p ? p.name : "";
   $("#pad-rename").disabled = !p;
   $("#pad-clear").disabled = !p;
+  $("#pad-shortcut").disabled = !p;
   const menu = $("#pad-menu");
   menu.classList.remove("hidden");
   const r = menu.getBoundingClientRect();
   menu.style.left = `${Math.min(e.clientX, window.innerWidth - r.width - 8)}px`;
   menu.style.top = `${Math.min(e.clientY, window.innerHeight - r.height - 8)}px`;
-  $("#pad-name").focus();
 …
 ```
 
@@ -12935,25 +13196,25 @@ function renderInputs(connected) {
 …
 ```
 
-### [UI-73] Raccourcis clavier
+### [UI-73] Raccourcis dans BLAST
 
-Espace pour parler, M pour le verrou, F1 à F12 pour les pads, Échap pour fermer.
+Applique les raccourcis non globaux quand BLAST a le focus (hors saisie et réglages) ; Parler tant que la touche est tenue, relâché aussi si la fenêtre perd le focus ; reçoit les raccourcis globaux du système.
 
-`app/ui/js/shortcuts.js` ligne 10
+`app/ui/js/shortcuts.js` ligne 237
 
 ```js
 export function init() {
+  window.addEventListener("keydown", onCaptureKey, true);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closePadMenu();
     if (settingsOpen() || typing(e)) return;
-    if (e.code === "Space") {
-      e.preventDefault();
-      if (!e.repeat) pttDown();
-      return;
-    }
-    if (e.key === "m" || e.key === "M") {
-      if (!e.repeat) toggleLock();
-      return;
+    const combo = comboOf(e);
+    if (!combo) return;
+    const b = bindings.find((x) => !x.global && matches(x, combo));
+    if (!b) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (b.action === "ptt") held = e.code;
 …
 ```
 
@@ -13100,7 +13361,7 @@ export function setJingles(v) {
 
 Sélecteur de dossier du système.
 
-`app/ui/js/jingles.js` ligne 44
+`app/ui/js/jingles.js` ligne 52
 
 ```js
 async function pickDir() {
@@ -14813,6 +15074,162 @@ export function renderQueue(payload) {
 }
 ```
 
+### [UI-174] Actions proposées
+
+Antenne, bureaux et emplacements 1 à 12 de la page de pads ; les pads et jingles s'y ajoutent.
+
+`app/ui/js/shortcuts.js` ligne 20
+
+```js
+const ACTIONS = [
+  ["Antenne", [
+    ["ptt", "Parler (maintenir)"],
+    ["lock", "Verrou du micro"],
+    ["fade", "Fondu vers l'autre platine"],
+    ["automix", "Auto-mix marche / arrêt"],
+    ["deck:A:play", "Platine A : lecture"],
+    ["deck:A:pause", "Platine A : pause"],
+    ["deck:B:play", "Platine B : lecture"],
+    ["deck:B:pause", "Platine B : pause"],
+    ["stop_sfx", "Couper tous les sons"],
+  ]],
+…
+```
+
+### [UI-175] Lecture d'une combinaison
+
+Combinaison en touches physiques et libellé lisible (lettre de ton clavier, Ctrl, Alt, Maj, Super, Pavé, Espace, flèches).
+
+`app/ui/js/shortcuts.js` ligne 41
+
+```js
+function keyName(e) {
+  const c = e.code;
+  if (/^Key[A-Z]$/.test(c)) return /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : c.slice(3);
+  if (/^Digit\d$/.test(c)) return c.slice(5);
+  if (/^Numpad/.test(c)) return `Pavé ${c.slice(6)}`;
+  if (c === "Space") return "Espace";
+  if (/^Arrow/.test(c)) return { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" }[c];
+  return c;
+}
+```
+
+### [UI-176] Libellé d'un raccourci
+
+Touche affichée sur un pad : son raccourci propre, sinon celui de son emplacement dans la page affichée.
+
+`app/ui/js/shortcuts.js` ligne 65
+
+```js
+export function keyLabel(action) {
+  const b = bindings.find((x) => x.action === action);
+  return b ? b.label : "";
+}
+```
+
+### [UI-177] Exécution d'une action
+
+Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau.
+
+`app/ui/js/shortcuts.js` ligne 75
+
+```js
+function run(action, pressed) {
+  if (action === "ptt") return pressed ? pttDown() : pttUp();
+  if (!pressed) return;
+  const click = (sel) => {
+    const el = $(sel);
+    if (el && !el.disabled) el.click();
+  };
+  let m;
+  if ((m = /^slot:(\d+)$/.exec(action))) playPad(currentPage() * PADS_PER_PAGE + Number(m[1]) - 1);
+  else if ((m = /^pad:(\d+)$/.exec(action))) playPad(Number(m[1]));
+  else if (action.startsWith("jingle:")) playJingle(action.slice(7));
+  else if (action === "lock") toggleLock();
+…
+```
+
+### [UI-178] Raccourcis en vigueur
+
+Remplace la liste, prévient les pads et rafraîchit l'onglet s'il est ouvert ; enregistrement côté application.
+
+`app/ui/js/shortcuts.js` ligne 95
+
+```js
+export function setBindings(list) {
+  bindings = Array.isArray(list) ? list : [];
+  document.dispatchEvent(new CustomEvent("blast:shortcuts"));
+  if (settingsOpen()) renderShortcuts();
+}
+```
+
+### [UI-179] Affecter une touche
+
+Une combinaison n'appartient qu'à une action : elle est retirée de l'ancienne avec un avertissement ; l'option globale est conservée.
+
+`app/ui/js/shortcuts.js` ligne 114
+
+```js
+function bind(action, combo) {
+  const prev = bindings.find((b) => b.action !== action && matches(b, combo));
+  if (prev) {
+    toast("warn", `${combo.label} retiré de « ${actionTitle(prev.action)} ».`);
+    bindings = bindings.filter((b) => b !== prev);
+  }
+  const old = bindings.find((b) => b.action === action);
+  bindings = bindings.filter((b) => b.action !== action);
+  bindings.push({ action, code: combo.code, label: combo.label, global: !!old && old.global });
+  persist();
+}
+```
+
+### [UI-180] Capture d'une touche
+
+Attend la prochaine combinaison ; Échap annule, Retour arrière ou Suppr efface.
+
+`app/ui/js/shortcuts.js` ligne 143
+
+```js
+export function startCapture(action, reveal = false) {
+  capturing = action;
+  renderShortcuts();
+  const row = document.querySelector(`#shortcut-list [data-action="${CSS.escape(action)}"]`);
+  if (row && reveal) row.scrollIntoView({ block: "center" });
+}
+```
+
+### [UI-181] Affichage des raccourcis
+
+Sections, lignes et avertissements (Wayland, raccourcis globaux refusés).
+
+`app/ui/js/shortcuts.js` ligne 173
+
+```js
+export function renderShortcuts() {
+  const box = $("#shortcut-list");
+  if (!box) return;
+  box.innerHTML = "";
+  for (const [title, list] of sections()) {
+    const h = document.createElement("h4");
+    h.className = "sc-section";
+    h.textContent = title;
+    box.append(h);
+    if (!list.length) {
+      const p = document.createElement("p");
+      p.className = "muted sc-empty";
+…
+```
+
+### [UI-182] Jingles pour les raccourcis
+
+Liste des jingles et lancement d'un jingle par son chemin, stable même si le dossier change.
+
+`app/ui/js/jingles.js` ligne 44
+
+```js
+export const jingleList = () => view.items;
+```
+
 
 ## STY
 
@@ -15173,6 +15590,16 @@ Repère du premier titre de la file À suivre.
 #qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
 ```
 
+### [STY-28] Liste des raccourcis
+
+Sections, lignes action / touche / global / effacer, touche en cours de capture, encadré d'avertissement.
+
+`app/ui/style.css` ligne 1032
+
+```css
+.sc-list { display: flex; flex-direction: column; gap: 4px; }
+```
+
 
 ## HTM
 
@@ -15303,15 +15730,15 @@ Renommer, choisir un son, vider.
   <input id="pad-name" placeholder="Nom du pad">
   <button class="btn small wide" id="pad-pick">Choisir un son…</button>
   <button class="btn small wide" id="pad-rename">Renommer</button>
+  <button class="btn small wide" id="pad-shortcut">Raccourci clavier…</button>
   <button class="btn ghost small wide danger" id="pad-clear">Vider le pad</button>
-</div>
 ```
 
 ### [HTM-10] Barre d'état
 
 Sortie audio et résumé de diffusion.
 
-`app/ui/index.html` ligne 419
+`app/ui/index.html` ligne 420
 
 ```html
 <footer class="statusbar">
@@ -15326,7 +15753,7 @@ Sortie audio et résumé de diffusion.
 
 Fenêtre des réglages et ses onglets.
 
-`app/ui/index.html` ligne 427
+`app/ui/index.html` ligne 428
 
 ```html
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true">
@@ -15341,7 +15768,7 @@ Fenêtre des réglages et ses onglets.
 
 Liste et formulaire des sorties Icecast / Shoutcast.
 
-`app/ui/index.html` ligne 446
+`app/ui/index.html` ligne 448
 
 ```html
 <section class="tab-page" data-page="cast">
@@ -15356,7 +15783,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 499
+`app/ui/index.html` ligne 501
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -15371,7 +15798,7 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 555
+`app/ui/index.html` ligne 557
 
 ```html
 <section class="tab-page hidden" data-page="automation">
@@ -15386,7 +15813,7 @@ Règles de séparation et conservation de l'historique.
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 589
+`app/ui/index.html` ligne 591
 
 ```html
 <section class="tab-page hidden" data-page="audio">
@@ -15401,7 +15828,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 763
+`app/ui/index.html` ligne 777
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -15446,7 +15873,7 @@ Tout, Morceaux, Jingles, Pubs.
 
 Catégorie et période de l'export CSV de l'historique.
 
-`app/ui/index.html` ligne 395
+`app/ui/index.html` ligne 396
 
 ```html
 <div id="export-menu" class="pad-menu export-menu hidden">
@@ -15461,7 +15888,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 574
+`app/ui/index.html` ligne 576
 
 ```html
 <form class="form" id="categories-form">
@@ -15476,7 +15903,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 738
+`app/ui/index.html` ligne 740
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -15491,7 +15918,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 627
+`app/ui/index.html` ligne 629
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -15506,7 +15933,7 @@ Bibliothèque, catégories, grilles et planning de la semaine.
 
 Actions de mélange et de nettoyage de la playlist.
 
-`app/ui/index.html` ligne 412
+`app/ui/index.html` ligne 413
 
 ```html
 <div id="shuffle-menu" class="pad-menu shuffle-menu hidden">
@@ -15520,7 +15947,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 706
+`app/ui/index.html` ligne 708
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -15550,7 +15977,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 792
+`app/ui/index.html` ligne 806
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -15565,7 +15992,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 800
+`app/ui/index.html` ligne 814
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -15580,7 +16007,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 813
+`app/ui/index.html` ligne 827
 
 ```html
 <header class="ice-head">
@@ -15595,7 +16022,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 835
+`app/ui/index.html` ligne 849
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -15610,7 +16037,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 862
+`app/ui/index.html` ligne 876
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -15625,7 +16052,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 927
+`app/ui/index.html` ligne 941
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -15640,7 +16067,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 978
+`app/ui/index.html` ligne 992
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -15655,7 +16082,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 995
+`app/ui/index.html` ligne 1009
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -15670,7 +16097,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1008
+`app/ui/index.html` ligne 1022
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -15685,7 +16112,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1046
+`app/ui/index.html` ligne 1060
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -15700,7 +16127,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1074
+`app/ui/index.html` ligne 1088
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -15710,7 +16137,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1061
+`app/ui/index.html` ligne 1075
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -15740,7 +16167,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 518
+`app/ui/index.html` ligne 520
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -15845,7 +16272,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 613
+`app/ui/index.html` ligne 615
 
 ```html
   <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -15884,7 +16311,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 772
+`app/ui/index.html` ligne 786
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -15977,7 +16404,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1077
+`app/ui/index.html` ligne 1091
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -15986,4 +16413,19 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 <div id="ghost" class="drag-ghost"></div>
 
 <script type="module" src="js/main.js"></script>
+```
+
+### [HTM-57] Onglet Raccourcis
+
+Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
+
+`app/ui/index.html` ligne 765
+
+```html
+<section class="tab-page hidden" data-page="shortcuts">
+  <div class="form shortcuts">
+    <p class="muted">Clique sur une touche puis appuie sur la touche ou la combinaison voulue (Ctrl+F1, Ctrl+Alt+F13… pratique avec un clavier macro). Échap annule, Retour arrière efface. Coche <b>global</b> pour qu'un raccourci marche même quand BLAST n'est pas la fenêtre active (OBS, jeu…) : il est alors réservé à BLAST dans tout le système.</p>
+    <p class="sc-status hidden" id="shortcut-status"></p>
+    <div id="shortcut-list" class="sc-list"></div>
+    <div class="form-actions">
 ```

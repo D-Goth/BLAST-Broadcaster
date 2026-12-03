@@ -41,6 +41,14 @@ export function setJingles(v) {
   $("#jingle-info").title = dir;
 }
 
+// [UI-182]
+export const jingleList = () => view.items;
+
+export function playJingle(path) {
+  const j = view.items.find((x) => x.path === path);
+  if (j) send({ type: "jingle_play", index: j.index });
+}
+
 // [UI-81]
 async function pickDir() {
   const picked = await T.dialog.open({ directory: true, multiple: false, title: "Dossier des jingles" });

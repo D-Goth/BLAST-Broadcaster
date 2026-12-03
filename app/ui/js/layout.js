@@ -429,10 +429,6 @@ export function init() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeMenu();
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && ["1", "2", "3"].includes(e.key)) {
-      e.preventDefault();
-      switchDesk(DESKS[Number(e.key) - 1]);
-    }
   });
   render();
 }

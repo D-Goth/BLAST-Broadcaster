@@ -62,6 +62,7 @@ pub struct SettingsView {
     secret_store: String,
     config_path: String,
     layout: Option<String>,
+    shortcuts: Vec<crate::config::Binding>,
     warning: Option<String>,
 }
 
@@ -81,6 +82,10 @@ impl App {
             aura_has_password: self.secrets.has(AURA_KEY),
             chat_has_token: self.secrets.has(crate::secrets::CHAT_KEY),
             ssn_has_session: self.secrets.has(crate::secrets::SSN_KEY),
+            shortcuts: cfg
+                .shortcuts
+                .clone()
+                .unwrap_or_else(crate::config::default_shortcuts),
             layout: cfg
                 .layout
                 .clone()
@@ -109,6 +114,14 @@ impl App {
             config_path: self.config_path.display().to_string(),
             warning,
         }
+    }
+
+    pub(crate) fn shortcuts(&self) -> Vec<crate::config::Binding> {
+        self.config
+            .lock()
+            .ok()
+            .and_then(|c| c.shortcuts.clone())
+            .unwrap_or_else(crate::config::default_shortcuts)
     }
 
     pub(crate) fn commit(&self, edit: impl FnOnce(&mut AppConfig)) -> Result<(), String> {
@@ -580,6 +593,45 @@ pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), S
         return Err("Disposition invalide.".into());
     }
     state.commit(move |cfg| cfg.layout = Some(layout))
+}
+
+// [APP-52]
+#[derive(Serialize)]
+pub struct HotkeyStatus {
+    bindings: Vec<crate::config::Binding>,
+    errors: Vec<String>,
+    wayland: bool,
+}
+
+// [APP-53]
+#[tauri::command]
+pub fn save_shortcuts(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, App>,
+    bindings: Option<Vec<crate::config::Binding>>,
+) -> Result<HotkeyStatus, String> {
+    if bindings
+        .as_deref()
+        .is_some_and(|b| !crate::config::valid_bindings(b))
+    {
+        return Err("Raccourcis invalides.".into());
+    }
+    let effective = bindings
+        .clone()
+        .unwrap_or_else(crate::config::default_shortcuts);
+    crate::hotkeys::apply(&app, &effective);
+    state.commit(move |cfg| cfg.shortcuts = bindings)?;
+    Ok(hotkey_status(app, state))
+}
+
+// [APP-54]
+#[tauri::command]
+pub fn hotkey_status(app: tauri::AppHandle, state: tauri::State<'_, App>) -> HotkeyStatus {
+    HotkeyStatus {
+        bindings: state.shortcuts(),
+        errors: crate::hotkeys::errors(&app),
+        wayland: crate::hotkeys::wayland(),
+    }
 }
 
 // [APP-48]

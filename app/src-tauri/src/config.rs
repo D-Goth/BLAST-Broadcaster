@@ -292,6 +292,88 @@ pub struct AppConfig {
     pub icecast: IcecastSettings,
     pub chat: ChatSettings,
     pub layout: Option<String>,
+    pub shortcuts: Option<Vec<Binding>>,
+}
+
+// [CFG-20]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Binding {
+    pub action: String,
+    pub code: String,
+    pub label: String,
+    pub global: bool,
+}
+
+// [CFG-21]
+pub fn default_shortcuts() -> Vec<Binding> {
+    let bind = |action: String, code: &str, label: &str| Binding {
+        action,
+        code: code.into(),
+        label: label.into(),
+        global: false,
+    };
+    let mut list: Vec<Binding> = (1..=12)
+        .map(|n| bind(format!("slot:{n}"), &format!("F{n}"), &format!("F{n}")))
+        .collect();
+    list.push(bind("ptt".into(), "Space", "Espace"));
+    list.push(bind("lock".into(), "", "M"));
+    for (i, d) in ["A", "B", "C"].iter().enumerate() {
+        let n = i + 1;
+        list.push(bind(
+            format!("desk:{d}"),
+            &format!("Control+Digit{n}"),
+            &format!("Ctrl+{n}"),
+        ));
+    }
+    list
+}
+
+// [CFG-22]
+pub const SHORTCUTS_MAX: usize = 256;
+
+// [CFG-23]
+pub fn valid_action(action: &str) -> bool {
+    const FIXED: &[&str] = &[
+        "ptt",
+        "lock",
+        "fade",
+        "automix",
+        "stop_sfx",
+        "desk:A",
+        "desk:B",
+        "desk:C",
+        "deck:A:play",
+        "deck:A:pause",
+        "deck:B:play",
+        "deck:B:pause",
+    ];
+    if FIXED.contains(&action) {
+        return true;
+    }
+    if let Some(n) = action.strip_prefix("slot:") {
+        return n.parse::<u8>().is_ok_and(|n| (1..=12).contains(&n));
+    }
+    if let Some(n) = action.strip_prefix("pad:") {
+        return n.parse::<u16>().is_ok_and(|n| n < PAD_COUNT);
+    }
+    action
+        .strip_prefix("jingle:")
+        .is_some_and(|p| !p.is_empty() && p.len() <= 1024)
+}
+
+// [CFG-24]
+pub fn valid_bindings(list: &[Binding]) -> bool {
+    list.len() <= SHORTCUTS_MAX
+        && list.iter().all(|b| {
+            valid_action(&b.action)
+                && b.code.len() <= 64
+                && b.label.chars().count() <= 48
+                && b.code
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '+')
+                && !(b.global && b.code.is_empty())
+        })
 }
 
 // [CFG-18]
@@ -337,6 +419,30 @@ pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shortcuts_default_to_f_keys_and_reject_bad_input() {
+        let d = default_shortcuts();
+        assert!(valid_bindings(&d));
+        assert!(d.iter().any(|b| b.action == "slot:1" && b.code == "F1"));
+        let b = |action: &str, code: &str, global: bool| Binding {
+            action: action.into(),
+            code: code.into(),
+            label: "x".into(),
+            global,
+        };
+        assert!(valid_bindings(&[b("pad:35", "Control+Alt+F13", true)]));
+        assert!(valid_bindings(&[b("jingle:/home/x/top.mp3", "F14", false)]));
+        assert!(!valid_bindings(&[b("pad:36", "F1", false)]));
+        assert!(!valid_bindings(&[b("slot:13", "F1", false)]));
+        assert!(!valid_bindings(&[b("rm -rf", "F1", false)]));
+        assert!(!valid_bindings(&[b("lock", "Ctrl;F1", false)]));
+        assert!(!valid_bindings(&[b("lock", "", true)]));
+        assert!(!valid_bindings(&vec![
+            b("lock", "F1", false);
+            SHORTCUTS_MAX + 1
+        ]));
+    }
+
     #[test]
     fn only_reasonable_json_objects_are_kept_as_layouts() {
         assert!(valid_layout(r#"{"desk":"B","desks":{}}"#));

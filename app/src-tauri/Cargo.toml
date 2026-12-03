@@ -31,3 +31,4 @@ open = "5"
 ureq = { version = "3", features = ["json", "platform-verifier"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
 tauri-plugin-updater = "2"
+tauri-plugin-global-shortcut = "2"

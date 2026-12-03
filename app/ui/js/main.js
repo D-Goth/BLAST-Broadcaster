@@ -67,6 +67,7 @@ async function start() {
   try {
     const view = await invoke("get_settings");
     layout.apply(view.layout);
+    shortcuts.setBindings(view.shortcuts);
     voice.applySettings(view);
     jingles.applySettings(view);
   } catch (e) {

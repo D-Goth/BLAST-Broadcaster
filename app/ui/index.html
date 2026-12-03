@@ -389,6 +389,7 @@
     <input id="pad-name" placeholder="Nom du pad">
     <button class="btn small wide" id="pad-pick">Choisir un son…</button>
     <button class="btn small wide" id="pad-rename">Renommer</button>
+    <button class="btn small wide" id="pad-shortcut">Raccourci clavier…</button>
     <button class="btn ghost small wide danger" id="pad-clear">Vider le pad</button>
   </div>
 
@@ -437,6 +438,7 @@
         <button class="tab" data-tab="automation">Automation</button>
         <button class="tab" data-tab="rotation">Grilles</button>
         <button class="tab" data-tab="appearance">Apparence</button>
+        <button class="tab" data-tab="shortcuts">Raccourcis</button>
         <button class="tab" data-tab="about">À propos</button>
         <div class="spacer"></div>
         <div class="store-info muted" id="store-info"></div>
@@ -758,6 +760,18 @@
             <span class="form-result" id="appearance-result"></span>
           </div>
         </form>
+      </section>
+
+      <!-- [HTM-57] -->
+      <section class="tab-page hidden" data-page="shortcuts">
+        <div class="form shortcuts">
+          <p class="muted">Clique sur une touche puis appuie sur la touche ou la combinaison voulue (Ctrl+F1, Ctrl+Alt+F13… pratique avec un clavier macro). Échap annule, Retour arrière efface. Coche <b>global</b> pour qu'un raccourci marche même quand BLAST n'est pas la fenêtre active (OBS, jeu…) : il est alors réservé à BLAST dans tout le système.</p>
+          <p class="sc-status hidden" id="shortcut-status"></p>
+          <div id="shortcut-list" class="sc-list"></div>
+          <div class="form-actions">
+            <button type="button" class="btn ghost small" id="shortcut-reset">Revenir aux raccourcis d'origine</button>
+          </div>
+        </div>
       </section>
 
       <!-- [HTM-16] -->

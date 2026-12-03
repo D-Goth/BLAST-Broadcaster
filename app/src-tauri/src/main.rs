@@ -3,6 +3,7 @@
 mod api;
 mod config;
 mod controller;
+mod hotkeys;
 mod icecast;
 mod journal;
 mod playlist;
@@ -73,6 +74,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         secrets,
         ice: icecast::IceManager::new(data_dir, config_dir),
     });
+    app.manage(hotkeys::Hotkeys::default());
+    if let Some(state) = app.try_state::<api::App>() {
+        let bindings = state.shortcuts();
+        hotkeys::apply(app.handle(), &bindings);
+    }
     icecast::autostart(app.handle());
     Ok(())
 }
@@ -82,6 +88,11 @@ fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkeys::on_shortcut)
+                .build(),
+        )
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             api::blast,
@@ -111,6 +122,8 @@ fn main() {
             api::check_update,
             api::install_update,
             api::save_layout,
+            api::save_shortcuts,
+            api::hotkey_status,
             api::save_updates,
             api::open_link,
             api::open_folder,

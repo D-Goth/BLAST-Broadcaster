@@ -16,8 +16,9 @@ CFG = "Réglages enregistrés (config.toml)"
 SEC = "Mots de passe dans le trousseau du système"
 ICM = "Gestion des serveurs Icecast côté application"
 JRN = "Journal de diagnostic (blast.log)"
-UPD = "Vérification des mises à jour sur GitHub"
+UPD = "Vérification et installation des mises à jour"
 PL = "Playlist côté application"
+HOT = "Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST)"
 THM = "Thèmes de couleurs"
 CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque"
 UI = "Interface : modules JavaScript"
@@ -1723,8 +1724,8 @@ titre = "Sources audio OBS"
 definition = "Choix de la source, volume et muet."
 
 [codes.UI-73]
-titre = "Raccourcis clavier"
-definition = "Espace pour parler, M pour le verrou, F1 à F12 pour les pads, Échap pour fermer."
+titre = "Raccourcis dans BLAST"
+definition = "Applique les raccourcis non globaux quand BLAST a le focus (hors saisie et réglages) ; Parler tant que la touche est tenue, relâché aussi si la fenêtre perd le focus ; reçoit les raccourcis globaux du système."
 
 [codes.UI-74]
 titre = "Commandes de mise à jour"
@@ -3614,3 +3615,107 @@ definition = "Numéro, titre avec son origine (grille, demande), artiste, durée
 [codes.UI-173]
 titre = "Affichage de la file"
 definition = "Met à jour la liste, le nombre de titres, la durée totale et l'aide quand la file est vide."
+
+[codes.CFG-20]
+titre = "Raccourci clavier"
+definition = "Action, combinaison en touches physiques (indépendante du clavier AZERTY/QWERTY), libellé affiché et option globale."
+
+[codes.CFG-21]
+titre = "Raccourcis d'origine"
+definition = "F1 à F12 pour les emplacements de pads, Espace pour parler, M pour le verrou, Ctrl+1/2/3 pour les bureaux."
+
+[codes.CFG-22]
+titre = "Nombre maximal de raccourcis"
+definition = "256 raccourcis au plus."
+
+[codes.CFG-23]
+titre = "Actions autorisées"
+definition = "Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants et jingles (par chemin)."
+
+[codes.CFG-24]
+titre = "Raccourcis valides"
+definition = "Actions connues, combinaisons courtes faites de lettres, chiffres et +, pas de raccourci global sans touche physique."
+
+[codes.HOT-01]
+titre = "Évènement de raccourci global"
+definition = "Nom de l'évènement envoyé à l'interface quand un raccourci global est pressé ou relâché."
+
+[codes.HOT-02]
+titre = "Raccourcis globaux actifs"
+definition = "Correspondance raccourci → action et erreurs d'enregistrement."
+
+[codes.HOT-03]
+titre = "Raccourci déclenché"
+definition = "Action et état (pressé ou relâché) transmis à l'interface."
+
+[codes.HOT-04]
+titre = "Réception d'un raccourci global"
+definition = "Retrouve l'action du raccourci pressé ou relâché et la transmet à l'interface."
+
+[codes.HOT-05]
+titre = "Session Wayland"
+definition = "Détecte une session Wayland, où les raccourcis globaux peuvent ne pas répondre quand une autre application a le focus."
+
+[codes.HOT-06]
+titre = "Enregistrement des raccourcis globaux"
+definition = "Retire les anciens, enregistre ceux marqués « global » auprès du système et note ceux refusés (déjà pris)."
+
+[codes.HOT-07]
+titre = "Raccourcis refusés"
+definition = "Liste des raccourcis globaux que le système a refusés."
+
+[codes.APP-52]
+titre = "État des raccourcis"
+definition = "Raccourcis en vigueur, raccourcis globaux refusés et session Wayland."
+
+[codes.APP-53]
+titre = "Enregistrer les raccourcis"
+definition = "Vérifie la liste, réenregistre les raccourcis globaux et la garde dans les réglages ; sans liste, revient aux raccourcis d'origine."
+
+[codes.APP-54]
+titre = "Lire l'état des raccourcis"
+definition = "Raccourcis en vigueur et problèmes éventuels des raccourcis globaux."
+
+[codes.HTM-57]
+titre = "Onglet Raccourcis"
+definition = "Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine."
+
+[codes.STY-28]
+titre = "Liste des raccourcis"
+definition = "Sections, lignes action / touche / global / effacer, touche en cours de capture, encadré d'avertissement."
+
+[codes.UI-174]
+titre = "Actions proposées"
+definition = "Antenne, bureaux et emplacements 1 à 12 de la page de pads ; les pads et jingles s'y ajoutent."
+
+[codes.UI-175]
+titre = "Lecture d'une combinaison"
+definition = "Combinaison en touches physiques et libellé lisible (lettre de ton clavier, Ctrl, Alt, Maj, Super, Pavé, Espace, flèches)."
+
+[codes.UI-176]
+titre = "Libellé d'un raccourci"
+definition = "Touche affichée sur un pad : son raccourci propre, sinon celui de son emplacement dans la page affichée."
+
+[codes.UI-177]
+titre = "Exécution d'une action"
+definition = "Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau."
+
+[codes.UI-178]
+titre = "Raccourcis en vigueur"
+definition = "Remplace la liste, prévient les pads et rafraîchit l'onglet s'il est ouvert ; enregistrement côté application."
+
+[codes.UI-179]
+titre = "Affecter une touche"
+definition = "Une combinaison n'appartient qu'à une action : elle est retirée de l'ancienne avec un avertissement ; l'option globale est conservée."
+
+[codes.UI-180]
+titre = "Capture d'une touche"
+definition = "Attend la prochaine combinaison ; Échap annule, Retour arrière ou Suppr efface."
+
+[codes.UI-181]
+titre = "Affichage des raccourcis"
+definition = "Sections, lignes et avertissements (Wayland, raccourcis globaux refusés)."
+
+[codes.UI-182]
+titre = "Jingles pour les raccourcis"
+definition = "Liste des jingles et lancement d'un jingle par son chemin, stable même si le dossier change."
