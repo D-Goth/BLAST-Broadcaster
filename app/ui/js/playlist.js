@@ -60,7 +60,7 @@ export function renderPlaylist(total) {
   playlistView.setCount(S.entries.length);
   const n = S.entries.length;
   $("#playlist-info").textContent = n === 0 ? "0 titre" : `${n} titre${n > 1 ? "s" : ""} · ${fmt(total)}`;
-  $("#empty").classList.toggle("hidden", n > 0 || $("#rows").hidden);
+  $("#empty").classList.toggle("hidden", n > 0);
 }
 
 // [UI-104]
@@ -71,13 +71,10 @@ export function setBlocked(list) {
 }
 
 // [UI-27]
-function showPlaylistTab(tab) {
-  $$("[data-ptab]").forEach((t) => t.classList.toggle("active", t.dataset.ptab === tab));
-  $$("#playlist [data-ppage]").forEach((el) => (el.hidden = el.dataset.ppage !== tab));
-  if (tab === "playlist") $("#empty").classList.toggle("hidden", S.entries.length > 0);
-  if (tab === "playlist") playlistView.refresh();
-  if (tab === "history") historyView.refresh();
-  document.dispatchEvent(new CustomEvent("blast:ptab", { detail: tab }));
+function onPanel(e) {
+  if (!e.detail.shown) return;
+  if (e.detail.id === "playlist") playlistView.refresh();
+  if (e.detail.id === "history") historyView.refresh();
 }
 
 // [UI-28]
@@ -250,7 +247,11 @@ export function init() {
     const paths = picked == null ? [] : [].concat(picked);
     if (paths.length) send({ type: "add_paths", paths, index: null });
   });
-  $$("[data-ptab]").forEach((t) => t.addEventListener("click", () => showPlaylistTab(t.dataset.ptab)));
+  document.addEventListener("blast:panel", onPanel);
+  document.addEventListener("blast:layout", () => {
+    playlistView.refresh();
+    historyView.refresh();
+  });
   $("#history-export").addEventListener("click", (e) => openExportMenu(e.currentTarget));
   $("#export-go").addEventListener("click", exportHistory);
   $("#export-all").addEventListener("click", () => {
@@ -268,6 +269,5 @@ export function init() {
   $("#history-clear").addEventListener("click", (e) =>
     confirmClick(e.currentTarget, "Effacer", "Confirmer l'effacement", () => send({ type: "history_clear" })),
   );
-  showPlaylistTab("playlist");
   renderPlaylist(0);
 }
