@@ -1191,7 +1191,7 @@ definition = "Sur une platine en lecture : fondu vers l'autre. Sur une platine a
 
 [codes.CTL-51]
 titre = "Retour en playlist"
-definition = "Remet en tête de playlist un titre chargé mais jamais lu qu'on remplace."
+definition = "Remet en tête de la file À suivre un titre chargé mais jamais lu qu'on remplace."
 
 [codes.CTL-52]
 titre = "Auto-mix"
@@ -1264,7 +1264,7 @@ definition = "Même artiste déjà sur une platine, ou règle enfreinte selon l'
 
 [codes.CTL-69]
 titre = "Titre suivant"
-definition = "Retire de la playlist le titre choisi et prévient si les règles n'ont pas pu être respectées."
+definition = "Prend d'abord le premier titre lisible de la file À suivre ; sinon retire de la playlist le titre choisi et prévient si les règles n'ont pas pu être respectées."
 
 [codes.CTL-70]
 titre = "Suivi des passages"
@@ -1412,7 +1412,7 @@ definition = "Développe dossiers et fichiers en entrées, en arrière-plan."
 
 [codes.CTL-106]
 titre = "Fichiers scannés"
-definition = "Enregistre en bibliothèque, charge le premier titre sur la platine visée, ajoute le reste à la playlist."
+definition = "Enregistre en bibliothèque, charge le premier titre sur la platine visée, ajoute le reste à la playlist ou à la file À suivre."
 
 [codes.CTL-107]
 titre = "Publication de la playlist"
@@ -1556,7 +1556,7 @@ definition = "Exporte la catégorie et la période choisies dans un fichier CSV.
 
 [codes.UI-31]
 titre = "Cible de dépôt"
-definition = "Pad, platine, ligne (avant ou après) ou playlist sous le pointeur."
+definition = "Pad, platine, ligne (avant ou après) de la playlist ou de la file, ou panneau Playlist / À suivre sous le pointeur."
 
 [codes.UI-32]
 titre = "Surlignage de la cible"
@@ -1564,15 +1564,15 @@ definition = "Met en évidence la cible de dépôt."
 
 [codes.UI-33]
 titre = "Dépôt d'une entrée"
-definition = "Charge sur une platine, affecte à un pad ou déplace dans la playlist."
+definition = "Charge sur une platine, affecte à un pad, déplace dans la même liste ou passe d'une liste à l'autre."
 
 [codes.UI-34]
 titre = "Dépôt de fichiers"
-definition = "Fichiers venus de l'explorateur : pad, platine ou playlist à la position visée."
+definition = "Fichiers venus de l'explorateur : pad, platine, playlist ou file À suivre à la position visée."
 
 [codes.UI-35]
 titre = "Glisser interne"
-definition = "Glisser-déposer des lignes de playlist au pointeur."
+definition = "Glisser-déposer des lignes de la playlist et de la file À suivre au pointeur."
 
 [codes.UI-36]
 titre = "Glisser depuis le système"
@@ -2212,7 +2212,7 @@ definition = "Ajoute à la playlist les titres de la grille ou de l'émission de
 
 [codes.CTL-146]
 titre = "Tirage dans une catégorie"
-definition = "Titres de la catégorie absents de la playlist et des platines, conformes aux règles de séparation (et pas du même artiste qu'un titre déjà prévu), tirés avec pondération ; si aucun n'est conforme, les règles sont assouplies avec un avertissement."
+definition = "Titres de la catégorie absents de la playlist, de la file À suivre et des platines, conformes aux règles de séparation (et pas du même artiste qu'un titre déjà prévu), tirés avec pondération ; si aucun n'est conforme, les règles sont assouplies avec un avertissement."
 
 [codes.CTL-147]
 titre = "Publication de la bibliothèque"
@@ -2404,7 +2404,7 @@ definition = "Forme d'une entrée dans playlist.json : chemin, tags, durée, typ
 
 [codes.PL-17]
 titre = "Playlist sauvegardée"
-definition = "Contenu de playlist.json : version du format, titres des platines en cours, entrées dans l'ordre."
+definition = "Contenu de playlist.json : version du format, titres des platines en cours, entrées de la playlist et de la file À suivre dans l'ordre."
 
 [codes.PL-18]
 titre = "Écriture de la playlist"
@@ -2412,7 +2412,7 @@ definition = "Écrit playlist.json dans un fichier temporaire, force l'écriture
 
 [codes.PL-19]
 titre = "Lecture de la playlist"
-definition = "Relit playlist.json sans relire les tags des fichiers."
+definition = "Relit playlist.json (playlist, file À suivre, platines) sans relire les tags des fichiers."
 
 [codes.CTL-155]
 titre = "Délai de sauvegarde"
@@ -2432,11 +2432,11 @@ definition = "Écrit le dernier instantané reçu, hors du fil du contrôleur."
 
 [codes.CTL-159]
 titre = "Reprise de la playlist"
-definition = "Au démarrage, recharge playlist.json : titres des platines en tête, puis la playlist, reclassée selon les catégories."
+definition = "Au démarrage, recharge playlist.json : titres des platines puis file À suivre dans la file, la playlist à part, reclassées selon les catégories."
 
 [codes.CTL-160]
 titre = "Prise d'instantané"
-definition = "Copie la playlist et les titres en cours sur les platines."
+definition = "Copie la playlist, la file À suivre et les titres en cours sur les platines."
 
 [codes.CTL-161]
 titre = "Sauvegarde différée"
@@ -3586,3 +3586,31 @@ definition = "Cases des panneaux du bureau, réinitialisation du bureau et rappe
 [codes.UI-171]
 titre = "Disposition enregistrée"
 definition = "Recharge les bureaux sauvegardés au démarrage ; préréglages si la disposition est absente ou illisible."
+
+[codes.CTL-196]
+titre = "Passer d'une liste à l'autre"
+definition = "Déplace un titre de la playlist vers la file À suivre (ou l'inverse) à la position voulue, puis relance l'auto-mix."
+
+[codes.CTL-197]
+titre = "Évènement de la file"
+definition = "Nom de l'évènement qui envoie la file À suivre à l'interface."
+
+[codes.PL-23]
+titre = "Identifiants de la file"
+definition = "Les titres de la file À suivre sont numérotés à partir de 2^40 pour ne jamais se confondre avec ceux de la playlist."
+
+[codes.PL-24]
+titre = "Contenu relu"
+definition = "Playlist, file À suivre et titres des platines relus depuis playlist.json."
+
+[codes.STY-27]
+titre = "Prochain titre"
+definition = "Repère du premier titre de la file À suivre."
+
+[codes.UI-172]
+titre = "Ligne de la file"
+definition = "Numéro, titre avec son origine (grille, demande), artiste, durée et boutons : charger sur A ou B, renvoyer en playlist, retirer."
+
+[codes.UI-173]
+titre = "Affichage de la file"
+definition = "Met à jour la liste, le nombre de titres, la durée totale et l'aide quand la file est vide."

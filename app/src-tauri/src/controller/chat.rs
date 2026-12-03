@@ -579,8 +579,15 @@ impl Controller {
                 ..playlist::make_entry(&path, &self.categories)
             },
         };
-        self.playlist.insert(vec![entry], Some(0));
+        let after_requests = self
+            .upnext
+            .entries()
+            .iter()
+            .take_while(|e| e.slot.as_ref().is_some_and(|s| s.name == REQUEST_TAG))
+            .count();
+        self.upnext.insert(vec![entry], Some(after_requests));
         self.emit_playlist();
+        self.fill_automix();
         self.emit_chat_state();
         let text = format!(
             "@{} ta demande {} passe bientôt !",

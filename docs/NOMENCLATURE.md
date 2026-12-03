@@ -40,11 +40,11 @@ ne pas le modifier à la main.
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 30 |
 | [`JRN`](#jrn) | Journal de diagnostic (blast.log) | 8 |
 | [`UPD`](#upd) | Vérification des mises à jour sur GitHub | 11 |
-| [`PL`](#pl) | Playlist côté application | 22 |
+| [`PL`](#pl) | Playlist côté application | 24 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
-| [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 185 |
-| [`UI`](#ui) | Interface : modules JavaScript | 170 |
-| [`STY`](#sty) | Interface : feuille de style | 26 |
+| [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 187 |
+| [`UI`](#ui) | Interface : modules JavaScript | 172 |
+| [`STY`](#sty) | Interface : feuille de style | 27 |
 | [`HTM`](#htm) | Interface : structure de la page | 56 |
 
 ## CORE
@@ -5440,7 +5440,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 Construit l'application Tauri, déclare les commandes et journalise un arrêt anormal.
 
-`app/src-tauri/src/main.rs` ligne 79
+`app/src-tauri/src/main.rs` ligne 80
 
 ```rust
 fn main() {
@@ -6232,7 +6232,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 150
+`app/src-tauri/src/main.rs` ligne 151
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -6325,7 +6325,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 157
+`app/src-tauri/src/main.rs` ligne 158
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -7747,29 +7747,27 @@ pub struct Playlist {
 
 Insérer à une position, retirer, déplacer, vider et totaliser la durée.
 
-`app/src-tauri/src/playlist.rs` ligne 64
+`app/src-tauri/src/playlist.rs` ligne 67
 
 ```rust
 impl Playlist {
-    pub fn entries(&self) -> &[Entry] {
-        &self.entries
+    pub fn starting_at(first_id: u64) -> Self {
+        Self {
+            entries: Vec::new(),
+            next_id: first_id,
+        }
     }
 
-    pub fn total_secs(&self) -> f64 {
-        self.entries.iter().filter_map(|e| e.duration).sum()
+    pub fn contains(&self, id: u64) -> bool {
+        self.entries.iter().any(|e| e.id == id)
     }
-
-    pub fn insert(&mut self, mut items: Vec<Entry>, index: Option<usize>) {
-        for e in items.iter_mut() {
-            self.next_id += 1;
-…
 ```
 
 ### [PL-04] Parcours de dossier
 
 Parcourt un dossier récursivement, dans l'ordre alphabétique.
 
-`app/src-tauri/src/playlist.rs` ligne 183
+`app/src-tauri/src/playlist.rs` ligne 197
 
 ```rust
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -7791,7 +7789,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 
 Remplace les dossiers par les fichiers audio qu'ils contiennent et les playlists M3U par leurs titres existants.
 
-`app/src-tauri/src/playlist.rs` ligne 199
+`app/src-tauri/src/playlist.rs` ligne 213
 
 ```rust
 pub fn expand(paths: &[PathBuf]) -> Vec<PathBuf> {
@@ -7813,7 +7811,7 @@ pub fn expand(paths: &[PathBuf]) -> Vec<PathBuf> {
 
 Sonde un fichier ; un fichier illisible devient une entrée signalée en erreur.
 
-`app/src-tauri/src/playlist.rs` ligne 352
+`app/src-tauri/src/playlist.rs` ligne 366
 
 ```rust
 pub fn make_entry(path: &Path, cats: &CategorySettings) -> Entry {
@@ -7835,7 +7833,7 @@ pub fn make_entry(path: &Path, cats: &CategorySettings) -> Entry {
 
 Minuscules et accents retirés, pour comparer les noms de dossiers.
 
-`app/src-tauri/src/playlist.rs` ligne 269
+`app/src-tauri/src/playlist.rs` ligne 283
 
 ```rust
 fn fold(word: &str) -> String {
@@ -7857,7 +7855,7 @@ fn fold(word: &str) -> String {
 
 Le nom de dossier contient-il un des mots-clés, au singulier ou au pluriel ?
 
-`app/src-tauri/src/playlist.rs` ligne 284
+`app/src-tauri/src/playlist.rs` ligne 298
 
 ```rust
 fn folder_matches(folder: &str, keywords: &[String]) -> bool {
@@ -7879,7 +7877,7 @@ fn folder_matches(folder: &str, keywords: &[String]) -> bool {
 
 Jingle, pub ou morceau d'après le dossier le plus proche qui porte un mot-clé.
 
-`app/src-tauri/src/playlist.rs` ligne 299
+`app/src-tauri/src/playlist.rs` ligne 313
 
 ```rust
 pub fn classify(path: &Path, cats: &CategorySettings) -> Kind {
@@ -7917,7 +7915,7 @@ pub struct SlotTag {
 
 Date de modification en secondes, pour le scan incrémental.
 
-`app/src-tauri/src/playlist.rs` ligne 318
+`app/src-tauri/src/playlist.rs` ligne 332
 
 ```rust
 pub fn file_mtime(path: &Path) -> Option<i64> {
@@ -7933,7 +7931,7 @@ pub fn file_mtime(path: &Path) -> Option<i64> {
 
 Construit une entrée de playlist à partir d'un titre de la bibliothèque, sans relire le fichier.
 
-`app/src-tauri/src/playlist.rs` ligne 327
+`app/src-tauri/src/playlist.rs` ligne 341
 
 ```rust
 pub fn from_library(t: &blast_library::LibraryTrack, slot: SlotTag) -> Entry {
@@ -7955,7 +7953,7 @@ pub fn from_library(t: &blast_library::LibraryTrack, slot: SlotTag) -> Entry {
 
 Mélange de Fisher-Yates de toute la playlist.
 
-`app/src-tauri/src/playlist.rs` ligne 112
+`app/src-tauri/src/playlist.rs` ligne 126
 
 ```rust
 pub fn shuffle(&mut self, roll: &mut impl FnMut() -> f64) {
@@ -7971,7 +7969,7 @@ pub fn shuffle(&mut self, roll: &mut impl FnMut() -> f64) {
 
 Mélange puis regroupe par artiste et pioche à chaque fois dans le plus gros groupe qui n'est pas celui du titre précédent : les titres d'un même artiste sont répartis au plus loin ; les titres sans artiste ne sont pas contraints.
 
-`app/src-tauri/src/playlist.rs` ligne 121
+`app/src-tauri/src/playlist.rs` ligne 135
 
 ```rust
 pub fn shuffle_spread(&mut self, roll: &mut impl FnMut() -> f64) {
@@ -7993,7 +7991,7 @@ pub fn shuffle_spread(&mut self, roll: &mut impl FnMut() -> f64) {
 
 Retire les entrées dont le fichier, ou le titre et l'artiste (majuscules ignorées), sont déjà présents plus haut ; seules les entrées conservées comptent comme déjà vues.
 
-`app/src-tauri/src/playlist.rs` ligne 157
+`app/src-tauri/src/playlist.rs` ligne 171
 
 ```rust
 pub fn dedupe(&mut self) -> usize {
@@ -8015,7 +8013,7 @@ pub fn dedupe(&mut self) -> usize {
 
 Forme d'une entrée dans playlist.json : chemin, tags, durée, type et étiquette de grille.
 
-`app/src-tauri/src/playlist.rs` ligne 385
+`app/src-tauri/src/playlist.rs` ligne 399
 
 ```rust
 #[derive(Serialize, Deserialize)]
@@ -8035,9 +8033,9 @@ struct SavedEntry {
 
 ### [PL-17] Playlist sauvegardée
 
-Contenu de playlist.json : version du format, titres des platines en cours, entrées dans l'ordre.
+Contenu de playlist.json : version du format, titres des platines en cours, entrées de la playlist et de la file À suivre dans l'ordre.
 
-`app/src-tauri/src/playlist.rs` ligne 410
+`app/src-tauri/src/playlist.rs` ligne 424
 
 ```rust
 #[derive(Serialize, Deserialize, Default)]
@@ -8046,6 +8044,8 @@ struct SavedQueue {
     #[serde(default)]
     decks: Vec<PathBuf>,
     entries: Vec<SavedEntry>,
+    #[serde(default)]
+    upnext: Vec<SavedEntry>,
 }
 ```
 
@@ -8053,51 +8053,48 @@ struct SavedQueue {
 
 Écrit playlist.json dans un fichier temporaire, force l'écriture sur disque puis le renomme.
 
-`app/src-tauri/src/playlist.rs` ligne 419
+`app/src-tauri/src/playlist.rs` ligne 477
 
 ```rust
-pub fn save_queue(path: &Path, entries: &[Entry], decks: &[PathBuf]) -> Result<(), String> {
+pub fn save_queue(
+    path: &Path,
+    entries: &[Entry],
+    upnext: &[Entry],
+    decks: &[PathBuf],
+) -> Result<(), String> {
     use std::io::Write;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let queue = SavedQueue {
         version: 1,
-        decks: decks.to_vec(),
-        entries: entries
-            .iter()
-            .map(|e| SavedEntry {
-                path: e.path.clone(),
 …
 ```
 
 ### [PL-19] Lecture de la playlist
 
-Relit playlist.json sans relire les tags des fichiers.
+Relit playlist.json (playlist, file À suivre, platines) sans relire les tags des fichiers.
 
-`app/src-tauri/src/playlist.rs` ligne 455
+`app/src-tauri/src/playlist.rs` ligne 504
 
 ```rust
-pub fn load_queue(path: &Path) -> Result<(Vec<Entry>, Vec<PathBuf>), String> {
+pub fn load_queue(path: &Path) -> Result<Restored, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let queue: SavedQueue =
         serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
-    let entries = queue
-        .entries
-        .into_iter()
-        .map(|s| Entry {
-            id: 0,
-            path: s.path,
-            title: s.title,
-            artist: s.artist,
-…
+    Ok(Restored {
+        entries: queue.entries.into_iter().map(from_saved).collect(),
+        upnext: queue.upnext.into_iter().map(from_saved).collect(),
+        decks: queue.decks,
+    })
+}
 ```
 
 ### [PL-20] Fichier M3U
 
 Reconnaît une playlist .m3u ou .m3u8 à son extension.
 
-`app/src-tauri/src/playlist.rs` ligne 214
+`app/src-tauri/src/playlist.rs` ligne 228
 
 ```rust
 pub fn is_m3u(path: &Path) -> bool {
@@ -8111,7 +8108,7 @@ pub fn is_m3u(path: &Path) -> bool {
 
 Lit les chemins d'une playlist M3U (UTF-8 ou Latin-1, chemins relatifs au fichier, préfixe file://), en ignorant les commentaires et les fichiers non audio.
 
-`app/src-tauri/src/playlist.rs` ligne 221
+`app/src-tauri/src/playlist.rs` ligne 235
 
 ```rust
 pub fn read_m3u(path: &Path) -> Vec<PathBuf> {
@@ -8133,7 +8130,7 @@ pub fn read_m3u(path: &Path) -> Vec<PathBuf> {
 
 Écrit la playlist en M3U étendu (#EXTINF : durée, artiste - titre), avec des fins de ligne Windows sous Windows.
 
-`app/src-tauri/src/playlist.rs` ligne 248
+`app/src-tauri/src/playlist.rs` ligne 262
 
 ```rust
 pub fn write_m3u(path: &Path, entries: &[Entry]) -> Result<(), String> {
@@ -8149,6 +8146,31 @@ pub fn write_m3u(path: &Path, entries: &[Entry]) -> Result<(), String> {
         text.push_str(&format!(
             "#EXTINF:{secs},{label}{nl}{}{nl}",
 …
+```
+
+### [PL-23] Identifiants de la file
+
+Les titres de la file À suivre sont numérotés à partir de 2^40 pour ne jamais se confondre avec ceux de la playlist.
+
+`app/src-tauri/src/playlist.rs` ligne 64
+
+```rust
+pub const UPNEXT_FIRST_ID: u64 = 1 << 40;
+```
+
+### [PL-24] Contenu relu
+
+Playlist, file À suivre et titres des platines relus depuis playlist.json.
+
+`app/src-tauri/src/playlist.rs` ligne 435
+
+```rust
+#[derive(Debug, Default)]
+pub struct Restored {
+    pub entries: Vec<Entry>,
+    pub upnext: Vec<Entry>,
+    pub decks: Vec<PathBuf>,
+}
 ```
 
 
@@ -8285,13 +8307,13 @@ enum Work {
         entries: Vec<Entry>,
         index: Option<usize>,
         to_deck: Option<Deck>,
+        upnext: bool,
     },
     Decoded {
         deck: Deck,
         job: u64,
         result: Result<Track, String>,
         play: bool,
-    },
 …
 ```
 
@@ -8299,7 +8321,7 @@ enum Work {
 
 Horodatage Unix en millisecondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 181
+`app/src-tauri/src/controller/mod.rs` ligne 182
 
 ```rust
 pub fn now_ms() -> u64 {
@@ -8314,7 +8336,7 @@ pub fn now_ms() -> u64 {
 
 Horodatage Unix en secondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 189
+`app/src-tauri/src/controller/mod.rs` ligne 190
 
 ```rust
 pub fn now_secs() -> i64 {
@@ -8326,7 +8348,7 @@ pub fn now_secs() -> i64 {
 
 Démarre le fil du contrôleur avec audio et bibliothèque, renvoie le canal de commandes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 194
+`app/src-tauri/src/controller/mod.rs` ligne 195
 
 ```rust
 pub fn spawn(
@@ -8348,7 +8370,7 @@ pub fn spawn(
 
 Ouvre la base ; en cas d'échec, désactive historique et règles et prévient l'utilisateur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 227
+`app/src-tauri/src/controller/mod.rs` ligne 228
 
 ```rust
 fn open_library(
@@ -8370,7 +8392,7 @@ fn open_library(
 
 État central : platines, playlist, diffusion, pads, micro, OBS et automation.
 
-`app/src-tauri/src/controller/mod.rs` ligne 250
+`app/src-tauri/src/controller/mod.rs` ligne 251
 
 ```rust
 struct Controller {
@@ -8384,7 +8406,7 @@ struct Controller {
     device: String,
     sample_rate: u32,
     playlist: Playlist,
-    decks: [DeckSide; 2],
+    upnext: Playlist,
 …
 ```
 
@@ -8392,7 +8414,7 @@ struct Controller {
 
 Applique les réglages au moteur, connecte OBS si demandé, charge les pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 289
+`app/src-tauri/src/controller/mod.rs` ligne 291
 
 ```rust
 fn new(
@@ -8414,7 +8436,7 @@ fn new(
 
 Toutes les 15 ms : commandes de l'interface, travaux de fond, événements du moteur, prise antenne, OBS, sorties, statistiques et entretien.
 
-`app/src-tauri/src/controller/mod.rs` ligne 352
+`app/src-tauri/src/controller/mod.rs` ligne 355
 
 ```rust
 fn run(mut self) {
@@ -8436,7 +8458,7 @@ fn run(mut self) {
 
 Applique les résultats des fils de fond.
 
-`app/src-tauri/src/controller/mod.rs` ligne 378
+`app/src-tauri/src/controller/mod.rs` ligne 381
 
 ```rust
 fn drain_work(&mut self) {
@@ -8450,7 +8472,7 @@ fn drain_work(&mut self) {
 
 Lit jusqu'à 64 événements par tour et ne garde que le dernier tick.
 
-`app/src-tauri/src/controller/mod.rs` ligne 385
+`app/src-tauri/src/controller/mod.rs` ligne 388
 
 ```rust
 fn pump_engine(&mut self) {
@@ -8472,7 +8494,7 @@ fn pump_engine(&mut self) {
 
 Transmet une commande au mixeur si le moteur tourne.
 
-`app/src-tauri/src/controller/mod.rs` ligne 405
+`app/src-tauri/src/controller/mod.rs` ligne 408
 
 ```rust
 fn send(&self, cmd: Command) {
@@ -8486,7 +8508,7 @@ fn send(&self, cmd: Command) {
 
 Sérialise une vue et l'envoie à l'interface.
 
-`app/src-tauri/src/controller/mod.rs` ligne 412
+`app/src-tauri/src/controller/mod.rs` ligne 415
 
 ```rust
 fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
@@ -8501,7 +8523,7 @@ fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
 
 Affiche un message à l'utilisateur et journalise avertissements et erreurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 420
+`app/src-tauri/src/controller/mod.rs` ligne 423
 
 ```rust
 fn notice(&self, level: &'static str, message: impl Into<String>) {
@@ -8517,7 +8539,7 @@ fn notice(&self, level: &'static str, message: impl Into<String>) {
 
 Dirige chaque commande de l'interface vers son traitement, puis publie l'état.
 
-`app/src-tauri/src/controller/mod.rs` ligne 429
+`app/src-tauri/src/controller/mod.rs` ligne 432
 
 ```rust
 fn handle(&mut self, cmd: UiCommand) {
@@ -8539,7 +8561,7 @@ fn handle(&mut self, cmd: UiCommand) {
 
 Republie toutes les vues et l'avertissement de démarrage éventuel.
 
-`app/src-tauri/src/controller/mod.rs` ligne 567
+`app/src-tauri/src/controller/mod.rs` ligne 589
 
 ```rust
 fn refresh(&mut self) {
@@ -8561,7 +8583,7 @@ fn refresh(&mut self) {
 
 Applique traitement antenne, automation, OBS, voix, pads et sorties modifiés.
 
-`app/src-tauri/src/controller/mod.rs` ligne 583
+`app/src-tauri/src/controller/mod.rs` ligne 605
 
 ```rust
 fn apply_config(&mut self, cfg: AppConfig) {
@@ -8583,7 +8605,7 @@ fn apply_config(&mut self, cfg: AppConfig) {
 
 Dirige chaque résultat de fond vers son traitement.
 
-`app/src-tauri/src/controller/mod.rs` ligne 606
+`app/src-tauri/src/controller/mod.rs` ligne 628
 
 ```rust
 fn on_work(&mut self, w: Work) {
@@ -8592,12 +8614,12 @@ fn on_work(&mut self, w: Work) {
             entries,
             index,
             to_deck,
-        } => self.on_scanned(entries, index, to_deck),
+            upnext,
+        } => self.on_scanned(entries, index, to_deck, upnext),
         Work::Listeners { id, result } => self.on_listeners(id, result),
         Work::PadDecoded {
             index,
             path,
-            result,
 …
 ```
 
@@ -8605,7 +8627,7 @@ fn on_work(&mut self, w: Work) {
 
 Met à jour platines, vumètres et micro à chaque tick ; gère fin de titre, fondus et fin des sons de pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 641
+`app/src-tauri/src/controller/mod.rs` ligne 664
 
 ```rust
 fn on_event(&mut self, e: Event) {
@@ -8627,7 +8649,7 @@ fn on_event(&mut self, e: Event) {
 
 Platine désignée par la position du crossfader.
 
-`app/src-tauri/src/controller/mod.rs` ligne 687
+`app/src-tauri/src/controller/mod.rs` ligne 710
 
 ```rust
 fn on_air_side(&self) -> usize {
@@ -8711,7 +8733,7 @@ pub const EV_STATE: &str = "blast://state";
 
 Niveau et message.
 
-`app/src-tauri/src/controller/views.rs` ligne 26
+`app/src-tauri/src/controller/views.rs` ligne 28
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8725,7 +8747,7 @@ pub struct Notice {
 
 Nom, type, muet et volume.
 
-`app/src-tauri/src/controller/views.rs` ligne 33
+`app/src-tauri/src/controller/views.rs` ligne 35
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8741,7 +8763,7 @@ pub struct ObsInputView {
 
 État de connexion, scènes, stream, enregistrement et sources audio.
 
-`app/src-tauri/src/controller/views.rs` ligne 42
+`app/src-tauri/src/controller/views.rs` ligne 44
 
 ```rust
 #[derive(Serialize, Clone, Default)]
@@ -8763,7 +8785,7 @@ pub struct ObsView {
 
 Nom, couleur, fichier, prêt ou en erreur.
 
-`app/src-tauri/src/controller/views.rs` ligne 69
+`app/src-tauri/src/controller/views.rs` ligne 71
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8781,7 +8803,7 @@ pub struct PadView {
 
 Pads affectés et nombre total.
 
-`app/src-tauri/src/controller/views.rs` ligne 80
+`app/src-tauri/src/controller/views.rs` ligne 82
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8795,7 +8817,7 @@ pub struct PadsView {
 
 Disponibilité, ouverture, niveau, nom et erreur.
 
-`app/src-tauri/src/controller/views.rs` ligne 87
+`app/src-tauri/src/controller/views.rs` ligne 89
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8812,7 +8834,7 @@ pub struct MicView {
 
 État, position, durée, titre, artiste et fichier.
 
-`app/src-tauri/src/controller/views.rs` ligne 97
+`app/src-tauri/src/controller/views.rs` ligne 99
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8832,7 +8854,7 @@ pub struct DeckView {
 
 Platines, crossfader, vumètres, auto-mix, platine à l'antenne, sortie audio, micro, pads en cours, ducking et réduction.
 
-`app/src-tauri/src/controller/views.rs` ligne 118
+`app/src-tauri/src/controller/views.rs` ligne 120
 
 ```rust
 
@@ -8842,7 +8864,7 @@ Platines, crossfader, vumètres, auto-mix, platine à l'antenne, sortie audio, m
 
 Entrées avec motif d'attente et durée totale.
 
-`app/src-tauri/src/controller/views.rs` ligne 165
+`app/src-tauri/src/controller/views.rs` ligne 167
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8856,7 +8878,7 @@ pub struct PlaylistView<'a> {
 
 État, cible, auditeurs, pic et heure de passage en direct.
 
-`app/src-tauri/src/controller/views.rs` ligne 172
+`app/src-tauri/src/controller/views.rs` ligne 174
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8877,7 +8899,7 @@ pub struct CastOutputView {
 
 Diffusion en cours, titre, sorties, auditeurs, pic de session et début.
 
-`app/src-tauri/src/controller/views.rs` ligne 186
+`app/src-tauri/src/controller/views.rs` ligne 188
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -8895,7 +8917,7 @@ pub struct CastView {
 
 Tampons mémoire envoyés à l'interface : flux global, morceaux, jingles et pubs, avec statistiques, passage en cours et taille des tampons.
 
-`app/src-tauri/src/controller/views.rs` ligne 197
+`app/src-tauri/src/controller/views.rs` ligne 199
 
 ```rust
 #[derive(Serialize, Clone, Default)]
@@ -9122,7 +9144,7 @@ pub(super) fn next(&mut self, deck: Deck) {
 
 ### [CTL-51] Retour en playlist
 
-Remet en tête de playlist un titre chargé mais jamais lu qu'on remplace.
+Remet en tête de la file À suivre un titre chargé mais jamais lu qu'on remplace.
 
 `app/src-tauri/src/controller/decks.rs` ligne 237
 
@@ -9133,7 +9155,7 @@ pub(super) fn return_cued(&mut self, deck: Deck) {
         return;
     }
     if let Some(path) = side.meta.path.clone() {
-        self.playlist
+        self.upnext
             .insert(vec![playlist::make_entry(&path, &self.categories)], Some(0));
     }
 }
@@ -9187,7 +9209,7 @@ pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
 
 Lance une platine prête.
 
-`app/src-tauri/src/controller/decks.rs` ligne 300
+`app/src-tauri/src/controller/decks.rs` ligne 301
 
 ```rust
 pub(super) fn play(&mut self, deck: Deck) {
@@ -9202,7 +9224,7 @@ pub(super) fn play(&mut self, deck: Deck) {
 
 Arrête une platine et la remet au début.
 
-`app/src-tauri/src/controller/decks.rs` ligne 308
+`app/src-tauri/src/controller/decks.rs` ligne 309
 
 ```rust
 pub(super) fn stop(&mut self, deck: Deck) {
@@ -9215,7 +9237,7 @@ pub(super) fn stop(&mut self, deck: Deck) {
 
 Vide une platine qui n'est pas en lecture.
 
-`app/src-tauri/src/controller/decks.rs` ligne 314
+`app/src-tauri/src/controller/decks.rs` ligne 315
 
 ```rust
 pub(super) fn eject(&mut self, deck: Deck) {
@@ -9231,7 +9253,7 @@ pub(super) fn eject(&mut self, deck: Deck) {
 
 Place la lecture à une fraction du titre.
 
-`app/src-tauri/src/controller/decks.rs` ligne 323
+`app/src-tauri/src/controller/decks.rs` ligne 324
 
 ```rust
 pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
@@ -9253,7 +9275,7 @@ pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
 
 Transmet l'activation et la durée de fondu au mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 338
+`app/src-tauri/src/controller/decks.rs` ligne 339
 
 ```rust
 pub(super) fn send_automix(&self) {
@@ -9268,7 +9290,7 @@ pub(super) fn send_automix(&self) {
 
 Convertit trames en secondes pour l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 346
+`app/src-tauri/src/controller/decks.rs` ligne 347
 
 ```rust
 fn deck_view(&self, i: usize) -> DeckView {
@@ -9290,7 +9312,7 @@ fn deck_view(&self, i: usize) -> DeckView {
 
 Envoie la vue d'état à l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 362
+`app/src-tauri/src/controller/decks.rs` ligne 363
 
 ```rust
 pub(super) fn emit_state(&self) {
@@ -9416,23 +9438,23 @@ pub(super) fn violation_for(&self, e: &Entry, now: i64) -> Option<String> {
 
 ### [CTL-69] Titre suivant
 
-Retire de la playlist le titre choisi et prévient si les règles n'ont pas pu être respectées.
+Prend d'abord le premier titre lisible de la file À suivre ; sinon retire de la playlist le titre choisi et prévient si les règles n'ont pas pu être respectées.
 
 `app/src-tauri/src/controller/automation.rs` ligne 126
 
 ```rust
 pub(super) fn take_next_auto(&mut self) -> Option<Entry> {
+    if let Some(id) = self
+        .upnext
+        .entries()
+        .iter()
+        .find(|e| e.error.is_none())
+        .map(|e| e.id)
+    {
+        return self.upnext.remove(id);
+    }
     let now = now_secs();
     let pick = pick_next(self.playlist.entries(), |e| self.violation_for(e, now));
-    let id = match pick {
-        NextPick::Clean(id) => id,
-        NextPick::Forced { id, title, why } => {
-            self.notice(
-                "warn",
-                format!("Aucun titre ne respecte les règles de séparation : « {title} » passe quand même ({why})."),
-            );
-            id
-        }
 …
 ```
 
@@ -9440,7 +9462,7 @@ pub(super) fn take_next_auto(&mut self) -> Option<Entry> {
 
 Ouvre un passage typé quand un titre passe à l'antenne, le clôt avec sa durée quand il en sort.
 
-`app/src-tauri/src/controller/automation.rs` ligne 144
+`app/src-tauri/src/controller/automation.rs` ligne 153
 
 ```rust
 pub(super) fn track_history(&mut self) {
@@ -9462,7 +9484,7 @@ pub(super) fn track_history(&mut self) {
 
 Vide l'historique et détache le passage en cours.
 
-`app/src-tauri/src/controller/automation.rs` ligne 215
+`app/src-tauri/src/controller/automation.rs` ligne 224
 
 ```rust
 pub(super) fn history_clear(&mut self) {
@@ -9483,7 +9505,7 @@ pub(super) fn history_clear(&mut self) {
 
 Applique les règles, redimensionne les tampons mémoire et relance la purge.
 
-`app/src-tauri/src/controller/automation.rs` ligne 229
+`app/src-tauri/src/controller/automation.rs` ligne 238
 
 ```rust
 pub(super) fn apply_automation(&mut self, settings: AutomationSettings) {
@@ -9504,7 +9526,7 @@ pub(super) fn apply_automation(&mut self, settings: AutomationSettings) {
 
 Purge horaire et rafraîchissement des motifs d'attente.
 
-`app/src-tauri/src/controller/automation.rs` ligne 243
+`app/src-tauri/src/controller/automation.rs` ligne 252
 
 ```rust
 pub(super) fn housekeeping(&mut self) {
@@ -9526,7 +9548,7 @@ pub(super) fn housekeeping(&mut self) {
 
 Supprime les passages plus anciens que la durée de conservation.
 
-`app/src-tauri/src/controller/automation.rs` ligne 259
+`app/src-tauri/src/controller/automation.rs` ligne 268
 
 ```rust
 fn purge_history(&mut self) {
@@ -9548,7 +9570,7 @@ fn purge_history(&mut self) {
 
 Envoie les tampons mémoire (global et par catégorie) sans interroger la base.
 
-`app/src-tauri/src/controller/automation.rs` ligne 278
+`app/src-tauri/src/controller/automation.rs` ligne 287
 
 ```rust
 pub(super) fn emit_history(&self) {
@@ -10132,26 +10154,26 @@ Développe dossiers et fichiers en entrées, en arrière-plan.
 `app/src-tauri/src/controller/playlist_ops.rs` ligne 11
 
 ```rust
-pub(super) fn scan(&self, paths: Vec<PathBuf>, index: Option<usize>, to_deck: Option<Deck>) {
+pub(super) fn scan(
+    &self,
+    paths: Vec<PathBuf>,
+    index: Option<usize>,
+    to_deck: Option<Deck>,
+    upnext: bool,
+) {
     let tx = self.work_tx.clone();
     let cats = self.categories.clone();
     thread::spawn(move || {
         let files = playlist::expand(&paths);
         let entries = files
-            .iter()
-            .map(|p| playlist::make_entry(p, &cats))
-            .collect();
-        let _ = tx.send(Work::Scanned {
-            entries,
-            index,
 …
 ```
 
 ### [CTL-106] Fichiers scannés
 
-Enregistre en bibliothèque, charge le premier titre sur la platine visée, ajoute le reste à la playlist.
+Enregistre en bibliothèque, charge le premier titre sur la platine visée, ajoute le reste à la playlist ou à la file À suivre.
 
-`app/src-tauri/src/controller/playlist_ops.rs` ligne 29
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 36
 
 ```rust
 pub(super) fn on_scanned(
@@ -10159,13 +10181,13 @@ pub(super) fn on_scanned(
     mut entries: Vec<Entry>,
     index: Option<usize>,
     to_deck: Option<Deck>,
+    upnext: bool,
 ) {
     if entries.is_empty() {
         self.notice("warn", "Aucun fichier audio trouvé.");
         return;
     }
     let errors = entries.iter().filter(|e| e.error.is_some()).count();
-    if let Some(lib) = self.auto.history.as_mut() {
 …
 ```
 
@@ -10173,7 +10195,7 @@ pub(super) fn on_scanned(
 
 Envoie la playlist avec le motif d'attente de chaque titre.
 
-`app/src-tauri/src/controller/playlist_ops.rs` ligne 80
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 92
 
 ```rust
 
@@ -10260,7 +10282,7 @@ pub(super) fn mic_open(&mut self, open: bool) {
 
 Point d'entrée unique des passages : base et tampons mémoire en même temps ; si la base échoue, le passage reste en mémoire et l'erreur va au journal.
 
-`app/src-tauri/src/controller/automation.rs` ligne 194
+`app/src-tauri/src/controller/automation.rs` ligne 203
 
 ```rust
 pub(super) fn record_play(&mut self, play: NewPlay) -> Option<i64> {
@@ -10279,7 +10301,7 @@ pub(super) fn record_play(&mut self, play: NewPlay) -> Option<i64> {
 
 Enregistre la durée réellement diffusée, en base et en mémoire.
 
-`app/src-tauri/src/controller/automation.rs` ligne 206
+`app/src-tauri/src/controller/automation.rs` ligne 215
 
 ```rust
 pub(super) fn finish_play(&mut self, id: i64, duration: f64) {
@@ -10295,7 +10317,7 @@ pub(super) fn finish_play(&mut self, id: i64, duration: f64) {
 
 Nom, fichier, durée, prêt, en erreur ou en cours de lecture.
 
-`app/src-tauri/src/controller/views.rs` ligne 210
+`app/src-tauri/src/controller/views.rs` ligne 212
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -10314,7 +10336,7 @@ pub struct JingleView {
 
 Jingles du dossier, dossier choisi et lecture en cours du dossier.
 
-`app/src-tauri/src/controller/views.rs` ligne 222
+`app/src-tauri/src/controller/views.rs` ligne 224
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -10693,9 +10715,9 @@ pub(super) fn rotation_fill(&mut self) -> bool {
 
 ### [CTL-146] Tirage dans une catégorie
 
-Titres de la catégorie absents de la playlist et des platines, conformes aux règles de séparation (et pas du même artiste qu'un titre déjà prévu), tirés avec pondération ; si aucun n'est conforme, les règles sont assouplies avec un avertissement.
+Titres de la catégorie absents de la playlist, de la file À suivre et des platines, conformes aux règles de séparation (et pas du même artiste qu'un titre déjà prévu), tirés avec pondération ; si aucun n'est conforme, les règles sont assouplies avec un avertissement.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 381
+`app/src-tauri/src/controller/rotation.rs` ligne 382
 
 ```rust
 fn pick_from(&mut self, cat: &RotationCategory, pending: &[Entry]) -> Option<Entry> {
@@ -10703,13 +10725,13 @@ fn pick_from(&mut self, cat: &RotationCategory, pending: &[Entry]) -> Option<Ent
         .playlist
         .entries()
         .iter()
+        .chain(self.upnext.entries())
         .chain(pending)
         .map(|e| e.path.clone())
         .chain(self.decks.iter().filter_map(|d| d.meta.path.clone()))
         .collect();
     let queued_artists: HashSet<String> = self
         .playlist
-        .entries()
 …
 ```
 
@@ -10717,7 +10739,7 @@ fn pick_from(&mut self, cat: &RotationCategory, pending: &[Entry]) -> Option<Ent
 
 Envoie dossiers, nombre de titres et état du scan.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 456
+`app/src-tauri/src/controller/rotation.rs` ligne 459
 
 ```rust
 pub(super) fn emit_library(&self) {
@@ -10737,7 +10759,7 @@ pub(super) fn emit_library(&self) {
 
 Identifiant, nom, couleur de la grille ou de l'émission de l'heure, et s'il s'agit d'une émission.
 
-`app/src-tauri/src/controller/views.rs` ligne 125
+`app/src-tauri/src/controller/views.rs` ligne 127
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -10753,7 +10775,7 @@ pub struct ClockView {
 
 Dossiers, nombre de titres, scan en cours et titres lus.
 
-`app/src-tauri/src/controller/views.rs` ligne 134
+`app/src-tauri/src/controller/views.rs` ligne 136
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -10791,7 +10813,7 @@ pub(super) fn violation_of(
 
 Mélange simple ou en espaçant les artistes, avec le tirage aléatoire du contrôleur.
 
-`app/src-tauri/src/controller/playlist_ops.rs` ligne 81
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 93
 
 ```rust
 pub(super) fn shuffle(&mut self, spread: bool) {
@@ -10810,7 +10832,7 @@ pub(super) fn shuffle(&mut self, spread: bool) {
 
 Retire les doublons et indique combien ont été retirés.
 
-`app/src-tauri/src/controller/playlist_ops.rs` ligne 93
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 105
 
 ```rust
 pub(super) fn dedupe(&mut self) {
@@ -10829,7 +10851,7 @@ pub(super) fn dedupe(&mut self) {
 
 Liste compacte (id, motif) des entrées bloquées par les règles de rotation.
 
-`app/src-tauri/src/controller/views.rs` ligne 119
+`app/src-tauri/src/controller/views.rs` ligne 121
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -10842,7 +10864,7 @@ pub struct BlockedView {
 
 Émet blast://blocked sans renvoyer toute la playlist.
 
-`app/src-tauri/src/controller/playlist_ops.rs` ligne 123
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 135
 
 ```rust
 pub(super) fn emit_blocked(&self) {
@@ -10876,6 +10898,7 @@ Copie des entrées et des titres des platines envoyée au fil de sauvegarde.
 ```rust
 struct Snapshot {
     entries: Vec<Entry>,
+    upnext: Vec<Entry>,
     decks: Vec<PathBuf>,
 }
 ```
@@ -10884,7 +10907,7 @@ struct Snapshot {
 
 Chemin de playlist.json, canal du fil de sauvegarde et heure de la première modification non écrite.
 
-`app/src-tauri/src/controller/queue.rs` ligne 21
+`app/src-tauri/src/controller/queue.rs` ligne 22
 
 ```rust
 #[derive(Default)]
@@ -10899,7 +10922,7 @@ pub struct QueueState {
 
 Écrit le dernier instantané reçu, hors du fil du contrôleur.
 
-`app/src-tauri/src/controller/queue.rs` ligne 37
+`app/src-tauri/src/controller/queue.rs` ligne 38
 
 ```rust
 fn saver(path: PathBuf, rx: Receiver<Snapshot>) {
@@ -10907,7 +10930,7 @@ fn saver(path: PathBuf, rx: Receiver<Snapshot>) {
         while let Ok(newer) = rx.try_recv() {
             snap = newer;
         }
-        if let Err(e) = save_queue(&path, &snap.entries, &snap.decks) {
+        if let Err(e) = save_queue(&path, &snap.entries, &snap.upnext, &snap.decks) {
             journal::warn(format!(
                 "sauvegarde de la playlist {} : {e}",
                 path.display()
@@ -10919,36 +10942,37 @@ fn saver(path: PathBuf, rx: Receiver<Snapshot>) {
 
 ### [CTL-159] Reprise de la playlist
 
-Au démarrage, recharge playlist.json : titres des platines en tête, puis la playlist, reclassée selon les catégories.
+Au démarrage, recharge playlist.json : titres des platines puis file À suivre dans la file, la playlist à part, reclassées selon les catégories.
 
-`app/src-tauri/src/controller/queue.rs` ligne 53
+`app/src-tauri/src/controller/queue.rs` ligne 54
 
 ```rust
 pub(super) fn restore_queue(&mut self, path: PathBuf) {
     if path.exists() {
         match load_queue(&path) {
-            Ok((entries, decks)) => {
-                let mut items: Vec<Entry> = decks
+            Ok(saved) => {
+                let mut first: Vec<Entry> = saved
+                    .decks
                     .iter()
                     .filter(|p| p.exists())
                     .map(|p| make_entry(p, &self.categories))
                     .collect();
-                items.extend(entries);
-                let n = items.len();
-                self.playlist.insert(items, None);
+                first.extend(saved.upnext);
+                let n = first.len() + saved.entries.len();
 …
 ```
 
 ### [CTL-160] Prise d'instantané
 
-Copie la playlist et les titres en cours sur les platines.
+Copie la playlist, la file À suivre et les titres en cours sur les platines.
 
-`app/src-tauri/src/controller/queue.rs` ligne 86
+`app/src-tauri/src/controller/queue.rs` ligne 90
 
 ```rust
 fn snapshot(&self) -> Snapshot {
     Snapshot {
         entries: self.playlist.entries().to_vec(),
+        upnext: self.upnext.entries().to_vec(),
         decks: self
             .decks
             .iter()
@@ -10963,7 +10987,7 @@ fn snapshot(&self) -> Snapshot {
 
 Envoie un instantané au fil de sauvegarde quand le délai est écoulé.
 
-`app/src-tauri/src/controller/queue.rs` ligne 99
+`app/src-tauri/src/controller/queue.rs` ligne 104
 
 ```rust
 pub(super) fn save_queue_if_due(&mut self) {
@@ -10985,7 +11009,7 @@ pub(super) fn save_queue_if_due(&mut self) {
 
 Écrit la playlist tout de suite, à la fermeture de l'application.
 
-`app/src-tauri/src/controller/queue.rs` ligne 116
+`app/src-tauri/src/controller/queue.rs` ligne 121
 
 ```rust
 pub(super) fn flush_queue(&mut self) {
@@ -10996,7 +11020,7 @@ pub(super) fn flush_queue(&mut self) {
         return;
     };
     let snap = self.snapshot();
-    if let Err(e) = save_queue(&path, &snap.entries, &snap.decks) {
+    if let Err(e) = save_queue(&path, &snap.entries, &snap.upnext, &snap.decks) {
         journal::warn(format!(
             "sauvegarde de la playlist {} : {e}",
             path.display()
@@ -11007,7 +11031,7 @@ pub(super) fn flush_queue(&mut self) {
 
 Écrit la playlist dans le fichier M3U choisi et indique le nombre de titres.
 
-`app/src-tauri/src/controller/playlist_ops.rs` ligne 105
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 117
 
 ```rust
 pub(super) fn save_m3u(&mut self, path: PathBuf) {
@@ -11051,7 +11075,7 @@ pub fn refresh_lists(&mut self) {
 
 Lit le M3U de l'émission quand son heure commence ; prévient s'il est vide ou introuvable.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 288
+`app/src-tauri/src/controller/rotation.rs` ligne 289
 
 ```rust
 fn start_program(&mut self, id: &str) {
@@ -11073,7 +11097,7 @@ fn start_program(&mut self, id: &str) {
 
 Prend le titre suivant du M3U dans l'ordre, en sautant les fichiers absents ; tags de la bibliothèque s'il y est connu.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 311
+`app/src-tauri/src/controller/rotation.rs` ligne 312
 
 ```rust
 fn program_next(&mut self, tag: SlotTag) -> Option<Entry> {
@@ -11095,7 +11119,7 @@ fn program_next(&mut self, tag: SlotTag) -> Option<Entry> {
 
 Quand le M3U est épuisé, annonce la fin une fois et continue avec la grille hors planning.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 332
+`app/src-tauri/src/controller/rotation.rs` ligne 333
 
 ```rust
 fn fallback_next(&mut self, program: &str, pending: &[Entry]) -> Option<Entry> {
@@ -11400,7 +11424,7 @@ pub(super) fn request_accept(&mut self, id: u64) {
 
 Retire la demande de la file.
 
-`app/src-tauri/src/controller/chat.rs` ligne 593
+`app/src-tauri/src/controller/chat.rs` ligne 600
 
 ```rust
 pub(super) fn request_reject(&mut self, id: u64) {
@@ -11413,7 +11437,7 @@ pub(super) fn request_reject(&mut self, id: u64) {
 
 Diffuse « En cours : … » sur toutes les plateformes à chaque nouveau morceau si l'option est active.
 
-`app/src-tauri/src/controller/chat.rs` ligne 599
+`app/src-tauri/src/controller/chat.rs` ligne 606
 
 ```rust
 pub(super) fn chat_announce(&mut self, song: &str) {
@@ -11427,7 +11451,7 @@ pub(super) fn chat_announce(&mut self, song: &str) {
 
 Envoie à l'interface l'état du chat et, au démarrage de l'interface, les derniers messages.
 
-`app/src-tauri/src/controller/chat.rs` ligne 606
+`app/src-tauri/src/controller/chat.rs` ligne 613
 
 ```rust
 pub(super) fn emit_chat_state(&self) {
@@ -11496,7 +11520,7 @@ pub(super) fn chat_broadcast(&mut self, text: &str) {
 
 Applique le volume de chaque platine en dB (de -60, coupé, à +6) quand il change, à la reprise des réglages comme pendant un glissement du curseur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 513
+`app/src-tauri/src/controller/mod.rs` ligne 535
 
 ```rust
 fn apply_deck_gains(&mut self, gains: [f32; 2]) {
@@ -11528,7 +11552,7 @@ const DECK_GAIN_MIN_DB: f32 = -60.0;
 
 Texte affiché sous la platine : codec · bits · kHz · kbps · mono/stéréo.
 
-`app/src-tauri/src/controller/decks.rs` ligne 405
+`app/src-tauri/src/controller/decks.rs` ligne 406
 
 ```rust
 pub fn format_label(f: &AudioFormat) -> String {
@@ -11550,7 +11574,7 @@ pub fn format_label(f: &AudioFormat) -> String {
 
 Borne le pitch à ±16 %, l'arrondit au dixième et envoie la vitesse au mixeur s'il a changé.
 
-`app/src-tauri/src/controller/mod.rs` ligne 543
+`app/src-tauri/src/controller/mod.rs` ligne 565
 
 ```rust
 fn set_pitch(&mut self, deck: Deck, percent: f32) {
@@ -11598,7 +11622,7 @@ fn cue_device(config: &AppConfig) -> Option<String> {
 
 Platines en CUE, sortie casque ouverte et erreur éventuelle.
 
-`app/src-tauri/src/controller/views.rs` ligne 110
+`app/src-tauri/src/controller/views.rs` ligne 112
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11613,7 +11637,7 @@ pub struct CueView {
 
 Diffusion en cours, micro ouvert ou platine en lecture ; aucune sinon.
 
-`app/src-tauri/src/controller/mod.rs` ligne 530
+`app/src-tauri/src/controller/mod.rs` ligne 552
 
 ```rust
 pub(super) fn busy_reason(&self) -> Option<String> {
@@ -11627,6 +11651,37 @@ pub(super) fn busy_reason(&self) -> Option<String> {
         None
     }
 }
+```
+
+### [CTL-196] Passer d'une liste à l'autre
+
+Déplace un titre de la playlist vers la file À suivre (ou l'inverse) à la position voulue, puis relance l'auto-mix.
+
+`app/src-tauri/src/controller/playlist_ops.rs` ligne 147
+
+```rust
+pub(super) fn transfer(&mut self, id: u64, to_queue: bool, index: Option<usize>) {
+    let (from, to) = if to_queue {
+        (&mut self.playlist, &mut self.upnext)
+    } else {
+        (&mut self.upnext, &mut self.playlist)
+    };
+    if let Some(e) = from.remove(id) {
+        to.insert(vec![e], index);
+        self.emit_playlist();
+        self.fill_automix();
+    }
+}
+```
+
+### [CTL-197] Évènement de la file
+
+Nom de l'évènement qui envoie la file À suivre à l'interface.
+
+`app/src-tauri/src/controller/views.rs` ligne 14
+
+```rust
+pub const EV_UPNEXT: &str = "blast://upnext";
 ```
 
 
@@ -11860,7 +11915,7 @@ export async function pickAudio(multiple, title) {
 
 Met à jour l'horloge de la barre du haut.
 
-`app/ui/js/main.js` ligne 21
+`app/ui/js/main.js` ligne 22
 
 ```js
 function tickClock() {
@@ -11872,7 +11927,7 @@ function tickClock() {
 
 Relie chaque événement blast:// à son module.
 
-`app/ui/js/main.js` ligne 26
+`app/ui/js/main.js` ligne 27
 
 ```js
 async function subscribe() {
@@ -11884,9 +11939,9 @@ async function subscribe() {
     S.entries = e.payload.entries;
     playlist.renderPlaylist(e.payload.total);
   });
+  await listen("blast://upnext", (e) => queue.renderQueue(e.payload));
   await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
   await listen("blast://notice", (e) => toast(e.payload.level, e.payload.message));
-  await listen("blast://obs", (e) => obs.setObs(e.payload));
 …
 ```
 
@@ -11894,11 +11949,11 @@ async function subscribe() {
 
 Initialise les modules, s'abonne, charge thèmes et voix, active le glisser-déposer puis vérifie les mises à jour.
 
-`app/ui/js/main.js` ligne 49
+`app/ui/js/main.js` ligne 51
 
 ```js
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, layout]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");
@@ -12077,7 +12132,7 @@ let playlistView = null;
 
 Rafraîchit la playlist ou l'historique quand son panneau devient visible.
 
-`app/ui/js/playlist.js` ligne 73
+`app/ui/js/playlist.js` ligne 74
 
 ```js
 function onPanel(e) {
@@ -12091,7 +12146,7 @@ function onPanel(e) {
 
 Heure seule aujourd'hui, date et heure sinon.
 
-`app/ui/js/playlist.js` ligne 80
+`app/ui/js/playlist.js` ligne 81
 
 ```js
 function clockTime(secs) {
@@ -12105,7 +12160,7 @@ function clockTime(secs) {
 
 Reçoit les tampons et affiche celui du filtre choisi.
 
-`app/ui/js/playlist.js` ligne 87
+`app/ui/js/playlist.js` ligne 88
 
 ```js
 export function setHistory(h) {
@@ -12118,7 +12173,7 @@ export function setHistory(h) {
 
 Exporte la catégorie et la période choisies dans un fichier CSV.
 
-`app/ui/js/playlist.js` ligne 155
+`app/ui/js/playlist.js` ligne 156
 
 ```js
 async function exportHistory() {
@@ -12138,7 +12193,7 @@ async function exportHistory() {
 
 ### [UI-31] Cible de dépôt
 
-Pad, platine, ligne (avant ou après) ou playlist sous le pointeur.
+Pad, platine, ligne (avant ou après) de la playlist ou de la file, ou panneau Playlist / À suivre sous le pointeur.
 
 `app/ui/js/dnd.js` ligne 6
 
@@ -12150,11 +12205,11 @@ function targetAt(x, y) {
   if (pad) return { kind: "pad", index: Number(pad.dataset.index), el: pad };
   const deck = el.closest(".deck");
   if (deck) return { kind: "deck", deck: deck.dataset.deck, el: deck };
-  const row = el.closest(".row");
+  const row = el.closest("#rows .row, #qrows .row");
   if (row) {
     const r = row.getBoundingClientRect();
     const after = y > r.top + r.height / 2;
-    return { kind: "row", index: Number(row.dataset.index) + (after ? 1 : 0), el: row, after };
+    const list = row.closest("#qrows") ? "queue" : "playlist";
 …
 ```
 
@@ -12162,68 +12217,74 @@ function targetAt(x, y) {
 
 Met en évidence la cible de dépôt.
 
-`app/ui/js/dnd.js` ligne 29
+`app/ui/js/dnd.js` ligne 31
 
 ```js
 function showTarget(t) {
   clearTargets();
   if (!t) return;
-  if (t.kind === "deck" || t.kind === "playlist" || t.kind === "pad") t.el.classList.add("drop-target");
+  if (t.kind === "deck" || t.kind === "panel" || t.kind === "pad") t.el.classList.add("drop-target");
   if (t.kind === "row") t.el.classList.add(t.after ? "drop-after" : "drop-before");
 }
 ```
 
 ### [UI-33] Dépôt d'une entrée
 
-Charge sur une platine, affecte à un pad ou déplace dans la playlist.
+Charge sur une platine, affecte à un pad, déplace dans la même liste ou passe d'une liste à l'autre.
 
-`app/ui/js/dnd.js` ligne 37
+`app/ui/js/dnd.js` ligne 39
 
 ```js
-function dropEntry(t, id) {
+function dropEntry(t, id, from) {
   if (!t) return;
   if (t.kind === "deck") send({ type: "load_entry", id, deck: t.deck });
   else if (t.kind === "pad") {
-    const e = S.entries.find((x) => x.id === id);
+    const e = S.entries.concat(S.upnext).find((x) => x.id === id);
     if (e) assignPad(t.index, e.path, e.title);
-  } else if (t.kind === "row" || t.kind === "playlist") send({ type: "move", id, to: t.index });
+  } else if (t.kind === "row" || t.kind === "panel") {
+    if (t.list === from) send({ type: "move", id, to: t.index });
+    else send({ type: "transfer", id, to_queue: t.list === "queue", index: t.index });
+  }
 }
 ```
 
 ### [UI-34] Dépôt de fichiers
 
-Fichiers venus de l'explorateur : pad, platine ou playlist à la position visée.
+Fichiers venus de l'explorateur : pad, platine, playlist ou file À suivre à la position visée.
 
-`app/ui/js/dnd.js` ligne 47
+`app/ui/js/dnd.js` ligne 52
 
 ```js
 function dropFiles(t, paths) {
   if (!paths.length) return;
   if (t && t.kind === "pad") assignPad(t.index, paths[0], "");
   else if (t && t.kind === "deck") send({ type: "load_paths", deck: t.deck, paths });
-  else send({ type: "add_paths", paths, index: t && t.kind === "row" ? t.index : null });
+  else {
+    const queue = !!t && t.list === "queue";
+    send({ type: "add_paths", paths, index: t && t.kind === "row" ? t.index : null, queue });
+  }
 }
 ```
 
 ### [UI-35] Glisser interne
 
-Glisser-déposer des lignes de playlist au pointeur.
+Glisser-déposer des lignes de la playlist et de la file À suivre au pointeur.
 
-`app/ui/js/dnd.js` ligne 55
+`app/ui/js/dnd.js` ligne 63
 
 ```js
 function initInternal() {
   const ghost = $("#ghost");
-  $("#rows").addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("button")) return;
-    const row = e.target.closest(".row");
-    if (row) drag = { id: Number(row.dataset.id), row, x: e.clientX, y: e.clientY, active: false };
-  });
+  for (const [sel, list] of [["#rows", "playlist"], ["#qrows", "queue"]]) {
+    $(sel).addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      const row = e.target.closest(".row");
+      if (row) drag = { id: Number(row.dataset.id), list, row, x: e.clientX, y: e.clientY, active: false };
+    });
+  }
   document.addEventListener("pointermove", (e) => {
     if (!drag) return;
     if (!drag.active) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-      drag.active = true;
 …
 ```
 
@@ -12231,7 +12292,7 @@ function initInternal() {
 
 Écoute les dépôts de fichiers de l'explorateur via Tauri.
 
-`app/ui/js/dnd.js` ligne 88
+`app/ui/js/dnd.js` ligne 98
 
 ```js
 async function initOs() {
@@ -12242,7 +12303,7 @@ async function initOs() {
     const dpr = window.devicePixelRatio || 1;
     const at = p.position ? targetAt(p.position.x / dpr, p.position.y / dpr) : null;
     if (p.type === "enter" || p.type === "over") {
-      showTarget(at || { kind: "playlist", index: S.entries.length, el: $("#playlist") });
+      showTarget(at || { kind: "panel", list: "playlist", index: S.entries.length, el: $("#playlist") });
     } else {
       clearTargets();
       if (p.type === "drop") dropFiles(at, p.paths || []);
@@ -13053,7 +13114,7 @@ async function pickDir() {
 
 Construit une ligne du filtre choisi à la demande de la liste virtuelle, avec le type du passage.
 
-`app/ui/js/playlist.js` ligne 93
+`app/ui/js/playlist.js` ligne 94
 
 ```js
 function historyRow(i) {
@@ -13075,7 +13136,7 @@ function historyRow(i) {
 
 Ouvre le choix de la catégorie et de la période, le mois en cours par défaut.
 
-`app/ui/js/playlist.js` ligne 137
+`app/ui/js/playlist.js` ligne 138
 
 ```js
 function openExportMenu(anchor) {
@@ -13414,7 +13475,7 @@ function renderClock(clock) {
 
 Mélanger, mélanger en espaçant les artistes, retirer les doublons.
 
-`app/ui/js/playlist.js` ligne 174
+`app/ui/js/playlist.js` ligne 175
 
 ```js
 function openShuffleMenu(anchor) {
@@ -13485,7 +13546,7 @@ function playlistRow(i) {
 
 Applique les motifs d'attente reçus aux entrées et redessine seulement les lignes visibles.
 
-`app/ui/js/playlist.js` ligne 66
+`app/ui/js/playlist.js` ligne 67
 
 ```js
 export function setBlocked(list) {
@@ -13499,7 +13560,7 @@ export function setBlocked(list) {
 
 Demande l'emplacement du fichier M3U, nommé par défaut avec la date du jour.
 
-`app/ui/js/playlist.js` ligne 186
+`app/ui/js/playlist.js` ligne 187
 
 ```js
 async function saveM3u() {
@@ -14715,6 +14776,45 @@ export function apply(saved) {
 …
 ```
 
+### [UI-172] Ligne de la file
+
+Numéro, titre avec son origine (grille, demande), artiste, durée et boutons : charger sur A ou B, renvoyer en playlist, retirer.
+
+`app/ui/js/queue.js` ligne 8
+
+```js
+function queueRow(i) {
+  const e = S.upnext[i];
+  const row = document.createElement("div");
+  row.className = "row row-grid" + (e.error ? " error" : "") + (i === 0 ? " next-up" : "");
+  row.dataset.id = e.id;
+  row.dataset.index = i;
+  row.title = e.error ? `${e.path}\n${e.error}` : e.path;
+  row.innerHTML = `
+    <span class="num">${i + 1}</span>
+    <span class="title"></span>
+    <span class="artist muted"></span>
+    <span class="dur">${e.duration != null ? fmt(e.duration) : "--:--"}</span>
+…
+```
+
+### [UI-173] Affichage de la file
+
+Met à jour la liste, le nombre de titres, la durée totale et l'aide quand la file est vide.
+
+`app/ui/js/queue.js` ligne 46
+
+```js
+export function renderQueue(payload) {
+  S.upnext = payload.entries;
+  view.setCount(S.upnext.length);
+  view.refresh();
+  const n = S.upnext.length;
+  $("#queue-info").textContent = n === 0 ? "vide" : `${n} titre${n > 1 ? "s" : ""} · ${fmt(payload.total || 0)}`;
+  $("#queue-empty").classList.toggle("hidden", n > 0);
+}
+```
+
 
 ## STY
 
@@ -15063,6 +15163,16 @@ Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
 ```css
 .pg-body > .panel { container-type: inline-size; }
+```
+
+### [STY-27] Prochain titre
+
+Repère du premier titre de la file À suivre.
+
+`app/ui/style.css` ligne 1025
+
+```css
+#qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
 ```
 
 

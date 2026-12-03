@@ -183,6 +183,7 @@ fn adding_a_folder_fills_the_playlist() {
     h.c.handle(UiCommand::AddPaths {
         paths: vec![h.dir.clone()],
         index: None,
+        queue: false,
     });
     h.work(1);
     let pl = h.last(EV_PLAYLIST);
@@ -366,6 +367,7 @@ fn unreadable_entries_are_refused_on_decks() {
     h.c.handle(UiCommand::AddPaths {
         paths: vec![h.dir.clone()],
         index: None,
+        queue: false,
     });
     h.work(1);
     let id = h.c.playlist.entries()[0].id;
@@ -407,6 +409,7 @@ fn automix_cues_both_decks() {
     h.c.handle(UiCommand::AddPaths {
         paths: vec![h.dir.clone()],
         index: None,
+        queue: false,
     });
     h.work(3);
     assert!(h.c.decks[0].is_cued());
@@ -433,6 +436,7 @@ fn jingles_and_pubs_are_typed_and_exempt_from_rules() {
     h.c.handle(UiCommand::AddPaths {
         paths: vec![h.dir.clone()],
         index: None,
+        queue: false,
     });
     h.work(1);
     let kinds: Vec<Kind> = h.c.playlist.entries().iter().map(|e| e.kind).collect();
@@ -533,22 +537,74 @@ fn clockwheel_fills_the_playlist_from_the_library() {
     let loaded: Vec<Kind> = h.c.decks.iter().map(|d| d.meta.kind).collect();
     assert_eq!(loaded, [Kind::Jingle, Kind::Morceau]);
     h.c.fill_automix();
-    assert_eq!(h.c.playlist.entries().len(), 3);
-    assert!(h
-        .c
-        .playlist
-        .entries()
-        .iter()
-        .all(|e| e.kind == Kind::Morceau));
+    assert_eq!(h.c.upnext.entries().len(), 3);
+    assert!(h.c.upnext.entries().iter().all(|e| e.kind == Kind::Morceau));
     assert_eq!(h.notices("warn").len(), 1);
     let paths: std::collections::HashSet<_> =
-        h.c.playlist
+        h.c.upnext
             .entries()
             .iter()
             .map(|e| e.path.clone())
             .collect();
     assert_eq!(paths.len(), 3);
-    assert!(h.c.playlist.entries().iter().all(|e| e.slot.is_some()));
+    assert!(h.c.upnext.entries().iter().all(|e| e.slot.is_some()));
+}
+
+#[test]
+fn upnext_plays_before_the_playlist_and_survives_restart() {
+    let mut h = Harness::new("upnext");
+    let a = h.wav("a.wav");
+    let b = h.wav("b.wav");
+    let q = h.wav("q.wav");
+    let file = h.dir.join("state").join("playlist.json");
+    h.c.restore_queue(file.clone());
+    h.c.handle(UiCommand::AddPaths {
+        paths: vec![a, b.clone()],
+        index: None,
+        queue: false,
+    });
+    h.work(1);
+    h.c.handle(UiCommand::AddPaths {
+        paths: vec![q.clone()],
+        index: None,
+        queue: true,
+    });
+    h.work(1);
+    assert_eq!(h.last(EV_UPNEXT)["entries"].as_array().unwrap().len(), 1);
+    let b_id = h.c.playlist.entries()[1].id;
+    h.c.handle(UiCommand::Transfer {
+        id: b_id,
+        to_queue: true,
+        index: Some(0),
+    });
+    assert_eq!(h.c.playlist.entries().len(), 1);
+    let order: Vec<PathBuf> =
+        h.c.upnext
+            .entries()
+            .iter()
+            .map(|e| e.path.clone())
+            .collect();
+    assert_eq!(order, [b.clone(), q.clone()]);
+    assert_ne!(h.c.upnext.entries()[0].id, h.c.playlist.entries()[0].id);
+
+    let (done, wait) = unbounded();
+    h.c.handle(UiCommand::Shutdown { done });
+    wait.recv_timeout(Duration::from_secs(5)).unwrap();
+    let mut h2 = Harness::new("upnext-2");
+    h2.c.restore_queue(file);
+    let back: Vec<PathBuf> =
+        h2.c.upnext
+            .entries()
+            .iter()
+            .map(|e| e.path.clone())
+            .collect();
+    assert_eq!(back, [b.clone(), q.clone()]);
+    assert_eq!(h2.c.playlist.entries().len(), 1);
+
+    assert_eq!(h2.c.take_next_auto().unwrap().path, b);
+    assert_eq!(h2.c.take_next_auto().unwrap().path, q);
+    assert!(h2.c.upnext.entries().is_empty());
+    assert!(h2.c.take_next_auto().unwrap().path.ends_with("a.wav"));
 }
 
 #[test]
@@ -562,6 +618,7 @@ fn playlist_survives_restart() {
     h.c.handle(UiCommand::AddPaths {
         paths: vec![h.dir.clone()],
         index: None,
+        queue: false,
     });
     h.work(1);
     h.c.handle(UiCommand::Shuffle { spread: false });
@@ -655,7 +712,7 @@ fn m3u_programs_and_categories_drive_the_clock() {
     assert_eq!(h.last(EV_STATE)["clock"]["program"], true);
     assert!(h.c.rotation_fill());
     let names: Vec<String> =
-        h.c.playlist
+        h.c.upnext
             .entries()
             .iter()
             .map(|e| e.path.file_name().unwrap().to_string_lossy().into_owned())
@@ -663,7 +720,7 @@ fn m3u_programs_and_categories_drive_the_clock() {
     assert_eq!(names[..2], ["t2.wav".to_string(), "t0.wav".to_string()]);
     assert!(names[2] == "t3.wav" || names[2] == "t4.wav");
     let slots: Vec<bool> =
-        h.c.playlist
+        h.c.upnext
             .entries()
             .iter()
             .map(|e| e.slot.as_ref().unwrap().fixed)
@@ -769,7 +826,7 @@ fn chat_requests_wait_for_approval() {
     let missing = requests[2]["id"].as_u64().unwrap();
 
     h.c.handle(UiCommand::RequestAccept { id: first });
-    let e = &h.c.playlist.entries()[0];
+    let e = &h.c.upnext.entries()[0];
     assert_eq!(e.title, "Void Relay");
     assert!(e.slot.as_ref().unwrap().fixed);
     assert_eq!(e.slot.as_ref().unwrap().name, "Demande");

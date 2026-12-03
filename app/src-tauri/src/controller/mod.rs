@@ -146,6 +146,7 @@ enum Work {
         entries: Vec<Entry>,
         index: Option<usize>,
         to_deck: Option<Deck>,
+        upnext: bool,
     },
     Decoded {
         deck: Deck,
@@ -259,6 +260,7 @@ struct Controller {
     device: String,
     sample_rate: u32,
     playlist: Playlist,
+    upnext: Playlist,
     decks: [DeckSide; 2],
     crossfader: f32,
     peak: [f32; 2],
@@ -310,6 +312,7 @@ impl Controller {
             device: audio.device,
             sample_rate: audio.sample_rate,
             playlist: Playlist::default(),
+            upnext: Playlist::starting_at(crate::playlist::UPNEXT_FIRST_ID),
             decks: Default::default(),
             crossfader: 0.0,
             peak: [0.0; 2],
@@ -459,14 +462,33 @@ impl Controller {
             UiCommand::Obs(action) => self.handle_obs(action),
             UiCommand::HistoryClear => self.history_clear(),
             UiCommand::Config(cfg) => self.apply_config(*cfg),
-            UiCommand::AddPaths { paths, index } => self.scan(paths, index, None),
-            UiCommand::LoadPaths { deck, paths } => self.scan(paths, None, Some(deck)),
+            UiCommand::AddPaths {
+                paths,
+                index,
+                queue,
+            } => self.scan(paths, index, None, queue),
+            UiCommand::LoadPaths { deck, paths } => self.scan(paths, None, Some(deck), false),
             UiCommand::Remove { id } => {
-                self.playlist.remove(id);
+                if self.upnext.remove(id).is_none() {
+                    self.playlist.remove(id);
+                }
                 self.emit_playlist();
             }
             UiCommand::Move { id, to } => {
-                self.playlist.move_to(id, to);
+                if self.upnext.contains(id) {
+                    self.upnext.move_to(id, to);
+                } else {
+                    self.playlist.move_to(id, to);
+                }
+                self.emit_playlist();
+            }
+            UiCommand::Transfer {
+                id,
+                to_queue,
+                index,
+            } => self.transfer(id, to_queue, index),
+            UiCommand::QueueClear => {
+                self.upnext.clear();
                 self.emit_playlist();
             }
             UiCommand::Shuffle { spread } => self.shuffle(spread),
@@ -610,7 +632,8 @@ impl Controller {
                 entries,
                 index,
                 to_deck,
-            } => self.on_scanned(entries, index, to_deck),
+                upnext,
+            } => self.on_scanned(entries, index, to_deck, upnext),
             Work::Listeners { id, result } => self.on_listeners(id, result),
             Work::PadDecoded {
                 index,

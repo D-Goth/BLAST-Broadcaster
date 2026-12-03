@@ -241,7 +241,7 @@ impl Controller {
             return;
         }
         if let Some(path) = side.meta.path.clone() {
-            self.playlist
+            self.upnext
                 .insert(vec![playlist::make_entry(&path, &self.categories)], Some(0));
         }
     }
@@ -287,10 +287,11 @@ impl Controller {
             .playlist
             .entries()
             .iter()
+            .chain(self.upnext.entries())
             .find(|e| e.id == id && e.error.is_some())
         {
             self.notice("error", format!("Fichier illisible : {}", bad.title));
-        } else if let Some(e) = self.playlist.remove(id) {
+        } else if let Some(e) = self.upnext.remove(id).or_else(|| self.playlist.remove(id)) {
             self.return_cued(deck);
             self.request_load(deck, e, false);
             self.emit_playlist();

@@ -15,6 +15,7 @@ const SAVE_AFTER: Duration = Duration::from_secs(2);
 // [CTL-156]
 struct Snapshot {
     entries: Vec<Entry>,
+    upnext: Vec<Entry>,
     decks: Vec<PathBuf>,
 }
 
@@ -40,7 +41,7 @@ fn saver(path: PathBuf, rx: Receiver<Snapshot>) {
         while let Ok(newer) = rx.try_recv() {
             snap = newer;
         }
-        if let Err(e) = save_queue(&path, &snap.entries, &snap.decks) {
+        if let Err(e) = save_queue(&path, &snap.entries, &snap.upnext, &snap.decks) {
             journal::warn(format!(
                 "sauvegarde de la playlist {} : {e}",
                 path.display()
@@ -54,15 +55,18 @@ impl Controller {
     pub(super) fn restore_queue(&mut self, path: PathBuf) {
         if path.exists() {
             match load_queue(&path) {
-                Ok((entries, decks)) => {
-                    let mut items: Vec<Entry> = decks
+                Ok(saved) => {
+                    let mut first: Vec<Entry> = saved
+                        .decks
                         .iter()
                         .filter(|p| p.exists())
                         .map(|p| make_entry(p, &self.categories))
                         .collect();
-                    items.extend(entries);
-                    let n = items.len();
-                    self.playlist.insert(items, None);
+                    first.extend(saved.upnext);
+                    let n = first.len() + saved.entries.len();
+                    self.upnext.insert(first, None);
+                    self.upnext.reclassify(&self.categories);
+                    self.playlist.insert(saved.entries, None);
                     self.playlist.reclassify(&self.categories);
                     if n > 0 {
                         journal::info(format!("playlist reprise : {n} titre(s)"));
@@ -87,6 +91,7 @@ impl Controller {
     fn snapshot(&self) -> Snapshot {
         Snapshot {
             entries: self.playlist.entries().to_vec(),
+            upnext: self.upnext.entries().to_vec(),
             decks: self
                 .decks
                 .iter()
@@ -122,7 +127,7 @@ impl Controller {
             return;
         };
         let snap = self.snapshot();
-        if let Err(e) = save_queue(&path, &snap.entries, &snap.decks) {
+        if let Err(e) = save_queue(&path, &snap.entries, &snap.upnext, &snap.decks) {
             journal::warn(format!(
                 "sauvegarde de la playlist {} : {e}",
                 path.display()

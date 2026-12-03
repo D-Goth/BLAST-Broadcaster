@@ -17,6 +17,7 @@ import * as rotation from "./rotation.js";
 import * as icecast from "./icecast.js";
 import * as chat from "./chat.js";
 import * as layout from "./layout.js";
+import * as queue from "./queue.js";
 
 // [UI-15]
 function tickClock() {
@@ -33,6 +34,7 @@ async function subscribe() {
     S.entries = e.payload.entries;
     playlist.renderPlaylist(e.payload.total);
   });
+  await listen("blast://upnext", (e) => queue.renderQueue(e.payload));
   await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
   await listen("blast://notice", (e) => toast(e.payload.level, e.payload.message));
   await listen("blast://obs", (e) => obs.setObs(e.payload));
@@ -48,7 +50,7 @@ async function subscribe() {
 
 // [UI-17]
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, layout]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");

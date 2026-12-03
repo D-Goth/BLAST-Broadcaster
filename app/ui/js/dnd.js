@@ -11,13 +11,15 @@ function targetAt(x, y) {
   if (pad) return { kind: "pad", index: Number(pad.dataset.index), el: pad };
   const deck = el.closest(".deck");
   if (deck) return { kind: "deck", deck: deck.dataset.deck, el: deck };
-  const row = el.closest(".row");
+  const row = el.closest("#rows .row, #qrows .row");
   if (row) {
     const r = row.getBoundingClientRect();
     const after = y > r.top + r.height / 2;
-    return { kind: "row", index: Number(row.dataset.index) + (after ? 1 : 0), el: row, after };
+    const list = row.closest("#qrows") ? "queue" : "playlist";
+    return { kind: "row", list, index: Number(row.dataset.index) + (after ? 1 : 0), el: row, after };
   }
-  if (el.closest(".playlist")) return { kind: "playlist", index: S.entries.length, el: $("#playlist") };
+  if (el.closest(".panel.queue")) return { kind: "panel", list: "queue", index: S.upnext.length, el: $("#queue") };
+  if (el.closest(".panel.playlist")) return { kind: "panel", list: "playlist", index: S.entries.length, el: $("#playlist") };
   return null;
 }
 
@@ -30,18 +32,21 @@ function clearTargets() {
 function showTarget(t) {
   clearTargets();
   if (!t) return;
-  if (t.kind === "deck" || t.kind === "playlist" || t.kind === "pad") t.el.classList.add("drop-target");
+  if (t.kind === "deck" || t.kind === "panel" || t.kind === "pad") t.el.classList.add("drop-target");
   if (t.kind === "row") t.el.classList.add(t.after ? "drop-after" : "drop-before");
 }
 
 // [UI-33]
-function dropEntry(t, id) {
+function dropEntry(t, id, from) {
   if (!t) return;
   if (t.kind === "deck") send({ type: "load_entry", id, deck: t.deck });
   else if (t.kind === "pad") {
-    const e = S.entries.find((x) => x.id === id);
+    const e = S.entries.concat(S.upnext).find((x) => x.id === id);
     if (e) assignPad(t.index, e.path, e.title);
-  } else if (t.kind === "row" || t.kind === "playlist") send({ type: "move", id, to: t.index });
+  } else if (t.kind === "row" || t.kind === "panel") {
+    if (t.list === from) send({ type: "move", id, to: t.index });
+    else send({ type: "transfer", id, to_queue: t.list === "queue", index: t.index });
+  }
 }
 
 // [UI-34]
@@ -49,17 +54,22 @@ function dropFiles(t, paths) {
   if (!paths.length) return;
   if (t && t.kind === "pad") assignPad(t.index, paths[0], "");
   else if (t && t.kind === "deck") send({ type: "load_paths", deck: t.deck, paths });
-  else send({ type: "add_paths", paths, index: t && t.kind === "row" ? t.index : null });
+  else {
+    const queue = !!t && t.list === "queue";
+    send({ type: "add_paths", paths, index: t && t.kind === "row" ? t.index : null, queue });
+  }
 }
 
 // [UI-35]
 function initInternal() {
   const ghost = $("#ghost");
-  $("#rows").addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("button")) return;
-    const row = e.target.closest(".row");
-    if (row) drag = { id: Number(row.dataset.id), row, x: e.clientX, y: e.clientY, active: false };
-  });
+  for (const [sel, list] of [["#rows", "playlist"], ["#qrows", "queue"]]) {
+    $(sel).addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      const row = e.target.closest(".row");
+      if (row) drag = { id: Number(row.dataset.id), list, row, x: e.clientX, y: e.clientY, active: false };
+    });
+  }
   document.addEventListener("pointermove", (e) => {
     if (!drag) return;
     if (!drag.active) {
@@ -76,7 +86,7 @@ function initInternal() {
   });
   document.addEventListener("pointerup", (e) => {
     if (!drag) return;
-    if (drag.active) dropEntry(targetAt(e.clientX, e.clientY), drag.id);
+    if (drag.active) dropEntry(targetAt(e.clientX, e.clientY), drag.id, drag.list);
     drag.row.classList.remove("dragging-src");
     document.body.classList.remove("dragging");
     ghost.style.display = "none";
@@ -94,7 +104,7 @@ async function initOs() {
     const dpr = window.devicePixelRatio || 1;
     const at = p.position ? targetAt(p.position.x / dpr, p.position.y / dpr) : null;
     if (p.type === "enter" || p.type === "over") {
-      showTarget(at || { kind: "playlist", index: S.entries.length, el: $("#playlist") });
+      showTarget(at || { kind: "panel", list: "playlist", index: S.entries.length, el: $("#playlist") });
     } else {
       clearTargets();
       if (p.type === "drop") dropFiles(at, p.paths || []);

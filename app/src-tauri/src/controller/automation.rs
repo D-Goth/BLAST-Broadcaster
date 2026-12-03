@@ -125,6 +125,15 @@ impl Controller {
 
     // [CTL-69]
     pub(super) fn take_next_auto(&mut self) -> Option<Entry> {
+        if let Some(id) = self
+            .upnext
+            .entries()
+            .iter()
+            .find(|e| e.error.is_none())
+            .map(|e| e.id)
+        {
+            return self.upnext.remove(id);
+        }
         let now = now_secs();
         let pick = pick_next(self.playlist.entries(), |e| self.violation_for(e, now));
         let id = match pick {

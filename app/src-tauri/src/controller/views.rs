@@ -11,6 +11,8 @@ use crate::playlist::Entry;
 // [CTL-27]
 pub const EV_STATE: &str = "blast://state";
 pub const EV_PLAYLIST: &str = "blast://playlist";
+// [CTL-197]
+pub const EV_UPNEXT: &str = "blast://upnext";
 pub const EV_NOTICE: &str = "blast://notice";
 pub const EV_CAST: &str = "blast://cast";
 pub const EV_PADS: &str = "blast://pads";

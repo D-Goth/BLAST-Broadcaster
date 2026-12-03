@@ -61,8 +61,22 @@ pub struct Playlist {
     next_id: u64,
 }
 
+// [PL-23]
+pub const UPNEXT_FIRST_ID: u64 = 1 << 40;
+
 // [PL-03]
 impl Playlist {
+    pub fn starting_at(first_id: u64) -> Self {
+        Self {
+            entries: Vec::new(),
+            next_id: first_id,
+        }
+    }
+
+    pub fn contains(&self, id: u64) -> bool {
+        self.entries.iter().any(|e| e.id == id)
+    }
+
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
@@ -414,10 +428,59 @@ struct SavedQueue {
     #[serde(default)]
     decks: Vec<PathBuf>,
     entries: Vec<SavedEntry>,
+    #[serde(default)]
+    upnext: Vec<SavedEntry>,
+}
+
+// [PL-24]
+#[derive(Debug, Default)]
+pub struct Restored {
+    pub entries: Vec<Entry>,
+    pub upnext: Vec<Entry>,
+    pub decks: Vec<PathBuf>,
+}
+
+fn to_saved(e: &Entry) -> SavedEntry {
+    SavedEntry {
+        path: e.path.clone(),
+        title: e.title.clone(),
+        artist: e.artist.clone(),
+        album: e.album.clone(),
+        genre: e.genre.clone(),
+        year: e.year,
+        duration: e.duration,
+        error: e.error.clone(),
+        kind: e.kind,
+        bpm: e.bpm,
+        slot: e.slot.clone(),
+    }
+}
+
+fn from_saved(s: SavedEntry) -> Entry {
+    Entry {
+        id: 0,
+        path: s.path,
+        title: s.title,
+        artist: s.artist,
+        album: s.album,
+        genre: s.genre,
+        year: s.year,
+        duration: s.duration,
+        error: s.error,
+        blocked: None,
+        kind: s.kind,
+        bpm: s.bpm,
+        slot: s.slot,
+    }
 }
 
 // [PL-18]
-pub fn save_queue(path: &Path, entries: &[Entry], decks: &[PathBuf]) -> Result<(), String> {
+pub fn save_queue(
+    path: &Path,
+    entries: &[Entry],
+    upnext: &[Entry],
+    decks: &[PathBuf],
+) -> Result<(), String> {
     use std::io::Write;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -425,22 +488,8 @@ pub fn save_queue(path: &Path, entries: &[Entry], decks: &[PathBuf]) -> Result<(
     let queue = SavedQueue {
         version: 1,
         decks: decks.to_vec(),
-        entries: entries
-            .iter()
-            .map(|e| SavedEntry {
-                path: e.path.clone(),
-                title: e.title.clone(),
-                artist: e.artist.clone(),
-                album: e.album.clone(),
-                genre: e.genre.clone(),
-                year: e.year,
-                duration: e.duration,
-                error: e.error.clone(),
-                kind: e.kind,
-                bpm: e.bpm,
-                slot: e.slot.clone(),
-            })
-            .collect(),
+        entries: entries.iter().map(to_saved).collect(),
+        upnext: upnext.iter().map(to_saved).collect(),
     };
     let tmp = path.with_extension("json.tmp");
     let file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
@@ -453,30 +502,15 @@ pub fn save_queue(path: &Path, entries: &[Entry], decks: &[PathBuf]) -> Result<(
 }
 
 // [PL-19]
-pub fn load_queue(path: &Path) -> Result<(Vec<Entry>, Vec<PathBuf>), String> {
+pub fn load_queue(path: &Path) -> Result<Restored, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let queue: SavedQueue =
         serde_json::from_reader(std::io::BufReader::new(file)).map_err(|e| e.to_string())?;
-    let entries = queue
-        .entries
-        .into_iter()
-        .map(|s| Entry {
-            id: 0,
-            path: s.path,
-            title: s.title,
-            artist: s.artist,
-            album: s.album,
-            genre: s.genre,
-            year: s.year,
-            duration: s.duration,
-            error: s.error,
-            blocked: None,
-            kind: s.kind,
-            bpm: s.bpm,
-            slot: s.slot,
-        })
-        .collect();
-    Ok((entries, queue.decks))
+    Ok(Restored {
+        entries: queue.entries.into_iter().map(from_saved).collect(),
+        upnext: queue.upnext.into_iter().map(from_saved).collect(),
+        decks: queue.decks,
+    })
 }
 
 #[cfg(test)]
@@ -530,8 +564,8 @@ mod tests {
             fixed: true,
         });
         let b = e("b.mp3");
-        save_queue(&file, &[a, b], &[PathBuf::from("deck.mp3")]).unwrap();
-        let (entries, decks) = load_queue(&file).unwrap();
+        save_queue(&file, &[a, b], &[], &[PathBuf::from("deck.mp3")]).unwrap();
+        let Restored { entries, decks, .. } = load_queue(&file).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].artist, "X");

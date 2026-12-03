@@ -383,7 +383,7 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
 .playlist-title { font-weight: 800; letter-spacing: 3px; font-size: 12px; }
 .row-grid {
   display: grid;
-  grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1.4fr) 70px 120px;
+  grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1.4fr) 70px 152px;
   gap: 10px;
   align-items: center;
   padding: 0 12px;
@@ -1013,7 +1013,7 @@ body.resizing-h, body.resizing-h * { cursor: row-resize !important; user-select:
   .hrow-grid { grid-template-columns: 74px minmax(0, 1fr) 56px; }
   .hrow-grid > :nth-child(1) { font-size: 11px; }
   .hrow-grid > :nth-child(4) { display: none; }
-  .row-grid { grid-template-columns: 30px minmax(0, 1fr) 60px 96px; }
+  .row-grid { grid-template-columns: 30px minmax(0, 1fr) 60px 128px; }
   .row-grid > :nth-child(3) { display: none; }
 }
 .pg-head.tabbed, .pg-tools { flex-wrap: wrap; row-gap: 6px; }
@@ -1021,3 +1021,8 @@ body.resizing-h, body.resizing-h * { cursor: row-resize !important; user-select:
   .chat-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(90px, 35%); }
   .chat-requests { border-left: 0; border-top: 1px solid var(--border); }
 }
+
+/* [STY-27] */
+#qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
+#qrows .row.next-up .num { color: var(--accent); font-weight: 800; }
+.pg-head.tabbed .pg-tools { flex: 1 1 300px; }
