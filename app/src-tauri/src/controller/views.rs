@@ -46,6 +46,7 @@ pub struct ObsInputView {
 pub struct ObsView {
     pub status: &'static str,
     pub detail: String,
+    pub app: String,
     pub obs_version: String,
     pub scenes: Vec<String>,
     pub current: Option<String>,

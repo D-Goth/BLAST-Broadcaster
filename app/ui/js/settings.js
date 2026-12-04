@@ -118,7 +118,7 @@ function applySettings(view, keepSelection = true) {
   const aura = $("#aura-form");
   fillForm(aura, view.aura);
   aura.elements.password.value = "";
-  aura.elements.password.placeholder = view.aura_has_password ? "•••••• enregistré" : "vide si OBS n'en demande pas";
+  aura.elements.password.placeholder = view.aura_has_password ? "•••••• enregistré" : "vide si le logiciel n'en demande pas";
   fillDevices($("#audio-form").elements.device, view.devices, view.default_device, "Sortie par défaut du système", view.audio.device);
   fillDevices($("#audio-form").elements.cue_device, view.devices, null, "Même sortie : antenne à gauche, pré-écoute à droite", view.audio.cue_device);
   $("#cue-status").textContent = cueStatus();
@@ -192,7 +192,7 @@ function chatValues(forget) {
 function auraValues() {
   const v = formValues($("#aura-form"));
   return {
-    aura: { host: v.host.trim(), port: v.port, auto_connect: v.auto_connect, now_playing_source: v.now_playing_source },
+    aura: { host: v.host.trim(), port: v.port, auto_connect: v.auto_connect, now_playing_source: v.now_playing_source, target: v.target || "obs" },
     password: v.password || null,
   };
 }
@@ -304,7 +304,13 @@ export function init() {
     saveForm("#chat-result", () => invoke("save_chat", chatValues(false)));
   });
   $("#chat-forget").addEventListener("click", () => saveForm("#chat-result", () => invoke("save_chat", chatValues(true))));
-  $("#aura-test").addEventListener("click", () => testForm("#aura-result", "Connexion à OBS…", () => invoke("test_aura", auraValues())));
+  // [UI-198]
+  const auraForm = $("#aura-form").elements;
+  auraForm.target.addEventListener("change", () => {
+    const ports = { obs: "4455", lens: "4456" };
+    if (Object.values(ports).includes(String(auraForm.port.value))) auraForm.port.value = ports[auraForm.target.value];
+  });
+  $("#aura-test").addEventListener("click", () => testForm("#aura-result", "Connexion…", () => invoke("test_aura", auraValues())));
   $("#audio-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = $("#audio-form").elements;

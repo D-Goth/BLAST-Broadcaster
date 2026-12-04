@@ -38,7 +38,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 - ⏳ Formats AAC, Opus, Ogg Vorbis ; configuration d'un Icecast sur VPS par SSH
 
 **Live**
-- ✅ Pilotage d'OBS Studio via obs-websocket (module Aura), titre en cours vers une source texte OBS
+- ✅ Pilotage d'OBS Studio ou de Black-Lab LENS via obs-websocket (module Aura), titre en cours vers une source texte
 - ✅ Chat Twitch direct, et YouTube, TikTok, Kick, Facebook… par Social Stream Ninja
 - ✅ Commandes viewers : `!np`, `!request` (demandes à valider), `!sfx`, annonce des titres
 
@@ -54,7 +54,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 | `blast-core` | Moteur audio : platines, mixage, crossfade, traitement |
 | `blast-cast` | Encodeurs et envoi vers les serveurs de streaming |
 | `blast-library` | Bibliothèque musicale, file d'attente, automatisation |
-| `blast-aura` | Pilotage d'OBS Studio |
+| `blast-aura` | Pilotage d'OBS Studio ou de Black-Lab LENS ([protocole](docs/AURA.md)) |
 | `blast-live` | Chat : Twitch direct (IRC chiffré, lecture anonyme) et Social Stream Ninja (WebSocket), commandes viewers |
 | `blast-ice` | Gestion d'un serveur Icecast : icecast.xml, statistiques, administration, lancement |
 | `blast-cli` | Outil `blast` en ligne de commande pour tester le moteur |
@@ -157,7 +157,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Retour micro | **Réglages → Audio** : le micro part toujours vers la diffusion ; « Entendre mon micro » le renvoie aussi vers les enceintes/le casque (désactivé par défaut, pas d'écho ni de Larsen) |
 | Ducking | **AUTO** : la musique baisse automatiquement (niveau réglable, -12 dB par défaut) quand le micro est ouvert ; **Temps du ducking** règle la descente (0,2 s par défaut) et la remontée (0,8 s) de la musique |
 | Égaliseur micro | Grave, médium, aigu (±12 dB) et coupe-bas ; volume micro et volume musique séparés |
-| Effets voix | Sélecteur dans l'en-tête du Voice FX : Naturel, Podcast chaleureux, Voix radio FM, ASMR, Radio TSF 1930, Téléphone, Mégaphone (porte de bruit, filtres, saturation « lampe », compresseur, de-esser, souffle et craquements selon l'effet). Le repli **Porte et compresseur** règle la porte et la dose de compression à la main (case **Auto** pour garder celles de l'effet) ; **Enregistrer** garde tes réglages comme preset perso, rangé sous « Mes presets » |
+| Effets voix | Sélecteur dans l'en-tête du Voice FX : Naturel, Podcast chaleureux, Voix radio FM, ASMR, Radio TSF 1930, Téléphone, Mégaphone, Cathédrale (porte de bruit, filtres, saturation « lampe », compresseur, de-esser, souffle, craquements ou réverbération selon l'effet). Le repli **Porte et compresseur** règle la porte et la dose de compression à la main (case **Auto** pour garder celles de l'effet) ; **Enregistrer** garde tes réglages comme preset perso, rangé sous « Mes presets » |
 | Égalisation des titres | **Réglages → Audio → Égaliser le volume des titres (EBU R128)** : chaque titre est mesuré au chargement et corrigé (±12 dB au plus, sans dépasser 0 dBFS) vers le niveau visé : −14, −16, −18 ou −23 LUFS |
 | Son antenne | Sélecteur **Son** du panneau MIX : Aucun traitement, Doux, Radio FM, Puissant (AGC, compresseur, limiteur à anticipation). Le VU **RÉD** montre la réduction de gain appliquée |
 | Mélanger | **Mélanger ▾** dans la barre de la playlist : ordre aléatoire, mélange qui espace au maximum les titres d'un même artiste, ou retrait des doublons (même fichier, ou même titre et même artiste) |
@@ -177,8 +177,8 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Chat | **Réglages → Chat** : active une ou plusieurs sources, puis panneau **CHAT** → **Connecter** (menu **⋮** pour l'afficher sur un bureau). **Twitch direct** : indique ta chaîne (lecture anonyme) ; pour que BLAST réponde, ajoute un compte et son jeton (`twitch token -u -s "chat:read chat:edit"` avec Twitch CLI). **Social Stream Ninja** (gratuit) : YouTube, TikTok, Kick, Facebook et des dizaines d'autres ; active dans SSN « Enable remote API control of extension » et « Send chat messages to API server », puis colle l'identifiant de session. Chaque message porte le logo de sa plateforme, les réponses repartent sur la plateforme du viewer |
 | Commandes viewers | `!np` répond avec le titre à l'antenne ; `!request Artiste - Titre` (ou `!sr`) cherche le titre dans la bibliothèque et l'ajoute aux **Demandes** à droite du chat : **Jouer ensuite** le place dans la file **À suivre**, après les demandes déjà acceptées, **Refuser** le retire ; `!sfx nom` lance le pad Sound FX du même nom (désactivé par défaut). Option : annoncer chaque nouveau titre dans le chat |
 | Serveur Icecast | **Réglages → Serveur Icecast** : ajoute ton Icecast local (détecté dans Program Files) ou un VPS. **Démarrer / Arrêter**, tableau de bord en direct (auditeurs, pic, sources, débit, graphique, mountpoints), **Configuration** et **Mountpoints** par formulaires (une sauvegarde de `icecast.xml` avant chaque écriture), **Auditeurs** avec déconnexion, **Journal**. **Diffuser BLAST ici** crée la sortie correspondante dans Réglages → Diffusion |
-| OBS | **Réglages → Aura / OBS** : adresse, port, mot de passe et source texte « Now Playing » ; puis onglet **AURA · OBS** (à côté de SOUND FX) ou bouton **OBS** de la barre du haut |
-| Pilotage OBS | STREAM, REC, PAUSE REC, REPLAY, SNAP (capture dans `~/Images/BLAST`), MUTE et volume d'une source audio, changement de scène ; minuteurs ▶ stream et ⏺ enregistrement dans la barre du haut |
+| OBS / LENS | **Réglages → Aura** : logiciel (OBS Studio, port 4455, ou Black-Lab LENS, port 4456), adresse, port, mot de passe et source texte « Now Playing » ; puis onglet **AURA** (à côté de SOUND FX) ou bouton **OBS** / **LENS** de la barre du haut |
+| Pilotage OBS / LENS | STREAM, REC, PAUSE REC, REPLAY, SNAP (capture dans `~/Images/BLAST`), MUTE et volume d'une source audio, changement de scène ; minuteurs ▶ stream et ⏺ enregistrement dans la barre du haut |
 
 **Diffusion** : le bouton passe au vert (**EN DIRECT n/n**) quand toutes les sorties actives sont connectées.
 Il affiche aussi la **durée de diffusion** et le **nombre d'auditeurs** (👤 en cours · max), relevés toutes les 10 secondes

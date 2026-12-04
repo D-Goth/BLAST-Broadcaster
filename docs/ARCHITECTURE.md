@@ -337,6 +337,7 @@ Tout est écrit dans `blast-core/src/dsp.rs`, sans dépendance externe et sans a
 ```
  voix : coupe-bas → porte de bruit → filtres passe-haut/passe-bas → grave / présence / aigu
         → saturation (tanh, ou asymétrique façon lampe) → compresseur → de-esser → souffle et craquements
+        → réverbération (Freeverb mono : pré-délai, 8 peignes amortis, 4 passe-tout)
         → égaliseur de l'utilisateur → gain
  antenne : (platines + pads + micro) → AGC (vise un niveau RMS, ±9 à 12 dB, gelée sous -50 dB)
            → compresseur (genou doux) ou trois bandes → limiteur à anticipation de 3 ms (plafond -0,5 à -1 dBFS)

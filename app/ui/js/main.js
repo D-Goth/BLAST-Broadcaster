@@ -18,6 +18,7 @@ import * as icecast from "./icecast.js";
 import * as chat from "./chat.js";
 import * as layout from "./layout.js";
 import * as queue from "./queue.js";
+import * as selectmenu from "./selectmenu.js";
 
 // [UI-15]
 function tickClock() {
@@ -50,7 +51,7 @@ async function subscribe() {
 
 // [UI-17]
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");

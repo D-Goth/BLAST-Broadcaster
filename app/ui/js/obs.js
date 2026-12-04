@@ -33,11 +33,14 @@ function renderTimers() {
 // [UI-70]
 function renderControls(connected) {
   const st = obs.status;
+  const app = obs.app || "OBS";
+  $(".obs-name").textContent = app;
+  $(".fx-tab[data-fx='obs']").textContent = `AURA · ${app}`;
   $("#obs-pill").className = `obs-pill ${st}`;
-  $("#obs-pill").title = `OBS : ${OBS_STATUS[st] || st}${obs.detail ? " — " + obs.detail : ""}`;
+  $("#obs-pill").title = `${app} : ${OBS_STATUS[st] || st}${obs.detail ? " — " + obs.detail : ""}`;
   $(".fx-tab[data-fx='obs']").classList.toggle("obs-on", connected);
   $("#obs-dot").className = `dot ${connected ? "live" : st === "error" ? "error" : st === "off" ? "" : "connecting"}`;
-  $("#obs-status-text").textContent = connected ? `Connecté — OBS ${obs.obs_version || ""}` : `${OBS_STATUS[st] || st}${obs.detail ? " : " + obs.detail : ""}`;
+  $("#obs-status-text").textContent = connected ? `Connecté — ${app} ${obs.obs_version || ""}` : `${OBS_STATUS[st] || st}${obs.detail ? " : " + obs.detail : ""}`;
   $("#obs-status-text").title = obs.detail || "";
   $("#obs-connect").textContent = isIdle() ? "Connecter" : "Déconnecter";
   $$(".obs-grid .hw").forEach((b) => (b.disabled = !connected));
@@ -57,7 +60,7 @@ function renderScenes(connected) {
   if (!connected || !obs.scenes.length) {
     const e = document.createElement("div");
     e.className = "obs-empty";
-    e.textContent = connected ? "Aucune scène dans OBS" : "Connecte OBS pour afficher tes scènes";
+    e.textContent = connected ? `Aucune scène dans ${obs.app || "OBS"}` : `Connecte ${obs.app || "OBS"} pour afficher tes scènes`;
     box.appendChild(e);
     return;
   }
@@ -79,7 +82,7 @@ function renderInputs(connected) {
   sel.innerHTML = "";
   if (!names.length) {
     const o = document.createElement("option");
-    o.textContent = connected ? "Aucune source audio" : "Source audio OBS";
+    o.textContent = connected ? "Aucune source audio" : `Source audio ${obs.app || "OBS"}`;
     o.value = "";
     sel.appendChild(o);
   }

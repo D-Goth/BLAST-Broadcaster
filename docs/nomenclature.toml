@@ -147,7 +147,7 @@ definition = "AGC, compresseur large bande ou trois bandes, puis limiteur sur le
 
 [codes.DSP-16]
 titre = "Réglages des effets de voix"
-definition = "Porte de bruit, filtres, saturation, compresseur, de-esser, souffle et craquements."
+definition = "Porte de bruit, filtres, saturation, compresseur, de-esser, souffle, craquements et réverbération."
 
 [codes.DSP-17]
 titre = "Liste des préréglages voix"
@@ -159,11 +159,11 @@ definition = "Construit des réglages de compresseur pour les préréglages de v
 
 [codes.DSP-19]
 titre = "Préréglages voix"
-definition = "Naturel, podcast, radio FM, ASMR, TSF 1930, téléphone et mégaphone."
+definition = "Naturel, podcast, radio FM, ASMR, TSF 1930, téléphone, mégaphone et cathédrale."
 
 [codes.DSP-20]
 titre = "Boîte d'effets de voix"
-definition = "Traite le micro : porte, filtres, saturation tanh ou lampe, compression, de-esser large bande, souffle et craquements simulés."
+definition = "Traite le micro : porte, filtres, saturation tanh ou lampe, compression, de-esser large bande, souffle et craquements simulés, réverbération."
 
 [codes.MIX-01]
 titre = "Polyphonie Sound FX"
@@ -466,16 +466,16 @@ titre = "Test de connexion"
 definition = "Ouvre une source, envoie un court silence puis referme."
 
 [codes.AURA-01]
-titre = "Réglages OBS"
-definition = "Adresse, port, connexion au démarrage et source texte « Now Playing »."
+titre = "Réglages Aura"
+definition = "Logiciel visé (OBS ou LENS), adresse, port, connexion au démarrage et source texte « Now Playing »."
 
 [codes.AURA-02]
 titre = "Actions OBS élémentaires"
 definition = "Changer de scène, lancer ou arrêter stream et enregistrement, afficher une source, écrire un texte."
 
 [codes.AURA-03]
-titre = "Informations OBS"
-definition = "Versions d'OBS et d'obs-websocket, plateforme."
+titre = "Informations du logiciel"
+definition = "Nom (OBS, LENS…), versions du logiciel et d'obs-websocket, plateforme."
 
 [codes.AURA-04]
 titre = "Erreurs OBS"
@@ -498,8 +498,8 @@ titre = "Abonnement aux événements"
 definition = "Masque de tous les événements obs-websocket (2047)."
 
 [codes.AURA-09]
-titre = "Sources audio OBS"
-definition = "Types de sources traités comme audio."
+titre = "Sources audio"
+definition = "Types de sources traités comme audio, ceux d'OBS et ceux de LENS (lens_audio_input, lens_audio_output)."
 
 [codes.AURA-10]
 titre = "Commandes OBS"
@@ -510,8 +510,8 @@ titre = "Source audio OBS"
 definition = "Nom et type d'une source audio."
 
 [codes.AURA-12]
-titre = "Événements OBS"
-definition = "Connexion, scènes, stream, enregistrement, sources, volume, informations et erreurs."
+titre = "Événements OBS / LENS"
+definition = "Connexion (avec le nom du logiciel), scènes, stream, enregistrement, sources, volume, informations et erreurs."
 
 [codes.AURA-13]
 titre = "Client OBS"
@@ -1107,8 +1107,8 @@ titre = "Vue d'une source OBS"
 definition = "Nom, type, muet et volume."
 
 [codes.CTL-30]
-titre = "Vue OBS"
-definition = "État de connexion, scènes, stream, enregistrement et sources audio."
+titre = "Vue OBS / LENS"
+definition = "Logiciel connecté ou visé, état de connexion, scènes, stream, enregistrement et sources audio."
 
 [codes.CTL-31]
 titre = "Vue d'un pad"
@@ -1712,8 +1712,8 @@ titre = "Chronomètres OBS"
 definition = "Durées de stream et d'enregistrement dans la barre du haut."
 
 [codes.UI-70]
-titre = "Commandes OBS"
-definition = "Pastille, boutons stream, enregistrement et pause."
+titre = "Commandes OBS / LENS"
+definition = "Pastille et onglet au nom du logiciel, boutons stream, enregistrement et pause."
 
 [codes.UI-71]
 titre = "Scènes OBS"
@@ -3843,3 +3843,75 @@ definition = "Mode et couleur d'un pad, contrôlés avant enregistrement."
 [codes.CTL-198]
 titre = "Pad relâché"
 definition = "Arrête un pad en mode maintenu."
+
+[codes.DSP-31]
+titre = "Réglages de réverbération"
+definition = "Durée (réinjection), amortissement des aigus, part d'effet et de son direct, pré-délai, coupe-bas de l'effet."
+
+[codes.DSP-32]
+titre = "Accord de la réverbération"
+definition = "Longueurs des 8 filtres en peigne et des 4 passe-tout (accord Freeverb à 44,1 kHz, mis à l'échelle), pré-délai de 120 ms au plus."
+
+[codes.DSP-33]
+titre = "Ligne à retard"
+definition = "Tampon circulaire alloué une fois à la création, jamais dans le fil audio."
+
+[codes.DSP-34]
+titre = "Réverbération"
+definition = "Réverbération de Schroeder (Freeverb) en mono : pré-délai, coupe-bas, 8 peignes amortis en parallèle puis 4 passe-tout en série ; repart d'un tampon vide quand on la rallume."
+
+[codes.AURA-22]
+titre = "Logiciels pilotables"
+definition = "OBS Studio (port 4455) et Black-Lab LENS (port 4456)."
+
+[codes.AURA-23]
+titre = "Reconnaissance du logiciel"
+definition = "Lit la réponse GetVersion : application et applicationVersion (LENS) ou obsVersion (OBS), texte borné."
+
+[codes.AURA-24]
+titre = "Résultat de la poignée de main"
+definition = "WebSocket ouvert, logiciel et version, version d'obs-websocket."
+
+[codes.HTM-61]
+titre = "Choix du logiciel Aura"
+definition = "Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura."
+
+[codes.STY-30]
+titre = "Menus déroulants"
+definition = "Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, survol, groupes, verre dépoli en mode glassmorphisme."
+
+[codes.UI-190]
+titre = "État du menu déroulant"
+definition = "Menu ouvert, liste déroulante d'origine et option survolée."
+
+[codes.UI-191]
+titre = "Options du menu"
+definition = "Options actives et survol, qui suit la souris et le clavier."
+
+[codes.UI-192]
+titre = "Fermer le menu"
+definition = "Retire le menu et rend le focus à la liste si besoin."
+
+[codes.UI-193]
+titre = "Choisir une option"
+definition = "Change la valeur de la liste et envoie les événements input et change, comme une liste native."
+
+[codes.UI-194]
+titre = "Ligne d'option"
+definition = "Option avec sa valeur, cochée si choisie, grisée si désactivée."
+
+[codes.UI-195]
+titre = "Ouvrir le menu"
+definition = "Construit le menu sous la liste (au-dessus s'il manque de place), groupes compris, et le garde dans la fenêtre."
+
+[codes.UI-196]
+titre = "Liste remplaçable"
+definition = "Liste simple, active et non multiple."
+
+[codes.UI-197]
+titre = "Menus déroulants de BLAST"
+definition = "Remplace le menu natif de toutes les listes (il ne peut pas recevoir le verre dépoli) : clic, Espace, Entrée, F4 ou Alt+flèche pour ouvrir, flèches, Début, Fin, Entrée, Échap ; se ferme au clic ailleurs, au défilement, au redimensionnement et quand la fenêtre perd le focus."
+
+[codes.UI-198]
+titre = "Port selon le logiciel"
+definition = "Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé."

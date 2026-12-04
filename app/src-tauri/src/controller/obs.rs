@@ -17,7 +17,10 @@ impl ObsState {
     pub fn new(settings: AuraSettings) -> Self {
         Self {
             client: None,
-            view: ObsView::idle("off", settings.now_playing_source.clone()),
+            view: ObsView {
+                app: settings.app().into(),
+                ..ObsView::idle("off", settings.now_playing_source.clone())
+            },
             settings,
         }
     }
@@ -41,14 +44,19 @@ impl ObsState {
                     v.status = "connecting";
                 }
             }
-            ObsEvent::Connected { obs_version, .. } => {
+            ObsEvent::Connected {
+                app, obs_version, ..
+            } => {
                 v.status = "connected";
                 v.detail.clear();
+                v.app = app;
                 v.obs_version = obs_version;
             }
             ObsEvent::Disconnected { reason, retrying } => {
                 let np = std::mem::take(&mut v.now_playing_source);
+                let app = std::mem::take(&mut v.app);
                 *v = ObsView::idle(if retrying { "retrying" } else { "error" }, np);
+                v.app = app;
                 v.detail = reason;
             }
             ObsEvent::Scenes { scenes, current } => {
@@ -209,6 +217,7 @@ impl Controller {
         }
         let reconnect = self.obs.client.is_some();
         self.obs.view.now_playing_source = settings.now_playing_source.clone();
+        self.obs.view.app = settings.app().into();
         self.obs.settings = settings;
         if reconnect {
             self.obs_connect();

@@ -44,7 +44,7 @@
       </button>
       <button id="cast-more" class="cast-more" title="Détail de la diffusion">+</button>
     </div>
-    <button id="obs-pill" class="obs-pill" title="OBS (module Aura)">
+    <button id="obs-pill" class="obs-pill" title="OBS ou LENS (module Aura)">
       <span class="obs-dot"></span><span class="obs-name">OBS</span>
       <span id="obs-live" class="obs-timer live hidden"><svg class="ico"><use href="#i-play"/></svg><span>00:00:00</span></span>
       <span id="obs-rec" class="obs-timer rec hidden"><svg class="ico"><use href="#i-rec"/></svg><span>00:00:00</span></span>
@@ -463,7 +463,7 @@
         <div class="modal-title">RÉGLAGES</div>
         <button class="tab active" data-tab="cast">Diffusion</button>
         <button class="tab" data-tab="icecast">Serveur Icecast</button>
-        <button class="tab" data-tab="aura">Aura / OBS</button>
+        <button class="tab" data-tab="aura">Aura / OBS · LENS</button>
         <button class="tab" data-tab="chat">Chat</button>
         <button class="tab" data-tab="audio">Audio</button>
         <button class="tab" data-tab="automation">Automation</button>
@@ -532,13 +532,20 @@
       <!-- [HTM-13] -->
       <section class="tab-page hidden" data-page="aura">
         <form class="form" id="aura-form" autocomplete="off">
-          <p class="muted">Connexion au serveur WebSocket d'OBS Studio (Outils → Paramètres du serveur WebSocket). Le pilotage se fait dans l'onglet <b>AURA · OBS</b> à côté de la Sound FX. Si une source texte est indiquée ci-dessous, BLAST y écrit « Artiste - Titre » à chaque changement de morceau.</p>
+          <p class="muted">Connexion au serveur WebSocket d'OBS Studio (Outils → Paramètres du serveur WebSocket) ou de Black-Lab LENS, qui parle le même protocole. Le pilotage se fait dans l'onglet <b>AURA</b> à côté de la Sound FX. Si une source texte est indiquée ci-dessous, BLAST y écrit « Artiste - Titre » à chaque changement de morceau.</p>
           <div class="grid2">
+            <!-- [HTM-61] -->
+            <label class="span2">Logiciel
+              <select name="target">
+                <option value="obs">OBS Studio (port 4455)</option>
+                <option value="lens">Black-Lab LENS (port 4456)</option>
+              </select>
+            </label>
             <label>Adresse<input name="host" required></label>
             <label>Port<input name="port" type="number" min="1" max="65535" required></label>
             <label>Mot de passe<input name="password" type="password"></label>
             <label>Source texte « Now Playing »<input name="now_playing_source" placeholder="Titre en cours"></label>
-            <label class="check span2"><input name="auto_connect" type="checkbox"> Se connecter à OBS au démarrage de BLAST</label>
+            <label class="check span2"><input name="auto_connect" type="checkbox"> Se connecter au démarrage de BLAST</label>
           </div>
           <div class="form-actions">
             <span class="spacer"></span>

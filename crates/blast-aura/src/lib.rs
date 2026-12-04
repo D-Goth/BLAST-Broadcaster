@@ -19,7 +19,14 @@ pub struct AuraSettings {
     pub port: u16,
     pub auto_connect: bool,
     pub now_playing_source: String,
+    pub target: String,
 }
+
+// [AURA-22]
+pub const AURA_TARGETS: &[(&str, &str, u16)] = &[
+    ("obs", "OBS Studio", 4455),
+    ("lens", "Black-Lab LENS", 4456),
+];
 
 impl Default for AuraSettings {
     fn default() -> Self {
@@ -28,6 +35,7 @@ impl Default for AuraSettings {
             port: 4455,
             auto_connect: false,
             now_playing_source: String::new(),
+            target: "obs".into(),
         }
     }
 }
@@ -36,6 +44,32 @@ impl AuraSettings {
     pub fn url(&self) -> String {
         format!("ws://{}:{}", self.host.trim(), self.port)
     }
+
+    pub fn app(&self) -> &'static str {
+        if self.target == "lens" {
+            "LENS"
+        } else {
+            "OBS"
+        }
+    }
+}
+
+// [AURA-23]
+pub fn identify_app(data: &Value, fallback: &str) -> (String, String) {
+    let app = match data["application"].as_str().map(str::trim) {
+        Some(a) if a.to_ascii_uppercase().contains("LENS") => "LENS".to_string(),
+        Some(a) if !a.is_empty() => a.chars().take(24).collect(),
+        _ if data["obsVersion"].is_string() => "OBS".to_string(),
+        _ => fallback.to_string(),
+    };
+    let version = data["applicationVersion"]
+        .as_str()
+        .or(data["obsVersion"].as_str())
+        .unwrap_or("?")
+        .chars()
+        .take(32)
+        .collect();
+    (app, version)
 }
 
 // [AURA-02]
@@ -60,6 +94,7 @@ pub enum AuraAction {
 // [AURA-03]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ObsInfo {
+    pub app: String,
     pub obs_version: String,
     pub websocket_version: String,
     pub platform: String,
@@ -168,6 +203,7 @@ pub fn test_connection(
     ))
     .map_err(|e| AuraError::Protocol(e.to_string()))?;
     let mut info = ObsInfo {
+        app: settings.app().into(),
         obs_version: "?".into(),
         websocket_version,
         platform: String::new(),
@@ -176,7 +212,7 @@ pub fn test_connection(
         let msg = read_json(&mut ws)?;
         if msg["op"] == 7 && msg["d"]["requestId"] == "blast-test" {
             let data = &msg["d"]["responseData"];
-            info.obs_version = data["obsVersion"].as_str().unwrap_or("?").to_string();
+            (info.app, info.obs_version) = identify_app(data, settings.app());
             info.platform = data["platformDescription"]
                 .as_str()
                 .unwrap_or("")
@@ -193,6 +229,23 @@ mod tests {
     use super::*;
     use std::net::TcpListener;
     use std::thread;
+
+    #[test]
+    fn identifies_obs_and_lens() {
+        let obs = json!({"obsVersion": "31.1.0", "platformDescription": "Windows"});
+        assert_eq!(identify_app(&obs, "LENS"), ("OBS".into(), "31.1.0".into()));
+        let lens = json!({"application": "Black-Lab LENS", "applicationVersion": "0.5.0"});
+        assert_eq!(identify_app(&lens, "OBS"), ("LENS".into(), "0.5.0".into()));
+        assert_eq!(
+            identify_app(&json!({}), "LENS"),
+            ("LENS".into(), "?".into())
+        );
+        let s = AuraSettings {
+            target: "lens".into(),
+            ..AuraSettings::default()
+        };
+        assert_eq!(s.app(), "LENS");
+    }
 
     #[test]
     fn default_url() {

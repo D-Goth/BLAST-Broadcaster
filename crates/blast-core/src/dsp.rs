@@ -761,7 +761,19 @@ pub struct VoiceParams {
     pub deess_db: Option<f32>,
     pub noise_db: Option<f32>,
     pub crackle_per_s: f32,
+    pub reverb: Option<ReverbParams>,
     pub output_db: f32,
+}
+
+// [DSP-31]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ReverbParams {
+    pub decay: f32,
+    pub damp: f32,
+    pub wet: f32,
+    pub dry: f32,
+    pub predelay_ms: f32,
+    pub tone_hz: f32,
 }
 
 impl Default for VoiceParams {
@@ -779,6 +791,7 @@ impl Default for VoiceParams {
             deess_db: None,
             noise_db: None,
             crackle_per_s: 0.0,
+            reverb: None,
             output_db: 0.0,
         }
     }
@@ -794,6 +807,7 @@ pub const VOICE_PRESETS: &[(&str, &str)] = &[
     ("tsf_1930", "Radio TSF 1930"),
     ("telephone", "Téléphone"),
     ("megaphone", "Mégaphone"),
+    ("cathedrale", "Cathédrale"),
 ];
 
 // [DSP-18]
@@ -884,6 +898,23 @@ pub fn voice_preset(id: &str) -> VoiceParams {
             output_db: -3.0,
             ..d
         },
+        "cathedrale" => VoiceParams {
+            gate_db: Some(-55.0),
+            hp_hz: 90.0,
+            low: (180.0, -2.0),
+            presence: (2500.0, 1.5, 0.8),
+            comp: comp(-24.0, 2.5, 8.0, 150.0, 3.0),
+            deess_db: Some(-30.0),
+            reverb: Some(ReverbParams {
+                decay: 0.95,
+                damp: 0.35,
+                wet: 0.45,
+                dry: 0.75,
+                predelay_ms: 45.0,
+                tone_hz: 250.0,
+            }),
+            ..d
+        },
         _ => d,
     }
 }
@@ -900,6 +931,132 @@ pub fn voice_dynamics(p: &mut VoiceParams, gate_db: f32, comp_amount: f32) {
     } else {
         None
     };
+}
+
+// [DSP-32]
+const COMB_TUNING: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
+const ALLPASS_TUNING: [usize; 4] = [556, 441, 341, 225];
+const PREDELAY_MAX_MS: f32 = 120.0;
+
+// [DSP-33]
+struct Line {
+    buf: Vec<f32>,
+    pos: usize,
+}
+
+impl Line {
+    fn new(len: usize) -> Self {
+        Self {
+            buf: vec![0.0; len.max(1)],
+            pos: 0,
+        }
+    }
+
+    #[inline]
+    fn read(&self) -> f32 {
+        self.buf[self.pos]
+    }
+
+    #[inline]
+    fn write(&mut self, x: f32) {
+        self.buf[self.pos] = x;
+        self.pos = (self.pos + 1) % self.buf.len();
+    }
+
+    fn clear(&mut self) {
+        self.buf.iter_mut().for_each(|v| *v = 0.0);
+    }
+}
+
+// [DSP-34]
+pub struct Reverb {
+    combs: Vec<(Line, f32)>,
+    allpasses: Vec<Line>,
+    predelay: Line,
+    predelay_len: usize,
+    tone: Biquad,
+    p: ReverbParams,
+    rate: f32,
+}
+
+impl Reverb {
+    pub fn new(rate: f32) -> Self {
+        let scale = rate / 44_100.0;
+        let len = |n: usize| ((n as f32) * scale) as usize;
+        Self {
+            combs: COMB_TUNING
+                .iter()
+                .map(|&n| (Line::new(len(n)), 0.0))
+                .collect(),
+            allpasses: ALLPASS_TUNING.iter().map(|&n| Line::new(len(n))).collect(),
+            predelay: Line::new((PREDELAY_MAX_MS * 0.001 * rate) as usize + 1),
+            predelay_len: 1,
+            tone: Biquad::identity(),
+            p: ReverbParams {
+                decay: 0.0,
+                damp: 0.0,
+                wet: 0.0,
+                dry: 1.0,
+                predelay_ms: 0.0,
+                tone_hz: 0.0,
+            },
+            rate,
+        }
+    }
+
+    pub fn configure(&mut self, p: ReverbParams) {
+        let fresh = self.p.wet == 0.0;
+        self.p = ReverbParams {
+            decay: p.decay.clamp(0.0, 0.98),
+            damp: p.damp.clamp(0.0, 1.0),
+            wet: p.wet.clamp(0.0, 1.0),
+            dry: p.dry.clamp(0.0, 1.0),
+            predelay_ms: p.predelay_ms.clamp(0.0, PREDELAY_MAX_MS),
+            tone_hz: p.tone_hz.max(0.0),
+        };
+        self.predelay_len =
+            ((self.p.predelay_ms * 0.001 * self.rate) as usize).clamp(1, self.predelay.buf.len());
+        self.tone.retune(if self.p.tone_hz > 0.0 {
+            Biquad::highpass(self.p.tone_hz, 0.707, self.rate)
+        } else {
+            Biquad::identity()
+        });
+        if fresh {
+            self.clear();
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.combs.iter_mut().for_each(|(l, s)| {
+            l.clear();
+            *s = 0.0;
+        });
+        self.allpasses.iter_mut().for_each(Line::clear);
+        self.predelay.clear();
+    }
+
+    #[inline]
+    pub fn process(&mut self, x: f32) -> f32 {
+        let n = self.predelay.buf.len();
+        let back = (self.predelay.pos + n - self.predelay_len) % n;
+        let delayed = self.predelay.buf[back];
+        self.predelay.write(x);
+        let input = self.tone.process(delayed) * 0.015;
+        let (fb, damp) = (self.p.decay, self.p.damp);
+        let mut out = 0.0;
+        for (line, store) in &mut self.combs {
+            let y = line.read();
+            *store = y * (1.0 - damp) + *store * damp;
+            line.write(input + *store * fb);
+            out += y;
+        }
+        for line in &mut self.allpasses {
+            let b = line.read();
+            line.write(out + b * 0.5);
+            out = b - out;
+        }
+        x * self.p.dry + out * self.p.wet * 3.0
+    }
 }
 
 // [DSP-20]
@@ -928,6 +1085,7 @@ pub struct VoiceFx {
     noise_tone: Biquad,
     rng: u32,
     crackle: f32,
+    reverb: Reverb,
     out_gain: f32,
 }
 
@@ -968,6 +1126,7 @@ impl VoiceFx {
             noise_tone: Biquad::low_shelf(400.0, -8.0, rate),
             rng: 0x9E37_79B9,
             crackle: 0.0,
+            reverb: Reverb::new(rate),
             out_gain: 1.0,
         };
         v.configure(VoiceParams::default());
@@ -1007,6 +1166,14 @@ impl VoiceFx {
             .retune(Biquad::high_shelf(p.high.0.min(nyq), p.high.1, r));
         if let Some(c) = p.comp {
             self.comp.configure(c, r);
+        }
+        match p.reverb {
+            Some(r) => self.reverb.configure(r),
+            None => self.reverb.configure(ReverbParams {
+                wet: 0.0,
+                dry: 1.0,
+                ..self.reverb.p
+            }),
         }
         self.out_gain = db_to_gain(p.output_db);
     }
@@ -1096,12 +1263,35 @@ impl VoiceFx {
                 self.crackle *= 0.6;
             }
         }
+        if self.p.reverb.is_some() {
+            y = self.reverb.process(y);
+        }
         y * self.out_gain
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn cathedral_leaves_a_long_tail() {
+        let r = 48_000.0;
+        let mut v = VoiceFx::new(r);
+        v.configure(voice_preset("cathedrale"));
+        let burst = sine(600.0, 0.5, r, 9_600);
+        let mut out: Vec<f32> = burst.iter().map(|&s| v.process(s)).collect();
+        out.extend((0..96_000).map(|_| v.process(0.0)));
+        let after_1s = peak(&out[57_600..62_400]);
+        let after_2s = peak(&out[105_600..]);
+        assert!(after_1s > 0.01, "{after_1s}");
+        assert!(after_2s < after_1s, "{after_2s} {after_1s}");
+        assert!(peak(&out) < 1.5);
+        let mut dry = VoiceFx::new(r);
+        dry.configure(voice_preset("naturel"));
+        let mut tail: Vec<f32> = burst.iter().map(|&s| dry.process(s)).collect();
+        tail.extend((0..48_000).map(|_| dry.process(0.0)));
+        assert!(peak(&tail[57_600..]) < 1e-4);
+    }
+
     #[test]
     fn user_dynamics_override_the_preset() {
         let mut p = voice_preset("tsf_1930");

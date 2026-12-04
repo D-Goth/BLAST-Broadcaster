@@ -22,6 +22,8 @@ const EVENTS_ALL: u32 = 2047;
 const IDLE: Duration = Duration::from_millis(15);
 // [AURA-09]
 const AUDIO_KINDS: &[&str] = &[
+    "lens_audio_input",
+    "lens_audio_output",
     "pulse_input_capture",
     "pulse_output_capture",
     "pipewire-audio-capture-input",
@@ -63,6 +65,7 @@ pub struct ObsInput {
 pub enum ObsEvent {
     Connecting,
     Connected {
+        app: String,
         obs_version: String,
         websocket_version: String,
     },
@@ -257,7 +260,7 @@ impl Session<'_> {
                            "imageFilePath": path.to_string_lossy()}),
                 ),
                 None => {
-                    self.emit(ObsEvent::Error("aucune scène active dans OBS".into()));
+                    self.emit(ObsEvent::Error("aucune scène active".into()));
                     Ok(())
                 }
             },
@@ -431,11 +434,11 @@ impl Session<'_> {
     }
 }
 
+// [AURA-24]
+type Handshake = (WebSocket<TcpStream>, (String, String), String);
+
 // [AURA-19]
-fn handshake(
-    settings: &AuraSettings,
-    password: Option<&str>,
-) -> Result<(WebSocket<TcpStream>, String, String), AuraError> {
+fn handshake(settings: &AuraSettings, password: Option<&str>) -> Result<Handshake, AuraError> {
     let addr = (settings.host.trim(), settings.port)
         .to_socket_addrs()
         .map_err(|e| AuraError::Connect(e.to_string()))?
@@ -474,14 +477,11 @@ fn handshake(
         json!({"op": 6, "d": {"requestType": "GetVersion", "requestId": "version"}}).to_string(),
     ))
     .map_err(|e| AuraError::Protocol(e.to_string()))?;
-    let mut obs_version = "?".to_string();
+    let mut app = (settings.app().to_string(), "?".to_string());
     for _ in 0..8 {
         let msg = crate::read_json(&mut ws)?;
         if msg["op"] == 7 && msg["d"]["requestId"] == "version" {
-            obs_version = msg["d"]["responseData"]["obsVersion"]
-                .as_str()
-                .unwrap_or("?")
-                .to_string();
+            app = crate::identify_app(&msg["d"]["responseData"], settings.app());
             break;
         }
     }
@@ -489,7 +489,7 @@ fn handshake(
         .set_read_timeout(None)
         .and_then(|_| ws.get_ref().set_nonblocking(true))
         .map_err(|e| AuraError::Connect(e.to_string()))?;
-    Ok((ws, obs_version, websocket_version))
+    Ok((ws, app, websocket_version))
 }
 
 // [AURA-20]
@@ -500,7 +500,7 @@ fn session(
     events: &Sender<ObsEvent>,
     stop: &AtomicBool,
 ) -> End {
-    let (ws, obs_version, websocket_version) = match handshake(settings, password) {
+    let (ws, (app, obs_version), websocket_version) = match handshake(settings, password) {
         Ok(v) => v,
         Err(e @ (AuraError::AuthFailed | AuraError::PasswordRequired)) => {
             return End::Fatal(e.to_string())
@@ -508,6 +508,7 @@ fn session(
         Err(e) => return End::Lost(e.to_string()),
     };
     let _ = events.send(ObsEvent::Connected {
+        app,
         obs_version,
         websocket_version,
     });

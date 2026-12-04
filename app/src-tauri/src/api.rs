@@ -231,7 +231,14 @@ pub fn save_aura(
     password: Option<String>,
 ) -> Result<SettingsView, String> {
     if aura.host.trim().is_empty() || aura.port == 0 {
-        return Err("Indique l'adresse et le port du serveur WebSocket d'OBS.".into());
+        return Err("Indique l'adresse et le port du serveur WebSocket.".into());
+    }
+    let mut aura = aura;
+    if !blast_aura::AURA_TARGETS
+        .iter()
+        .any(|(k, _, _)| *k == aura.target)
+    {
+        aura.target = "obs".into();
     }
     let warning = state.store_password(AURA_KEY, password);
     state.commit(move |cfg| cfg.aura = aura)?;
@@ -311,7 +318,8 @@ pub async fn test_aura(
         blast_aura::test_connection(&aura, pw.as_deref())
             .map(|i| {
                 format!(
-                    "Connecté à OBS {} (obs-websocket {}){}",
+                    "Connecté à {} {} (obs-websocket {}){}",
+                    i.app,
                     i.obs_version,
                     i.websocket_version,
                     if i.platform.is_empty() {
