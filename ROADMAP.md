@@ -13,7 +13,7 @@ L'interface (M3a) a été avancée avant la diffusion (M2) pour que la suite s'a
 | **M2b** | Compteurs façon SAM dans la barre du haut : auditeurs en cours, pic d'auditeurs (max peak), durée de diffusion (timer du stream), par sortie et au total | Suivre son audience en direct ✅ |
 | **M2c** | Serveur Icecast intégré : profils local et VPS, détection de l'installation, Démarrer / Arrêter, configuration `icecast.xml` par formulaires avec sauvegardes, mountpoints et secours, tableau de bord (auditeurs, pic, débit, graphique), auditeurs, actions admin, journaux | Ne plus jamais éditer icecast.xml à la main ✅ |
 | **M2d** | Icecast sur VPS par SSH : configuration, démarrage et journaux à distance, clé SSH dans le trousseau | Administrer le serveur de production depuis BLAST |
-| **M3b** | Interface : raccourcis clavier ✅, sauvegarde et reprise de la playlist ✅, playlists M3U ✅, liste virtuelle pour les très grandes playlists ✅ ; reste : forme d'onde, préférences (sortie audio, dossier par défaut) | Confort d'utilisation au quotidien |
+| **M3b** | Interface : raccourcis clavier personnalisables et globaux ✅, sauvegarde et reprise de la playlist ✅, playlists M3U ✅, liste virtuelle pour les très grandes playlists ✅ ; reste : forme d'onde, préférences (sortie audio, dossier par défaut) | Confort d'utilisation au quotidien |
 | **M4** | Pilier 1 — Bibliothèque SQLite (titres et tags), table `historique_diffusion`, règles de séparation artiste/titre appliquées par l'auto-mix, purge automatique, onglet Historique et export CSV | Laisser tourner la radio sans répétitions ✅ |
 | **M4c** | Historique typé (morceau, jingle, pub), tampons mémoire global et par catégorie, filtres, export par catégorie et période, box à jingles, interface de stockage prête pour MariaDB / MySQL | Bilans et déclarations par catégorie ✅ |
 | **M4e** | Pilier 2 — Grilles horaires : bibliothèque scannée (BPM inclus), catégories à règles (genres, années, BPM, dossiers, type), grilles jouées en boucle, planning 7 × 24, tirage pondéré par l'ancienneté, remplissage de la playlist par l'auto-mix | Une antenne programmée heure par heure ✅ |
@@ -53,7 +53,7 @@ Comparaison avec SAM Broadcaster 4.3.6 : ce sont les deux panneaux qui manquent 
 - Égaliseur du micro (graves, médiums, aigus, filtre coupe-bas), noise gate, compresseur voix.
 - Faders séparés Musique / Micro.
 
-**Sound FX (soundboard)** — ✅ 36 pads en 3 pages, F1–F12, glisser-déposer, renommer, STOP, volume
+**Sound FX (soundboard)** — ✅ 36 pads en 3 pages, raccourcis personnalisables (F1–F12 d'origine), glisser-déposer, renommer, STOP, volume
 - Fenêtre de pads, organisée en pages (1/3, 2/3…), chaque pad avec nom, couleur, raccourci clavier et volume.
 - Glisser-déposer de fichiers sur un pad pour l'assigner ; banque de sons libres de droits fournie à part.
 - Modes de lecture par pad : une fois, en boucle, tant que le pad est maintenu.

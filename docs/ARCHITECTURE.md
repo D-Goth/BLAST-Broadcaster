@@ -62,7 +62,8 @@ le master est simplement écrêté à ±1 (le limiteur arrive en M6), et symphon
  app/ui (HTML/CSS/JS)  ── invoke("blast", {cmd}) ──▶  api.rs ──▶ file de commandes
         ▲                                                         │
         │ événements blast://state (10/s), blast://playlist,      ▼
-        │ blast://blocked, notice, cast, pads, obs, history       controller/ (thread dédié)
+        │ blast://upnext, blast://blocked, notice, cast, pads,    controller/ (thread dédié)
+        │ obs, history, chat ; blast://hotkey vient de hotkeys.rs
         └──────────────────────────────────────────────── │  possède Engine, Playlist, Caster,
                                                            │  AuraClient, Library
                                                            ├─ threads de décodage
@@ -79,9 +80,11 @@ le master est simplement écrêté à ±1 (le limiteur arrive en M6), et symphon
 | `src-tauri/src/config.rs` | Réglages `config.toml` (jamais de mot de passe), écriture atomique |
 | `src-tauri/src/secrets.rs` | Mots de passe dans le trousseau du système, repli en mémoire |
 | `src-tauri/src/journal.rs` | Journal `blast.log` (rotation à 1 Mo) |
-| `src-tauri/src/update.rs` | Vérification des versions publiées sur GitHub |
+| `src-tauri/src/update.rs` | Vérification des versions publiées sur GitHub et type d'installation (paquet ou sources) |
+| `src-tauri/src/hotkeys.rs` | Raccourcis clavier globaux (plugin global-shortcut) |
+| `src-tauri/src/icecast.rs` | Gestion des serveurs Icecast côté application |
 | `src-tauri/src/themes.rs` | Thèmes intégrés (`themes/*.toml` compilés dans le binaire) et thèmes utilisateur |
-| `ui/js/` | Modules ES : `core` (outils communs), `main` (démarrage et abonnements), `decks`, `playlist`, `vlist`, `dnd`, `cast`, `settings`, `voice`, `pads`, `obs`, `shortcuts`, `theme`, `update` |
+| `ui/js/` | Modules ES : `core` (outils communs), `main` (démarrage et abonnements), `layout` (bureaux et panneaux), `decks`, `playlist`, `queue` (file À suivre), `vlist`, `dnd`, `detents` (crans des curseurs), `cast`, `settings`, `voice`, `pads`, `jingles`, `obs`, `chat`, `icecast`, `rotation`, `shortcuts`, `appearance`, `theme`, `update` |
 
 **Contrôleur** (`controller/`) : `mod.rs` tient la boucle principale (toutes les 15 ms) et l'aiguillage ;
 chaque domaine a son module et son état : `decks.rs` (platines, fondus, auto-mix), `playlist_ops.rs`,
@@ -95,6 +98,13 @@ de bout en bout (fichiers WAV générés, base SQLite en mémoire, moteur absent
 (plus une marge, [UI-101]) existent dans le DOM ; un espaceur donne la hauteur totale. Une playlist de 40 000 titres
 se mélange donc sans reconstruire 40 000 lignes. Les motifs d'attente des règles de rotation arrivent à part
 (`blast://blocked`, [CTL-154]) toutes les 30 s, sans renvoyer toute la playlist.
+
+**File « À suivre »** : une seconde `Playlist` (`upnext`) dont les identifiants commencent à 2^40 ([PL-23]), pour
+qu'une commande (`remove`, `move`, `load_entry`) trouve sa liste sans ambiguïté. `take_next_auto` ([CTL-69]) sert
+d'abord le premier titre lisible de la file, sans règle de séparation (choix délibéré), puis la playlist avec les règles.
+La file reçoit les demandes acceptées (après les demandes déjà en tête), les titres des grilles quand la file et la
+playlist sont presque vides, les titres transférés (`transfer`, [CTL-196]) et les fichiers déposés (`add_paths` avec
+`queue`). Elle part vers l'interface par `blast://upnext` et est sauvegardée avec la playlist.
 
 **Reprise de la playlist** : chaque publication de la playlist la marque comme modifiée ; au plus 2 s après
 ([CTL-155]), un instantané part vers un fil dédié qui écrit `playlist.json` (fichier temporaire, `sync_all`, renommage,
@@ -122,18 +132,42 @@ Aucun mot de passe n'y est écrit.
 **Mises à jour** : au démarrage (désactivable), `check_update` interroge
 `api.github.com/repos/D-Goth/BLAST-Broadcaster/releases/latest` avec le magasin de certificats du système
 (fonctionne derrière un proxy d'entreprise). Une version plus récente et non ignorée est annoncée par une
-notification ; rien n'est téléchargé. Le numéro de version vient du workspace (`Cargo.toml`), seule source.
+notification. Le numéro de version vient du workspace (`Cargo.toml`), seule source.
+Une copie installée par paquet (le bundler de Tauri inscrit son type dans le binaire : NSIS, AppImage, `.deb`,
+[UPD-11]) propose **Installer et redémarrer** : le plugin updater lit `latest.json` sur la dernière release,
+télécharge le paquet, vérifie sa signature avec la clé publique de `tauri.conf.json`, puis [APP-48] prépare la
+fermeture (playlist, Icecast lancé par BLAST) et installe. Refus tant que la diffusion tourne, que le micro est
+ouvert ou qu'une platine joue ([CTL-195]). Une copie compilée depuis les sources garde la mise à jour par `git pull`.
+Le workflow *Publication* construit et signe les paquets à chaque tag `vX.Y.Z` (clé dans les secrets du dépôt).
+
+**Bureaux et panneaux** : le bas de l'écran (`#dock`) est rangé par `layout.js`. Chaque bureau (A, B, C) est une
+liste de colonnes ; une colonne, une pile de groupes ; un groupe, un ou plusieurs panneaux en onglets ([UI-161]).
+Les panneaux (`.panel[data-panel]`) existent une seule fois dans le DOM : le rendu les déplace de la réserve
+(`#panel-park`) vers leur groupe, avec leur barre d'outils dans l'en-tête du groupe. Le déplacement se fait aux
+évènements de pointeur ([UI-165]) : sous Windows, Tauri intercepte le glisser-déposer HTML pour recevoir les fichiers.
+La disposition est enregistrée dans `config.toml` (`layout`, JSON borné à 32 Ko et vérifié, [CFG-19]) ; une
+disposition illisible fait revenir aux préréglages. Les modules sont prévenus par `blast:panel` (panneau affiché
+ou masqué) et `blast:layout` (tailles changées) pour rafraîchir leurs listes virtuelles.
+
+**Raccourcis clavier** : une liste `shortcuts` dans `config.toml` ([CFG-20]) : action, combinaison en touches
+physiques (`Control+Alt+F13`, identique en AZERTY et QWERTY), libellé et option globale. Absente, ce sont les
+raccourcis d'origine ([CFG-21]). Les raccourcis non globaux sont lus par `shortcuts.js` quand BLAST a le focus ;
+les globaux sont enregistrés auprès du système par `hotkeys.rs` ([HOT-06]) et reviennent par `blast://hotkey`.
+Les actions sont une liste fermée vérifiée côté Rust ([CFG-23]). En session Wayland, les raccourcis globaux
+dépendent du compositeur et peuvent ne pas répondre hors de BLAST ; l'interface le signale.
 
 **Nomenclature** : voir [NOMENCLATURE.md](NOMENCLATURE.md). Les définitions sont dans `nomenclature.toml`,
 le document est généré et vérifié par `scripts/nomenclature.py`.
 
-**Commandes de l'interface** (`UiCommand`, JSON `{"type": …}`) : `refresh`, `add_paths`, `load_paths`, `remove`, `move`,
-`clear`, `load_entry`, `play`, `pause`, `stop`, `eject`, `seek`, `crossfader`, `crossfade`, `auto_mix`, `fade_seconds`,
-`cast_start`, `cast_stop`, `next`, `mic_open`, `pad_play`, `pad_stop_all`, `jingle_play`, `jingle_stop_all`, `jingle_rescan`,
+**Commandes de l'interface** (`UiCommand`, JSON `{"type": …}`) : `refresh`, `add_paths`, `transfer`, `queue_clear`,
+`load_paths`, `remove`, `move`, `clear`, `save_playlist`, `shuffle`, `dedupe`, `load_entry`, `play`, `pause`, `stop`,
+`eject`, `seek`, `crossfader`, `crossfade`, `auto_mix`, `deck_gain`, `deck_pitch`, `deck_cue`, `fade_seconds`,
+`cast_start`, `cast_stop`, `next`, `mic_open`, `pad_play`, `pad_stop_all`, `jingle_play`, `jingle_stop_all`,
+`jingle_rescan`, `chat_connect`, `chat_disconnect`, `chat_say`, `request_accept`, `request_reject`, `library_rescan`,
 `obs`, `history_clear` ([CTL-26]).
 
 **Auto-mix côté application** : dès qu'une platine est libre (vide ou terminée) et que l'autre est occupée,
-le contrôleur y charge le titre suivant de la playlist. Si les deux sont libres, il charge et lance la platine du côté du crossfader.
+le contrôleur y charge le titre suivant (file À suivre, sinon playlist). Si les deux sont libres, il charge et lance la platine du côté du crossfader.
 
 **Thèmes utilisateur** : fichiers `.toml` au même format que `themes/`, dans le dossier de configuration
 (`~/.config/fr.black-lab.blast/themes` sous Linux). Le bouton **Thèmes…** crée ce dossier et l'affiche.
@@ -261,8 +295,9 @@ si elle est vide, la case est passée (avertissement unique).
 Purement dans l'interface, donc identique sous Linux et Windows : l'image choisie est copiée dans le dossier
 de réglages (`background-<horodatage>.<ext>`) et servie par le protocole de fichiers de Tauri, dont la
 portée est limitée à ces fichiers (`assetProtocol.scope` dans `tauri.conf.json`). En mode verre, les couleurs
-de fond du thème deviennent translucides ([UI-87]) et les panneaux floutent ce qui est derrière eux avec
-`backdrop-filter` ([STY-17]). La fenêtre reste opaque : voir le bureau à travers demanderait une fenêtre
+de fond du thème deviennent translucides ([UI-87]) et la barre du haut, les platines, le mix, les groupes de
+panneaux et les menus floutent ce qui est derrière eux avec `backdrop-filter` ([STY-17]). Les panneaux eux-mêmes
+restent transparents dans leur groupe, pour ne pas empiler deux flous. La fenêtre reste opaque : voir le bureau à travers demanderait une fenêtre
 transparente et le flou du compositeur (Mica / Acrylic sous Windows, KWin sous KDE), non retenu pour l'instant.
 
 ## Bibliothèque et historique (M4)
@@ -326,6 +361,8 @@ Le gain de la chaîne antenne est calculé sur le mélange antenne et appliqué 
 | Encodage Opus / Vorbis / FLAC | libopus / libvorbis / libFLAC | BSD |
 | Rééchantillonnage | `rubato` | MIT |
 | Interface | Tauri 2, tauri-plugin-dialog | MIT / Apache-2.0 |
+| Mise à jour intégrée | tauri-plugin-updater (signature minisign) | MIT / Apache-2.0 |
+| Raccourcis globaux | tauri-plugin-global-shortcut | MIT / Apache-2.0 |
 | Thèmes | `toml`, `serde_json` | MIT / Apache-2.0 |
 | Base de données | `rusqlite` (SQLite intégré) | MIT, SQLite domaine public |
 | Dates de l'export | `chrono` | MIT / Apache-2.0 |
