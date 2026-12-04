@@ -240,8 +240,12 @@ ouvert ou qu'une platine est en lecture. Avec le `.deb`, Linux demande ton mot d
 Les paquets Linux embarquent une fiche AppStream (`packaging/linux/fr.black-lab.blast.metainfo.xml`) :
 Discover et GNOME Logiciels y lisent l'auteur, la licence, la description et les captures d'écran.
 
-Publier une version : passer `version` dans `Cargo.toml`, puis pousser le tag `vX.Y.Z`. Le workflow
-*Publication* construit l'installateur Windows, l'AppImage et le `.deb`, les signe avec la clé des secrets
+Publier une version : passer `version` dans `Cargo.toml` et la noter dans
+`packaging/linux/fr.black-lab.blast.metainfo.xml`, pousser sur `main`, puis lancer depuis son clone
+`scripts\publier.bat` (Windows, invite de commandes) ou `./scripts/publier.sh` (Linux). Le script récupère
+le dernier commit de GitHub, lit la version, affiche ce qu'il va publier et pousse le tag `vX.Y.Z` après
+confirmation ; si une publication a échoué, il propose de déplacer le tag. Le workflow *Publication*
+construit alors l'installateur Windows, l'AppImage et le `.deb`, les signe avec la clé des secrets
 `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, puis publie `latest.json`, que lisent
 les BLAST installés.
 
