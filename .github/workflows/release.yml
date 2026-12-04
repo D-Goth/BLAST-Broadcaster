@@ -16,9 +16,23 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release_id: ${{ steps.release.outputs.id }}
+      skip: ${{ steps.published.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
+      - id: published
+        name: Version déjà publiée ?
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          if [ "$draft" = "false" ]; then
+            echo "$GITHUB_REF_NAME est déjà publiée : tag déplacé, rien à reconstruire."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Version du tag identique à celle du workspace
+        if: steps.published.outputs.skip != 'true'
         run: |
           tag="${GITHUB_REF_NAME#v}"
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -27,6 +41,7 @@ jobs:
             exit 1
           fi
       - id: release
+        if: steps.published.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: BLAST Broadcaster ${{ github.ref_name }}
@@ -35,6 +50,7 @@ jobs:
 
   build:
     needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     strategy:
       fail-fast: true
       max-parallel: 1
@@ -69,6 +85,7 @@ jobs:
 
   publish:
     needs: [prepare, build]
+    if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Publier la version
