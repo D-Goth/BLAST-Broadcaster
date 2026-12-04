@@ -268,6 +268,7 @@ struct Controller {
     deck_gain_db: [f32; 2],
     deck_pitch: [f32; 2],
     deck_cue: [bool; 2],
+    normalize: Option<f32>,
     reduction: f32,
     automix: bool,
     fade: f32,
@@ -320,6 +321,7 @@ impl Controller {
             deck_gain_db: [f32::NAN; 2],
             deck_pitch: [0.0; 2],
             deck_cue: [false; 2],
+            normalize: config.audio.normalize_target(),
             reduction: 0.0,
             automix: false,
             fade: 6.0,
@@ -449,6 +451,7 @@ impl Controller {
             UiCommand::Next { deck } => self.next(deck),
             UiCommand::MicOpen { open } => self.mic_open(open),
             UiCommand::PadPlay { index } => self.pad_play(index),
+            UiCommand::PadRelease { index } => self.pad_release(index),
             UiCommand::PadStopAll => self.send(Command::StopAllSfx),
             UiCommand::JinglePlay { index } => self.jingle_play(index),
             UiCommand::JingleStopAll => self.jingle_stop_all(),
@@ -612,6 +615,7 @@ impl Controller {
         self.apply_aura(cfg.aura.clone());
         self.apply_voice(&cfg.voice);
         self.apply_deck_gains(cfg.audio.deck_gain_db);
+        self.normalize = cfg.audio.normalize_target();
         self.sync_pads(&cfg.soundboard);
         self.sync_jingles(&cfg.jingles);
         if cfg.categories != self.categories {

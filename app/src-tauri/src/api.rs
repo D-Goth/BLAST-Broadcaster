@@ -333,12 +333,22 @@ pub fn save_audio(
     state: tauri::State<'_, App>,
     device: Option<String>,
     cue_device: Option<String>,
+    normalize: bool,
+    normalize_lufs: f32,
 ) -> Result<SettingsView, String> {
     let device = device.filter(|d| !d.is_empty());
     let cue_device = cue_device.filter(|d| !d.is_empty());
+    let (lo, hi) = crate::config::NORMALIZE_LUFS_RANGE;
+    let normalize_lufs = if normalize_lufs.is_finite() {
+        normalize_lufs.clamp(lo, hi)
+    } else {
+        -16.0
+    };
     state.commit(move |cfg| {
         cfg.audio.device = device;
         cfg.audio.cue_device = cue_device;
+        cfg.audio.normalize = normalize;
+        cfg.audio.normalize_lufs = normalize_lufs;
     })?;
     Ok(state.view(Some(
         "Les nouvelles sorties audio seront utilisées au prochain démarrage de BLAST.".into(),
@@ -359,6 +369,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
             input_device,
             ..voice
         };
+        cfg.voice.sanitize();
     })
 }
 
@@ -397,9 +408,37 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
             .unwrap_or_default();
     }
     state.commit(move |cfg| {
+        if let Some(old) = cfg.soundboard.pads.iter().find(|p| p.index == pad.index) {
+            if pad.color.is_empty() {
+                pad.color = old.color.clone();
+            }
+            if pad.mode.is_empty() {
+                pad.mode = old.mode.clone();
+            }
+        }
         cfg.soundboard.pads.retain(|p| p.index != pad.index);
         cfg.soundboard.pads.push(pad);
         cfg.soundboard.pads.sort_by_key(|p| p.index);
+    })
+}
+
+// [APP-55]
+#[tauri::command]
+pub fn save_pad_style(
+    state: tauri::State<'_, App>,
+    index: u16,
+    mode: String,
+    color: String,
+) -> Result<(), String> {
+    if !crate::config::PAD_MODES.contains(&mode.as_str()) || !crate::config::valid_pad_color(&color)
+    {
+        return Err("Réglage de pad invalide.".into());
+    }
+    state.commit(move |cfg| {
+        if let Some(p) = cfg.soundboard.pads.iter_mut().find(|p| p.index == index) {
+            p.mode = mode;
+            p.color = color;
+        }
     })
 }
 

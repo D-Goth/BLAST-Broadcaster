@@ -57,6 +57,7 @@ pub enum Command {
     PlaySfx {
         pad: u16,
         track: Arc<Track>,
+        looped: bool,
     },
     StopSfx(u16),
     StopAllSfx,
@@ -115,6 +116,7 @@ struct Voice {
     pad: u16,
     track: Arc<Track>,
     pos: usize,
+    looped: bool,
 }
 
 // [MIX-08]
@@ -378,7 +380,7 @@ impl Mixer {
                 self.automix = enabled;
                 self.automix_frames = fade_frames.max(1);
             }
-            Command::PlaySfx { pad, track } => {
+            Command::PlaySfx { pad, track, looped } => {
                 if let Some(i) = self.voices.iter().position(|v| v.pad == pad) {
                     let old = self.voices.swap_remove(i);
                     self.retire(old.track);
@@ -387,7 +389,12 @@ impl Mixer {
                     let old = self.voices.remove(0);
                     self.retire(old.track);
                 }
-                self.voices.push(Voice { pad, track, pos: 0 });
+                self.voices.push(Voice {
+                    pad,
+                    track,
+                    pos: 0,
+                    looped,
+                });
             }
             Command::StopSfx(pad) => {
                 if let Some(i) = self.voices.iter().position(|v| v.pad == pad) {
@@ -577,6 +584,9 @@ impl Mixer {
         while i < self.voices.len() {
             let v = &mut self.voices[i];
             let frames = v.track.frames();
+            if v.looped && frames > 0 && v.pos >= frames {
+                v.pos = 0;
+            }
             if v.pos >= frames {
                 let done = self.voices.swap_remove(i);
                 emit(Event::SfxEnded(done.pad));
@@ -902,6 +912,7 @@ mod tests {
         m.apply(Command::PlaySfx {
             pad: 3,
             track: tone(20, 0.25),
+            looped: false,
         });
         assert_eq!(m.sfx_mask(), 1 << 3);
         let (out, ev) = run(&mut m, 30);
@@ -913,6 +924,23 @@ mod tests {
     }
 
     #[test]
+    fn a_looped_pad_restarts_until_stopped() {
+        let mut m = Mixer::new(1000);
+        m.apply(Command::PlaySfx {
+            pad: 2,
+            track: tone(10, 0.25),
+            looped: true,
+        });
+        let (out, ev) = run(&mut m, 35);
+        assert!(ev.is_empty());
+        assert!((out[2 * 33] - 0.25).abs() < 1e-6);
+        m.apply(Command::StopSfx(2));
+        let (out, _) = run(&mut m, 2);
+        assert_eq!(out[0], 0.0);
+        assert_eq!(m.sfx_mask(), 0);
+    }
+
+    #[test]
     fn carts_have_their_own_gain_and_stop() {
         let mut m = Mixer::new(1000);
         m.apply(Command::SetSfxGain(0.0));
@@ -920,10 +948,12 @@ mod tests {
         m.apply(Command::PlaySfx {
             pad: CART_BASE,
             track: tone(50, 0.4),
+            looped: false,
         });
         m.apply(Command::PlaySfx {
             pad: 1,
             track: tone(50, 0.4),
+            looped: false,
         });
         assert_eq!(m.sfx_mask(), 1 << 1);
         let (out, _) = run(&mut m, 2);
@@ -943,14 +973,17 @@ mod tests {
         m.apply(Command::PlaySfx {
             pad: 1,
             track: tone(100, 0.1),
+            looped: false,
         });
         m.apply(Command::PlaySfx {
             pad: 1,
             track: tone(100, 0.1),
+            looped: false,
         });
         m.apply(Command::PlaySfx {
             pad: 2,
             track: tone(100, 0.1),
+            looped: false,
         });
         assert_eq!(m.sfx_mask(), 0b110);
         m.apply(Command::StopAllSfx);

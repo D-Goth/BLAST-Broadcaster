@@ -11,7 +11,8 @@ pub use decode::{
     TrackInfo,
 };
 pub use dsp::{
-    master_preset, voice_preset, MasterParams, VoiceParams, MASTER_PRESETS, VOICE_PRESETS,
+    integrated_lufs, master_preset, normalize_track, voice_dynamics, voice_preset, MasterParams,
+    VoiceParams, MASTER_PRESETS, VOICE_PRESETS,
 };
 pub use mixer::{Command, DeckStatus, Event, MicParams, Mixer, CART_BASE};
 

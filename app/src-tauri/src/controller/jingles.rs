@@ -176,6 +176,7 @@ impl Controller {
         self.send(Command::PlaySfx {
             pad: voice(index),
             track,
+            looped: false,
         });
         let hist_id = self.record_play(play);
         self.jingles.playing.insert(

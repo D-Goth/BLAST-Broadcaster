@@ -367,6 +367,7 @@ impl Limiter {
 pub struct MasterParams {
     pub agc: Option<AgcParams>,
     pub comp: Option<CompParams>,
+    pub multiband: Option<[CompParams; 3]>,
     pub ceiling_db: f32,
     pub release_ms: f32,
 }
@@ -377,14 +378,67 @@ pub const MASTER_PRESETS: &[(&str, &str)] = &[
     ("doux", "Doux"),
     ("radio_fm", "Radio FM"),
     ("puissant", "Puissant"),
+    ("fm_multibande", "Radio FM multibande"),
+    ("puissant_multibande", "Puissant multibande"),
 ];
+
+// [DSP-23]
+fn band(
+    threshold_db: f32,
+    ratio: f32,
+    attack_ms: f32,
+    release_ms: f32,
+    makeup_db: f32,
+) -> CompParams {
+    CompParams {
+        threshold_db,
+        ratio,
+        knee_db: 6.0,
+        attack_ms,
+        release_ms,
+        makeup_db,
+    }
+}
 
 // [DSP-14]
 pub fn master_preset(id: &str) -> MasterParams {
     match id {
+        "fm_multibande" => MasterParams {
+            agc: Some(AgcParams {
+                target_db: -17.0,
+                max_gain_db: 9.0,
+                min_gain_db: -9.0,
+                gate_db: -50.0,
+            }),
+            comp: None,
+            multiband: Some([
+                band(-24.0, 3.0, 30.0, 300.0, 3.0),
+                band(-22.0, 3.0, 10.0, 150.0, 3.0),
+                band(-26.0, 3.5, 3.0, 80.0, 4.0),
+            ]),
+            ceiling_db: -0.8,
+            release_ms: 60.0,
+        },
+        "puissant_multibande" => MasterParams {
+            agc: Some(AgcParams {
+                target_db: -14.0,
+                max_gain_db: 12.0,
+                min_gain_db: -9.0,
+                gate_db: -50.0,
+            }),
+            comp: None,
+            multiband: Some([
+                band(-26.0, 4.0, 25.0, 250.0, 5.0),
+                band(-24.0, 4.5, 8.0, 120.0, 5.0),
+                band(-28.0, 5.0, 2.0, 60.0, 6.0),
+            ]),
+            ceiling_db: -0.5,
+            release_ms: 40.0,
+        },
         "aucun" => MasterParams {
             agc: None,
             comp: None,
+            multiband: None,
             ceiling_db: -0.3,
             release_ms: 50.0,
         },
@@ -403,6 +457,7 @@ pub fn master_preset(id: &str) -> MasterParams {
                 release_ms: 150.0,
                 makeup_db: 4.0,
             }),
+            multiband: None,
             ceiling_db: -0.8,
             release_ms: 60.0,
         },
@@ -421,6 +476,7 @@ pub fn master_preset(id: &str) -> MasterParams {
                 release_ms: 100.0,
                 makeup_db: 6.0,
             }),
+            multiband: None,
             ceiling_db: -0.5,
             release_ms: 40.0,
         },
@@ -434,10 +490,171 @@ pub fn master_preset(id: &str) -> MasterParams {
                 release_ms: 250.0,
                 makeup_db: 1.5,
             }),
+            multiband: None,
             ceiling_db: -1.0,
             release_ms: 80.0,
         },
     }
+}
+
+// [DSP-24]
+pub const CROSSOVER_HZ: (f32, f32) = (200.0, 3000.0);
+
+// [DSP-25]
+#[derive(Clone, Copy)]
+struct Lr4 {
+    a: Biquad,
+    b: Biquad,
+}
+
+impl Lr4 {
+    fn new(f: Biquad) -> Self {
+        Self { a: f, b: f }
+    }
+
+    #[inline]
+    fn process(&mut self, x: f32) -> f32 {
+        self.b.process(self.a.process(x))
+    }
+}
+
+// [DSP-26]
+#[derive(Clone, Copy)]
+struct Split3 {
+    lp1: Lr4,
+    hp1: Lr4,
+    lp2: Lr4,
+    hp2: Lr4,
+    ap_lp: Lr4,
+    ap_hp: Lr4,
+}
+
+impl Split3 {
+    fn new(rate: f32) -> Self {
+        let (f1, f2) = CROSSOVER_HZ;
+        let q = std::f32::consts::FRAC_1_SQRT_2;
+        Self {
+            lp1: Lr4::new(Biquad::lowpass(f1, q, rate)),
+            hp1: Lr4::new(Biquad::highpass(f1, q, rate)),
+            lp2: Lr4::new(Biquad::lowpass(f2, q, rate)),
+            hp2: Lr4::new(Biquad::highpass(f2, q, rate)),
+            ap_lp: Lr4::new(Biquad::lowpass(f2, q, rate)),
+            ap_hp: Lr4::new(Biquad::highpass(f2, q, rate)),
+        }
+    }
+
+    #[inline]
+    fn process(&mut self, x: f32) -> [f32; 3] {
+        let low = self.lp1.process(x);
+        let rest = self.hp1.process(x);
+        let low = self.ap_lp.process(low) + self.ap_hp.process(low);
+        [low, self.lp2.process(rest), self.hp2.process(rest)]
+    }
+}
+
+// [DSP-27]
+pub struct Multiband {
+    split: [Split3; 4],
+    comps: [Compressor; 3],
+    max_reduction: f32,
+}
+
+impl Multiband {
+    pub fn new(bands: [CompParams; 3], rate: f32) -> Self {
+        Self {
+            split: [Split3::new(rate); 4],
+            comps: bands.map(|p| Compressor::new(p, rate)),
+            max_reduction: 0.0,
+        }
+    }
+
+    pub fn configure(&mut self, bands: [CompParams; 3], rate: f32) {
+        for (c, p) in self.comps.iter_mut().zip(bands) {
+            c.configure(p, rate);
+        }
+    }
+
+    #[inline]
+    pub fn process(&mut self, air: [f32; 2], local: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+        let al = self.split[0].process(air[0]);
+        let ar = self.split[1].process(air[1]);
+        let ll = self.split[2].process(local[0]);
+        let lr = self.split[3].process(local[1]);
+        let mut out = ([0.0; 2], [0.0; 2]);
+        let mut red: f32 = 0.0;
+        for b in 0..3 {
+            let g = self.comps[b].gain(al[b].abs().max(ar[b].abs()));
+            red = red.max(self.comps[b].reduction_db());
+            out.0[0] += al[b] * g;
+            out.0[1] += ar[b] * g;
+            out.1[0] += ll[b] * g;
+            out.1[1] += lr[b] * g;
+        }
+        self.max_reduction = self.max_reduction.max(red);
+        out
+    }
+
+    pub fn take_reduction(&mut self) -> f32 {
+        std::mem::take(&mut self.max_reduction)
+    }
+}
+
+// [DSP-28]
+pub fn integrated_lufs(samples: &[f32], rate: f32) -> Option<f32> {
+    let mut k = [[
+        Biquad::high_shelf(1681.0, 4.0, rate),
+        Biquad::highpass(38.0, 0.5, rate),
+    ]; 2];
+    let block = (rate * 0.4) as usize;
+    let hop = block / 4;
+    if block == 0 || samples.len() / 2 < block {
+        return None;
+    }
+    let mut energy = Vec::with_capacity(samples.len() / 2 / hop + 1);
+    let mut acc = 0.0f64;
+    for (n, f) in samples.chunks_exact(2).enumerate() {
+        for c in 0..2 {
+            let shelved = k[c][0].process(f[c]);
+            let y = k[c][1].process(shelved);
+            acc += f64::from(y * y);
+        }
+        if (n + 1) % hop == 0 {
+            energy.push(acc);
+            acc = 0.0;
+        }
+    }
+    let blocks: Vec<f64> = energy
+        .windows(4)
+        .map(|w| w.iter().sum::<f64>() / block as f64)
+        .collect();
+    let lufs = |z: f64| -0.691 + 10.0 * z.max(1e-12).log10();
+    let mean = |v: &mut dyn Iterator<Item = f64>| {
+        let (s, n) = v.fold((0.0, 0usize), |(s, n), z| (s + z, n + 1));
+        (n > 0).then(|| s / n as f64)
+    };
+    let abs = mean(&mut blocks.iter().copied().filter(|&z| lufs(z) > -70.0))?;
+    let gate = lufs(abs) - 10.0;
+    let rel = mean(&mut blocks.iter().copied().filter(|&z| lufs(z) > gate))?;
+    Some(lufs(rel) as f32)
+}
+
+// [DSP-29]
+pub const NORMALIZE_MAX_DB: f32 = 12.0;
+
+// [DSP-30]
+pub fn normalize_track(samples: &mut [f32], rate: f32, target_lufs: f32) -> Option<f32> {
+    let measured = integrated_lufs(samples, rate)?;
+    let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    let headroom = if peak > 0.0 { -gain_to_db(peak) } else { 0.0 };
+    let db = (target_lufs - measured)
+        .clamp(-NORMALIZE_MAX_DB, NORMALIZE_MAX_DB)
+        .min(headroom.max(0.0));
+    if db.abs() < 0.1 {
+        return Some(0.0);
+    }
+    let g = db_to_gain(db);
+    samples.iter_mut().for_each(|s| *s *= g);
+    Some(db)
 }
 
 // [DSP-15]
@@ -446,6 +663,7 @@ pub struct MasterChain {
     params: MasterParams,
     agc: Agc,
     comp: Compressor,
+    multiband: Multiband,
     limiter: Limiter,
     max_reduction: f32,
 }
@@ -472,6 +690,7 @@ impl MasterChain {
             params: p,
             agc: Agc::new(p.agc.unwrap_or(dummy_agc), rate),
             comp: Compressor::new(p.comp.unwrap_or(dummy_comp), rate),
+            multiband: Multiband::new([dummy_comp; 3], rate),
             limiter: Limiter::new(rate),
             max_reduction: 0.0,
         };
@@ -487,6 +706,9 @@ impl MasterChain {
         if let Some(cp) = p.comp {
             self.comp.configure(cp, self.rate);
         }
+        if let Some(bands) = p.multiband {
+            self.multiband.configure(bands, self.rate);
+        }
         self.limiter
             .configure(p.ceiling_db, p.release_ms, self.rate);
     }
@@ -501,10 +723,15 @@ impl MasterChain {
             let level = (air[0] * g).abs().max((air[1] * g).abs());
             g *= self.comp.gain(level);
         }
-        let out = self
-            .limiter
-            .process([air[0] * g, air[1] * g], [local[0] * g, local[1] * g]);
+        let (mut a, mut l) = ([air[0] * g, air[1] * g], [local[0] * g, local[1] * g]);
+        let mut band_red = 0.0;
+        if self.params.multiband.is_some() {
+            (a, l) = self.multiband.process(a, l);
+            band_red = self.multiband.take_reduction();
+        }
+        let out = self.limiter.process(a, l);
         let red = self.limiter.reduction_db()
+            + band_red
             + if self.params.comp.is_some() {
                 self.comp.reduction_db()
             } else {
@@ -659,6 +886,20 @@ pub fn voice_preset(id: &str) -> VoiceParams {
         },
         _ => d,
     }
+}
+
+// [DSP-21]
+pub const GATE_OFF_DB: f32 = -79.5;
+
+// [DSP-22]
+pub fn voice_dynamics(p: &mut VoiceParams, gate_db: f32, comp_amount: f32) {
+    p.gate_db = (gate_db > GATE_OFF_DB).then_some(gate_db.clamp(-80.0, -10.0));
+    let a = comp_amount.clamp(0.0, 100.0) / 100.0;
+    p.comp = if a > 0.0 {
+        comp(-12.0 - 24.0 * a, 1.5 + 4.5 * a, 5.0, 120.0, 8.0 * a)
+    } else {
+        None
+    };
 }
 
 // [DSP-20]
@@ -861,6 +1102,19 @@ impl VoiceFx {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn user_dynamics_override_the_preset() {
+        let mut p = voice_preset("tsf_1930");
+        voice_dynamics(&mut p, -80.0, 0.0);
+        assert_eq!(p.gate_db, None);
+        assert!(p.comp.is_none());
+        voice_dynamics(&mut p, -45.0, 100.0);
+        assert_eq!(p.gate_db, Some(-45.0));
+        let c = p.comp.unwrap();
+        assert!((c.ratio - 6.0).abs() < 1e-6 && (c.threshold_db + 36.0).abs() < 1e-6);
+        assert_eq!(p.lp_hz, voice_preset("tsf_1930").lp_hz);
+    }
+
     use super::*;
 
     fn gain_at(mut f: Biquad, freq: f32, rate: f32) -> f32 {
@@ -991,6 +1245,65 @@ mod tests {
         }
         assert!(max <= db_to_gain(-0.8) + 1e-6);
         assert!(m.take_reduction() > 1.0);
+    }
+
+    #[test]
+    fn loudness_of_a_full_scale_sine() {
+        let r = 48_000.0;
+        let x: Vec<f32> = sine(1000.0, 1.0, r, 96_000)
+            .iter()
+            .flat_map(|&s| [s, s])
+            .collect();
+        let l = integrated_lufs(&x, r).unwrap();
+        assert!((l - 0.0).abs() < 0.3, "{l}");
+    }
+
+    #[test]
+    fn normalization_lowers_loud_tracks_and_respects_peaks() {
+        let r = 48_000.0;
+        let mut loud: Vec<f32> = sine(1000.0, 1.0, r, 96_000)
+            .iter()
+            .flat_map(|&s| [s, s])
+            .collect();
+        let db = normalize_track(&mut loud, r, -16.0).unwrap();
+        assert!((db + 12.0).abs() < 0.01, "{db}");
+        let mut quiet: Vec<f32> = sine(1000.0, 0.5, r, 96_000)
+            .iter()
+            .flat_map(|&s| [s, s])
+            .collect();
+        let db = normalize_track(&mut quiet, r, -3.0).unwrap();
+        assert!(db <= gain_to_db(2.0) + 0.01, "{db}");
+        assert!(peak(&quiet) <= 1.0 + 1e-4);
+    }
+
+    #[test]
+    fn crossover_bands_sum_back_flat() {
+        let r = 48_000.0;
+        for f in [60.0, 200.0, 1000.0, 3000.0, 10_000.0] {
+            let mut s3 = Split3::new(r);
+            let x = sine(f, 0.5, r, 48_000);
+            let y: Vec<f32> = x.iter().map(|&v| s3.process(v).iter().sum()).collect();
+            let p = peak(&y[24_000..]);
+            assert!((p - 0.5).abs() < 0.03, "{f} Hz : {p}");
+        }
+    }
+
+    #[test]
+    fn multiband_presets_stay_under_the_ceiling() {
+        let r = 48_000.0;
+        for id in ["fm_multibande", "puissant_multibande"] {
+            let mut m = MasterChain::new(r);
+            let p = master_preset(id);
+            m.configure(p);
+            let mut max = 0.0f32;
+            for f in [80.0, 1000.0, 6000.0] {
+                for &s in &sine(f, 0.9, r, 24_000) {
+                    max = max.max(m.process([s, s], [s, s]).0[0].abs());
+                }
+            }
+            assert!(max <= db_to_gain(p.ceiling_db) + 1e-6, "{id}");
+            assert!(m.take_reduction() > 1.0, "{id}");
+        }
     }
 
     fn voice_level(id: &str, freq: f32) -> f32 {

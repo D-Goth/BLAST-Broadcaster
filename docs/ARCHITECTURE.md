@@ -339,8 +339,20 @@ Tout est écrit dans `blast-core/src/dsp.rs`, sans dépendance externe et sans a
         → saturation (tanh, ou asymétrique façon lampe) → compresseur → de-esser → souffle et craquements
         → égaliseur de l'utilisateur → gain
  antenne : (platines + pads + micro) → AGC (vise un niveau RMS, ±9 à 12 dB, gelée sous -50 dB)
-           → compresseur (genou doux) → limiteur à anticipation de 3 ms (plafond -0,5 à -1 dBFS)
+           → compresseur (genou doux) ou trois bandes → limiteur à anticipation de 3 ms (plafond -0,5 à -1 dBFS)
 ```
+
+**Trois bandes** : le signal est coupé à 200 Hz et 3 kHz par des filtres Linkwitz-Riley 24 dB/octave
+(deux Butterworth en série). Les graves passent aussi par un passe-tout à 3 kHz, pour que la somme des trois bandes
+reste plate et en phase. Chaque bande a son compresseur, piloté par l'antenne et appliqué au local.
+
+**Égalisation EBU R128** : à la fin du décodage d'un titre pour une platine (fil de décodage, jamais dans le
+thread audio), `integrated_lufs` mesure son volume perçu (pondération K, blocs de 400 ms, portes -70 LUFS et
+-10 LU) et `normalize_track` corrige les échantillons vers le niveau visé, ±12 dB au plus, sans pousser
+la crête au-dessus de 0 dBFS. Les pads et jingles ne sont pas corrigés.
+
+**Voix** : la porte et le compresseur d'un effet peuvent être remplacés par un seuil et une dose réglés à la main
+(`voice_dynamics`) ; un preset perso garde son effet de base, son égaliseur et sa dynamique.
 
 Le gain de la chaîne antenne est calculé sur le mélange antenne et appliqué aussi au mélange local
 (enceintes, casque) : les deux restent alignés, et l'animateur entend le même son que les auditeurs, micro en moins.
@@ -351,6 +363,8 @@ Le gain de la chaîne antenne est calculé sur le mélange antenne et appliqué 
 | Doux | — | 2:1 à -16 dB | -1 dBFS |
 | Radio FM | cible -17 dB | 3,5:1 à -20 dB | -0,8 dBFS |
 | Puissant | cible -14 dB | 5:1 à -22 dB | -0,5 dBFS |
+| Radio FM multibande | cible -17 dB | 3 bandes, 3:1 à 3,5:1 | -0,8 dBFS |
+| Puissant multibande | cible -14 dB | 3 bandes, 4:1 à 5:1 | -0,5 dBFS |
 
 ## Dépendances envisagées
 

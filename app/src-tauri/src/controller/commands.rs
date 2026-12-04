@@ -162,6 +162,9 @@ pub enum UiCommand {
     PadPlay {
         index: u16,
     },
+    PadRelease {
+        index: u16,
+    },
     PadStopAll,
     JinglePlay {
         index: usize,

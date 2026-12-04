@@ -74,6 +74,7 @@ pub struct PadView {
     pub index: u16,
     pub name: String,
     pub color: String,
+    pub mode: String,
     pub path: PathBuf,
     pub ready: bool,
     pub error: Option<String>,

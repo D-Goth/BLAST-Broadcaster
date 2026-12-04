@@ -14,6 +14,7 @@ use crate::config::{SoundboardSettings, PAD_COUNT};
 pub struct Pad {
     pub name: String,
     pub color: String,
+    pub mode: String,
     pub path: PathBuf,
     pub track: Option<Arc<Track>>,
     pub error: Option<String>,
@@ -67,6 +68,7 @@ impl Controller {
             {
                 s.name = p.name.clone();
                 s.color = p.color.clone();
+                s.mode = p.mode.clone();
                 continue;
             }
             self.send(Command::StopSfx(p.index));
@@ -75,6 +77,7 @@ impl Controller {
                 Pad {
                     name: p.name.clone(),
                     color: p.color.clone(),
+                    mode: p.mode.clone(),
                     path: p.path.clone(),
                     track: None,
                     error: None,
@@ -94,6 +97,13 @@ impl Controller {
             });
         }
         self.emit_pads();
+    }
+
+    // [CTL-198]
+    pub(super) fn pad_release(&mut self, index: u16) {
+        if self.pads.pads.get(&index).is_some_and(|p| p.mode == "hold") {
+            self.send(Command::StopSfx(index));
+        }
     }
 
     // [CTL-102]
@@ -118,7 +128,8 @@ impl Controller {
 
     // [CTL-103]
     pub(super) fn pad_play(&mut self, index: u16) {
-        if self.pads.is_playing(index) {
+        let hold = self.pads.pads.get(&index).is_some_and(|p| p.mode == "hold");
+        if self.pads.is_playing(index) && !hold {
             self.send(Command::StopSfx(index));
             return;
         }
@@ -129,6 +140,7 @@ impl Controller {
             (Some(t), _) => self.send(Command::PlaySfx {
                 pad: index,
                 track: t.clone(),
+                looped: p.mode == "loop",
             }),
             (None, Some(e)) => self.notice("error", format!("{} : {e}", p.name)),
             (None, None) => self.notice("info", format!("{} : chargement en cours…", p.name)),
@@ -145,6 +157,7 @@ impl Controller {
                 index: *i,
                 name: p.name.clone(),
                 color: p.color.clone(),
+                mode: p.mode.clone(),
                 path: p.path.clone(),
                 ready: p.track.is_some(),
                 error: p.error.clone(),

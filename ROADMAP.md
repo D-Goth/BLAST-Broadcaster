@@ -19,10 +19,10 @@ L'interface (M3a) a été avancée avant la diffusion (M2) pour que la suite s'a
 | **M4e** | Pilier 2 — Grilles horaires : bibliothèque scannée (BPM inclus), catégories à règles (genres, années, BPM, dossiers, type), grilles jouées en boucle, planning 7 × 24, tirage pondéré par l'ancienneté, remplissage de la playlist par l'auto-mix | Une antenne programmée heure par heure ✅ |
 | **M4d** | Pilote MariaDB / MySQL (base externe, plusieurs postes sur une même radio), correction du type titre par titre | Travailler à plusieurs, ou en déplacement |
 | **M4b** | Pilier 2 — Clockwheels : catégories, grilles horaires, sélection pondérée (genre, année, BPM) dans la bibliothèque, émissions M3U dans le planning | Programmer une grille d'antenne ✅ (réalisé avec M4e) |
-| **M5** | **Voice FX** (micro) et **Sound FX** (soundboard) — voir ci-dessous. Reste : noise gate, compresseur voix, modes boucle/maintien des pads, couleurs de pads, pré-écoute casque | Animer une émission en direct ✅ (base) |
+| **M5** | **Voice FX** (micro) et **Sound FX** (soundboard) — voir ci-dessous ✅ | Animer une émission en direct ✅ |
 | **M5b** | Platines façon SAM : volume et VU par platine ✅, boutons Air/Cue ✅, pitch ✅, pochette ✅, format du fichier ✅ ; file « À suivre » séparée de la playlist ✅, bureaux A/B/C avec panneaux déplaçables ✅ | Parité avec SAM Broadcaster ✅ |
 | **M6** | Pilier 3 — Traitement antenne (AGC, compresseur, limiteur à anticipation, presets Doux / Radio FM / Puissant) et boîte à effets de voix (Naturel, Podcast, Radio FM, ASMR, TSF 1930, Téléphone, Mégaphone) | Un « son radio » homogène ✅ |
-| **M6b** | Compresseur multibande, normalisation EBU R128 des titres à l'import, presets voix personnalisables | Finitions du son |
+| **M6b** | Compresseur multibande ✅, égalisation EBU R128 des titres au chargement ✅, presets voix personnalisables ✅ | Finitions du son ✅ |
 | **M7** | Aura (repris du prototype Aura Control) : connexion obs-websocket avec reconnexion, scènes, stream, enregistrement et pause, replay, capture, volume et mute des sources, minuteurs, Now Playing vers une source texte OBS | Lancer le live vidéo depuis BLAST ✅ |
 | **M7b** | Sortie « antenne » vers OBS (micro inclus) via une sortie audio virtuelle, raccourcis clavier OBS configurables | OBS diffuse exactement ce qui part à l'antenne |
 | **M8** | Live : chat Twitch (lecture anonyme, jeton seulement pour écrire) ✅, commandes viewers (`!np`, `!request` avec file à valider, `!sfx`) ✅, bot Now Playing ✅, YouTube, TikTok, Kick, Facebook… par Social Stream Ninja ✅ ; YouTube direct en plan B si SSN disparaît | Interaction avec le public ✅ |
@@ -50,13 +50,13 @@ Comparaison avec SAM Broadcaster 4.3.6 : ce sont les deux panneaux qui manquent 
 - **Mic On** : bascule marche/arrêt.
 - **Appuyer pour parler** : micro ouvert tant que le bouton, ou une touche de raccourci, est maintenu.
 - **Auto** (ducking) : la musique baisse automatiquement quand le micro est ouvert, avec niveau et vitesse réglables.
-- Égaliseur du micro (graves, médiums, aigus, filtre coupe-bas), noise gate, compresseur voix.
+- Égaliseur du micro (graves, médiums, aigus, filtre coupe-bas), noise gate et compresseur voix réglables ✅, presets perso ✅.
 - Faders séparés Musique / Micro.
 
-**Sound FX (soundboard)** — ✅ 36 pads en 3 pages, raccourcis personnalisables (F1–F12 d'origine), glisser-déposer, renommer, STOP, volume
+**Sound FX (soundboard)** — ✅ 36 pads en 3 pages, raccourcis personnalisables (F1–F12 d'origine), glisser-déposer, renommer, STOP, volume, modes et couleurs par pad
 - Fenêtre de pads, organisée en pages (1/3, 2/3…), chaque pad avec nom, couleur, raccourci clavier et volume.
 - Glisser-déposer de fichiers sur un pad pour l'assigner ; banque de sons libres de droits fournie à part.
-- Modes de lecture par pad : une fois, en boucle, tant que le pad est maintenu.
+- Modes de lecture par pad : une fois, en boucle, tant que le pad est maintenu ✅.
 - Volume général, égaliseur, bouton **STOP** qui coupe tous les sons, bouton **Air/Cue** pour pré-écouter au casque.
 - Pads pilotables plus tard depuis le chat (`!sfx`) et par MIDI.
 
@@ -69,7 +69,7 @@ Fenêtre **Réglages** à onglets, ouverte depuis la barre du haut :
   nom et genre de la station. Boutons **Tester la connexion**, **Activer/Désactiver**, voyant d'état par sortie.
 - **Aura / OBS** : hôte, port (4455 par défaut), mot de passe obs-websocket et test de connexion ✅ ;
   connexion automatique, choix des scènes et source texte « Now Playing » utilisés à partir de M7.
-- **Audio** : sortie principale ✅ ; sortie casque (pré-écoute) et entrée micro avec M5.
+- **Audio** : sortie principale ✅, sortie casque (pré-écoute) ✅, entrée micro ✅, égalisation EBU R128 des titres ✅.
 - **Général** : dossier de musique par défaut, durée de fondu, thème.
 
 Les mots de passe ne sont jamais écrits en clair dans les fichiers de configuration :

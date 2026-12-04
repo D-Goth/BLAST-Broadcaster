@@ -13,6 +13,14 @@ const SLIDERS = [
   ["#eq-high", "high_db", SIGNED],
 ];
 
+// [UI-183]
+const DYN = [
+  ["#gate-db", "gate_db", (v) => (v <= -80 ? "Arrêt" : `${v} dB`)],
+  ["#comp-amount", "comp_amount", (v) => (v <= 0 ? "Arrêt" : `${v} %`)],
+];
+const PERSO = "perso:";
+let basePresets = [];
+
 let voice = null;
 let saveTimer = null;
 const mic = { latched: false, held: false };
@@ -53,7 +61,14 @@ function applyVoice(v) {
     $(sel).value = voice[key];
     $(sel + "-v").textContent = label(voice[key]);
   }
+  for (const [sel, key, label] of DYN) {
+    $(sel).value = voice[key];
+    $(sel + "-v").textContent = label(voice[key]);
+    $(sel).disabled = !!voice.dyn_auto;
+  }
+  $("#dyn-auto").checked = !!voice.dyn_auto;
   $("#eq-hpf").checked = !!voice.highpass;
+  fillPresets();
   $("#mic-monitor").checked = !!voice.monitor;
   $("#duck-toggle").classList.toggle("on", !!voice.duck);
 }
@@ -79,8 +94,76 @@ export function pttUp() {
 }
 
 // [UI-59]
+// [UI-184]
+function fillPresets() {
+  const sel = $("#voice-preset");
+  sel.innerHTML = "";
+  for (const [id, label] of basePresets) sel.append(new Option(label, id));
+  const mine = voice.custom_presets || [];
+  if (mine.length) {
+    const g = document.createElement("optgroup");
+    g.label = "Mes presets";
+    for (const p of mine) g.append(new Option(p.name, PERSO + p.name));
+    sel.append(g);
+  }
+  sel.value = voice.preset;
+  $("#vpreset-delete").hidden = !voice.preset.startsWith(PERSO);
+}
+
+// [UI-185]
+function choosePreset(id) {
+  edit((v) => {
+    v.preset = id;
+    const p = id.startsWith(PERSO) && (v.custom_presets || []).find((x) => PERSO + x.name === id);
+    if (p) for (const k of ["low_db", "mid_db", "high_db", "highpass", "dyn_auto", "gate_db", "comp_amount"]) v[k] = p[k];
+  });
+  applyVoice(voice);
+}
+
+// [UI-186]
+function savePreset() {
+  const box = $(".vfx-presets");
+  if (box.querySelector("input")) return;
+  const input = document.createElement("input");
+  input.className = "vfx-name";
+  input.placeholder = "Nom du preset";
+  input.maxLength = 40;
+  const ok = document.createElement("button");
+  ok.type = "button";
+  ok.className = "btn accent small";
+  ok.textContent = "OK";
+  const done = () => {
+    input.remove();
+    ok.remove();
+  };
+  const commit = () => {
+    const name = input.value.trim();
+    if (!name) return done();
+    const cur = voice.preset;
+    const base = cur.startsWith(PERSO) ? ((voice.custom_presets || []).find((p) => PERSO + p.name === cur) || {}).base || "naturel" : cur;
+    const preset = { name, base };
+    for (const k of ["low_db", "mid_db", "high_db", "highpass", "dyn_auto", "gate_db", "comp_amount"]) preset[k] = voice[k];
+    edit((v) => {
+      v.custom_presets = (v.custom_presets || []).filter((p) => p.name.toLowerCase() !== name.toLowerCase());
+      v.custom_presets.push(preset);
+      v.preset = PERSO + name;
+    });
+    done();
+    applyVoice(voice);
+    toast("info", `Preset « ${name} » enregistré.`);
+  };
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") commit();
+    if (e.key === "Escape") done();
+  });
+  ok.addEventListener("click", commit);
+  box.prepend(input, ok);
+  input.focus();
+}
+
 export function applySettings(view) {
-  fillSelect($("#voice-preset"), view.voice_presets, view.voice.preset);
+  basePresets = view.voice_presets;
   fillSelect($("#master-preset"), view.master_presets, view.audio.master_preset);
   applyVoice(view.voice);
   $("#sfx-vol").value = view.soundboard.volume_db;
@@ -103,7 +186,29 @@ export function init() {
       $("#duck-toggle").classList.toggle("on", v.duck);
     }),
   );
-  $("#voice-preset").addEventListener("change", (e) => edit((v) => (v.preset = e.target.value)));
+  $("#voice-preset").addEventListener("change", (e) => choosePreset(e.target.value));
+  for (const [sel, key, label] of DYN) {
+    $(sel).addEventListener("input", (e) =>
+      edit((v) => {
+        v[key] = Number(e.target.value);
+        $(sel + "-v").textContent = label(v[key]);
+      }),
+    );
+  }
+  $("#dyn-auto").addEventListener("change", (e) => {
+    edit((v) => (v.dyn_auto = e.target.checked));
+    applyVoice(voice);
+  });
+  $("#vpreset-save").addEventListener("click", savePreset);
+  $("#vpreset-delete").addEventListener("click", () => {
+    const name = voice.preset.slice(PERSO.length);
+    const p = (voice.custom_presets || []).find((x) => x.name === name);
+    edit((v) => {
+      v.custom_presets = (v.custom_presets || []).filter((x) => x.name !== name);
+      v.preset = p ? p.base : "naturel";
+    });
+    applyVoice(voice);
+  });
   $("#master-preset").addEventListener("change", (e) => {
     invoke("save_master_preset", { preset: e.target.value }).catch((err) => toast("error", String(err)));
   });

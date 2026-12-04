@@ -12,6 +12,20 @@ pub struct AudioSettings {
     pub master_preset: String,
     pub deck_gain_db: [f32; 2],
     pub cue_device: Option<String>,
+    pub normalize: bool,
+    pub normalize_lufs: f32,
+}
+
+// [CFG-31]
+pub const NORMALIZE_LUFS_RANGE: (f32, f32) = (-30.0, -8.0);
+
+impl AudioSettings {
+    // [CFG-32]
+    pub fn normalize_target(&self) -> Option<f32> {
+        let (lo, hi) = NORMALIZE_LUFS_RANGE;
+        (self.normalize && self.normalize_lufs.is_finite())
+            .then(|| self.normalize_lufs.clamp(lo, hi))
+    }
 }
 
 impl Default for AudioSettings {
@@ -21,6 +35,8 @@ impl Default for AudioSettings {
             master_preset: "doux".into(),
             deck_gain_db: [0.0; 2],
             cue_device: None,
+            normalize: false,
+            normalize_lufs: -16.0,
         }
     }
 }
@@ -43,6 +59,90 @@ pub struct VoiceSettings {
     pub highpass: bool,
     pub monitor: bool,
     pub preset: String,
+    pub dyn_auto: bool,
+    pub gate_db: f32,
+    pub comp_amount: f32,
+    pub custom_presets: Vec<VoicePreset>,
+}
+
+// [CFG-25]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VoicePreset {
+    pub name: String,
+    pub base: String,
+    pub low_db: f32,
+    pub mid_db: f32,
+    pub high_db: f32,
+    pub highpass: bool,
+    pub dyn_auto: bool,
+    pub gate_db: f32,
+    pub comp_amount: f32,
+}
+
+impl Default for VoicePreset {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            base: "naturel".into(),
+            low_db: 0.0,
+            mid_db: 0.0,
+            high_db: 0.0,
+            highpass: false,
+            dyn_auto: true,
+            gate_db: -60.0,
+            comp_amount: 50.0,
+        }
+    }
+}
+
+// [CFG-26]
+pub const CUSTOM_PRESET_PREFIX: &str = "perso:";
+pub const CUSTOM_PRESETS_MAX: usize = 40;
+
+impl VoiceSettings {
+    // [CFG-27]
+    pub fn sanitize(&mut self) {
+        let known = |id: &str| blast_core::VOICE_PRESETS.iter().any(|(k, _)| *k == id);
+        let mut seen = std::collections::HashSet::new();
+        self.custom_presets.retain(|p| {
+            let name = p.name.trim();
+            !name.is_empty()
+                && name.chars().count() <= 40
+                && known(&p.base)
+                && seen.insert(name.to_lowercase())
+        });
+        self.custom_presets.truncate(CUSTOM_PRESETS_MAX);
+        for p in &mut self.custom_presets {
+            p.name = p.name.trim().to_string();
+        }
+        let valid = match self.preset.strip_prefix(CUSTOM_PRESET_PREFIX) {
+            Some(n) => self.custom_presets.iter().any(|p| p.name == n),
+            None => known(&self.preset),
+        };
+        if !valid {
+            self.preset = "naturel".into();
+        }
+        self.gate_db = self.gate_db.clamp(-80.0, -10.0);
+        self.comp_amount = self.comp_amount.clamp(0.0, 100.0);
+    }
+
+    // [CFG-28]
+    pub fn voice_params(&self) -> blast_core::VoiceParams {
+        let base = match self.preset.strip_prefix(CUSTOM_PRESET_PREFIX) {
+            Some(n) => self
+                .custom_presets
+                .iter()
+                .find(|p| p.name == n)
+                .map_or("naturel", |p| p.base.as_str()),
+            None => self.preset.as_str(),
+        };
+        let mut p = blast_core::voice_preset(base);
+        if !self.dyn_auto {
+            blast_core::voice_dynamics(&mut p, self.gate_db, self.comp_amount);
+        }
+        p
+    }
 }
 
 impl Default for VoiceSettings {
@@ -62,6 +162,10 @@ impl Default for VoiceSettings {
             highpass: true,
             monitor: false,
             preset: "naturel".into(),
+            dyn_auto: true,
+            gate_db: -60.0,
+            comp_amount: 50.0,
+            custom_presets: Vec::new(),
         }
     }
 }
@@ -74,6 +178,16 @@ pub struct PadConfig {
     pub name: String,
     pub path: PathBuf,
     pub color: String,
+    pub mode: String,
+}
+
+// [CFG-29]
+pub const PAD_MODES: &[&str] = &["normal", "loop", "hold"];
+
+// [CFG-30]
+pub fn valid_pad_color(c: &str) -> bool {
+    c.is_empty()
+        || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()))
 }
 
 // [CFG-04]
@@ -419,6 +533,66 @@ pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn preset(name: &str, base: &str) -> VoicePreset {
+        VoicePreset {
+            name: name.into(),
+            base: base.into(),
+            ..VoicePreset::default()
+        }
+    }
+
+    #[test]
+    fn voice_sanitize_drops_bad_custom_presets() {
+        let mut v = VoiceSettings {
+            custom_presets: vec![
+                preset(" Matin ", "naturel"),
+                preset("matin", "naturel"),
+                preset("", "naturel"),
+                preset("Fantôme", "inconnu"),
+            ],
+            preset: "perso:Disparu".into(),
+            gate_db: -200.0,
+            comp_amount: 300.0,
+            ..VoiceSettings::default()
+        };
+        v.sanitize();
+        assert_eq!(v.custom_presets.len(), 1);
+        assert_eq!(v.custom_presets[0].name, "Matin");
+        assert_eq!(v.preset, "naturel");
+        assert_eq!(v.gate_db, -80.0);
+        assert_eq!(v.comp_amount, 100.0);
+    }
+
+    #[test]
+    fn voice_params_follow_custom_base_and_manual_dynamics() {
+        let mut v = VoiceSettings {
+            custom_presets: vec![preset("Radio", "naturel")],
+            preset: "perso:Radio".into(),
+            dyn_auto: true,
+            ..VoiceSettings::default()
+        };
+        assert_eq!(v.voice_params(), blast_core::voice_preset("naturel"));
+        v.dyn_auto = false;
+        v.gate_db = -80.0;
+        v.comp_amount = 0.0;
+        let p = v.voice_params();
+        assert!(p.gate_db.is_none());
+        assert!(p.comp.is_none());
+    }
+
+    #[test]
+    fn normalization_target_is_clamped() {
+        let mut a = AudioSettings::default();
+        assert_eq!(a.normalize_target(), None);
+        a.normalize = true;
+        a.normalize_lufs = -50.0;
+        assert_eq!(a.normalize_target(), Some(-30.0));
+        a.normalize_lufs = f32::NAN;
+        assert_eq!(a.normalize_target(), None);
+    }
+
     #[test]
     fn shortcuts_default_to_f_keys_and_reject_bad_input() {
         let d = default_shortcuts();
@@ -503,7 +677,6 @@ mod tests {
         assert_eq!((a.blur, a.opacity, a.dim), (40.0, 0.15, 0.85));
     }
 
-    use super::*;
     use blast_cast::ServerKind;
 
     #[test]

@@ -1,6 +1,6 @@
 import { $, invoke, listen, toast } from "./core.js";
 import { settingsOpen } from "./settings.js";
-import { closePadMenu, playPad, currentPage, PADS_PER_PAGE, padList } from "./pads.js";
+import { closePadMenu, playPad, releasePad, currentPage, PADS_PER_PAGE, padList } from "./pads.js";
 import { pttDown, pttUp, toggleLock } from "./voice.js";
 import { playJingle, jingleList } from "./jingles.js";
 import { switchDesk } from "./layout.js";
@@ -75,12 +75,16 @@ export function padKeyLabel(index) {
 // [UI-177]
 function run(action, pressed) {
   if (action === "ptt") return pressed ? pttDown() : pttUp();
-  if (!pressed) return;
+  let m;
+  if (!pressed) {
+    if ((m = /^slot:(\d+)$/.exec(action))) releasePad(currentPage() * PADS_PER_PAGE + Number(m[1]) - 1);
+    else if ((m = /^pad:(\d+)$/.exec(action))) releasePad(Number(m[1]));
+    return;
+  }
   const click = (sel) => {
     const el = $(sel);
     if (el && !el.disabled) el.click();
   };
-  let m;
   if ((m = /^slot:(\d+)$/.exec(action))) playPad(currentPage() * PADS_PER_PAGE + Number(m[1]) - 1);
   else if ((m = /^pad:(\d+)$/.exec(action))) playPad(Number(m[1]));
   else if (action.startsWith("jingle:")) playJingle(action.slice(7));
@@ -246,20 +250,22 @@ export function init() {
     if (!b) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (b.action === "ptt") held = e.code;
+    held = { code: e.code, action: b.action };
     run(b.action, true);
   });
   document.addEventListener("keyup", (e) => {
-    if (held && e.code === held) {
+    if (held && e.code === held.code) {
+      const { action } = held;
       held = null;
       e.preventDefault();
-      run("ptt", false);
+      run(action, false);
     }
   });
   window.addEventListener("blur", () => {
     if (held) {
+      const { action } = held;
       held = null;
-      run("ptt", false);
+      run(action, false);
     }
   });
   listen("blast://hotkey", (e) => run(e.payload.action, e.payload.pressed));

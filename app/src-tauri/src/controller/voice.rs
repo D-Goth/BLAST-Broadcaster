@@ -1,6 +1,6 @@
 use blast_core::dsp::db_to_gain;
 use blast_core::engine::{Engine, MicInput};
-use blast_core::{voice_preset, Command, MicParams};
+use blast_core::{Command, MicParams};
 
 use super::Controller;
 use crate::config::VoiceSettings;
@@ -58,7 +58,7 @@ impl Controller {
             release_s: v.duck_release_ms as f32 / 1000.0,
         });
         self.send(Command::SetMicMonitor(v.monitor));
-        self.send(Command::SetVoiceParams(voice_preset(&v.preset)));
+        self.send(Command::SetVoiceParams(v.voice_params()));
     }
 
     // [CTL-111]

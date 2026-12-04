@@ -322,6 +322,19 @@
           <label class="check"><input type="checkbox" id="eq-hpf"> Coupe-bas (souffle, vibrations)</label>
         </div>
       </details>
+      <!-- [HTM-58] -->
+      <details class="eq">
+        <summary>Porte et compresseur</summary>
+        <div class="sliders wide-labels">
+          <label class="check" title="Décoché : tu règles toi-même la porte et le compresseur, par-dessus le preset"><input type="checkbox" id="dyn-auto" checked> Réglages du preset</label>
+          <label title="Coupe le micro sous ce niveau (souffle, clavier, bruits de pièce). Tout à gauche : porte arrêtée"><span>Porte</span><input type="range" id="gate-db" data-detents="-60,-80,-45" min="-80" max="-20" step="1"><output id="gate-db-v"></output></label>
+          <label title="Resserre les écarts de volume de la voix. 0 % : compresseur arrêté"><span>Compression</span><input type="range" id="comp-amount" data-detents="50,0" min="0" max="100" step="5"><output id="comp-amount-v"></output></label>
+        </div>
+        <div class="vfx-presets">
+          <button type="button" class="btn small" id="vpreset-save">Enregistrer comme preset…</button>
+          <button type="button" class="btn ghost small danger" id="vpreset-delete" hidden>Supprimer ce preset</button>
+        </div>
+      </details>
       <details class="eq">
         <summary>Temps du ducking</summary>
         <div class="sliders">
@@ -390,6 +403,24 @@
     <button class="btn small wide" id="pad-pick">Choisir un son…</button>
     <button class="btn small wide" id="pad-rename">Renommer</button>
     <button class="btn small wide" id="pad-shortcut">Raccourci clavier…</button>
+    <!-- [HTM-59] -->
+    <div class="menu-title">Lecture</div>
+    <div class="seg" id="pad-mode">
+      <button type="button" data-mode="normal" title="Joue une fois ; re-clic = stop">Normal</button>
+      <button type="button" data-mode="loop" title="Rejoue en boucle jusqu'au re-clic">Boucle</button>
+      <button type="button" data-mode="hold" title="Joue tant que le clic ou la touche est maintenu">Maintien</button>
+    </div>
+    <div class="menu-title">Couleur</div>
+    <div class="swatches" id="pad-colors">
+      <button type="button" data-color="" title="Couleur du thème"></button>
+      <button type="button" data-color="#e5484d" style="--sw:#e5484d" title="Rouge"></button>
+      <button type="button" data-color="#f76b15" style="--sw:#f76b15" title="Orange"></button>
+      <button type="button" data-color="#f5d90a" style="--sw:#f5d90a" title="Jaune"></button>
+      <button type="button" data-color="#30a46c" style="--sw:#30a46c" title="Vert"></button>
+      <button type="button" data-color="#12a594" style="--sw:#12a594" title="Turquoise"></button>
+      <button type="button" data-color="#3e63dd" style="--sw:#3e63dd" title="Bleu"></button>
+      <button type="button" data-color="#8e4ec6" style="--sw:#8e4ec6" title="Violet"></button>
+    </div>
     <button class="btn ghost small wide danger" id="pad-clear">Vider le pad</button>
   </div>
 
@@ -615,6 +646,18 @@
             <!-- [HTM-46] -->
             <label class="span2">Pré-écoute (bouton CUE des platines)
               <select name="cue_device"></select>
+            </label>
+          </div>
+          <!-- [HTM-60] -->
+          <div class="grid2">
+            <label class="check span2" title="Mesure le volume perçu de chaque titre (norme EBU R128) au chargement et le corrige pour que tous sortent au même niveau"><input type="checkbox" name="normalize"> Égaliser le volume des titres (EBU R128)</label>
+            <label>Niveau visé
+              <select name="normalize_lufs">
+                <option value="-14">−14 LUFS (fort, streaming)</option>
+                <option value="-16">−16 LUFS (webradio)</option>
+                <option value="-18">−18 LUFS (doux)</option>
+                <option value="-23">−23 LUFS (broadcast EBU)</option>
+              </select>
             </label>
           </div>
           <p class="muted" id="cue-status"></p>

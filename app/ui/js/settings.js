@@ -122,6 +122,11 @@ function applySettings(view, keepSelection = true) {
   fillDevices($("#audio-form").elements.device, view.devices, view.default_device, "Sortie par défaut du système", view.audio.device);
   fillDevices($("#audio-form").elements.cue_device, view.devices, null, "Même sortie : antenne à gauche, pré-écoute à droite", view.audio.cue_device);
   $("#cue-status").textContent = cueStatus();
+  // [UI-189]
+  const af = $("#audio-form").elements;
+  af.normalize.checked = !!view.audio.normalize;
+  af.normalize_lufs.value = String(Math.round(view.audio.normalize_lufs ?? -16));
+  if (!af.normalize_lufs.value) af.normalize_lufs.value = "-16";
   fillForm($("#automation-form"), {
     ...view.automation.rules,
     history_days: view.automation.history_days,
@@ -303,7 +308,12 @@ export function init() {
   $("#audio-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = $("#audio-form").elements;
-    saveForm("#audio-result", () => invoke("save_audio", { device: f.device.value || null, cueDevice: f.cue_device.value || null }));
+    saveForm("#audio-result", () => invoke("save_audio", {
+      device: f.device.value || null,
+      cueDevice: f.cue_device.value || null,
+      normalize: f.normalize.checked,
+      normalizeLufs: Number(f.normalize_lufs.value),
+    }));
   });
   $("#mic-form").addEventListener("submit", (e) => {
     e.preventDefault();

@@ -21,7 +21,7 @@ function padColor(i) {
 function padButton(index, k) {
   const p = padAt(index);
   const el = document.createElement("button");
-  el.className = "pad" + (p ? "" : " vacant") + (p && !p.ready && !p.error ? " loading" : "") + (p && p.error ? " error" : "");
+  el.className = "pad" + (p ? "" : " vacant") + (p && !p.ready && !p.error ? " loading" : "") + (p && p.error ? " error" : "") + (p && p.mode && p.mode !== "normal" ? ` mode-${p.mode}` : "");
   el.dataset.index = index;
   el.style.setProperty("--pad-color", (p && p.color) || padColor(k));
   el.title = p ? `${p.name}\n${p.path}${p.error ? "\n⚠ " + p.error : ""}\nClic droit : modifier` : "Pad vide : clic pour choisir un son, ou glisse un fichier ici";
@@ -73,6 +73,23 @@ export async function assignPad(index, path, name) {
   }
 }
 
+// [UI-187]
+export function releasePad(index) {
+  if (padAt(index)) send({ type: "pad_release", index });
+}
+
+const isHold = (index) => (padAt(index) || {}).mode === "hold";
+
+// [UI-188]
+function setStyle(change) {
+  const p = padAt(menuPad);
+  if (!p) return;
+  const next = { mode: p.mode || "normal", color: p.color || "", ...change };
+  invoke("save_pad_style", { index: p.index, mode: next.mode, color: next.color }).catch((e) => toast("error", String(e)));
+  $$("#pad-mode button").forEach((b) => b.classList.toggle("active", b.dataset.mode === next.mode));
+  $$("#pad-colors button").forEach((b) => b.classList.toggle("active", b.dataset.color === next.color));
+}
+
 // [UI-65]
 export function playPad(index) {
   const known = !!padAt(index);
@@ -93,6 +110,8 @@ function openPadMenu(e, index) {
   $("#pad-rename").disabled = !p;
   $("#pad-clear").disabled = !p;
   $("#pad-shortcut").disabled = !p;
+  $$("#pad-mode button").forEach((b) => b.classList.toggle("active", b.dataset.mode === ((p && p.mode) || "normal")));
+  $$("#pad-colors button").forEach((b) => b.classList.toggle("active", b.dataset.color === ((p && p.color) || "")));
   const menu = $("#pad-menu");
   menu.classList.remove("hidden");
   const r = menu.getBoundingClientRect();
@@ -115,10 +134,34 @@ function turnPage(delta) {
 }
 
 export function init() {
+  let held = null;
+  $("#pads").addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".pad");
+    if (!el || e.button !== 0 || !isHold(Number(el.dataset.index))) return;
+    held = Number(el.dataset.index);
+    el.setPointerCapture(e.pointerId);
+    playPad(held);
+  });
+  const release = () => {
+    if (held === null) return;
+    releasePad(held);
+    held = null;
+  };
+  $("#pads").addEventListener("pointerup", release);
+  $("#pads").addEventListener("pointercancel", release);
+  $("#pad-mode").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) setStyle({ mode: b.dataset.mode });
+  });
+  $("#pad-colors").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) setStyle({ color: b.dataset.color });
+  });
   $("#pads").addEventListener("click", async (e) => {
     const el = e.target.closest(".pad");
     if (!el) return;
     const index = Number(el.dataset.index);
+    if (isHold(index)) return;
     if (!playPad(index)) {
       const path = await pickSound();
       if (path) assignPad(index, path, "");

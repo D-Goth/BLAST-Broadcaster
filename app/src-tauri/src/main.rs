@@ -122,6 +122,7 @@ fn main() {
             api::check_update,
             api::install_update,
             api::save_layout,
+            api::save_pad_style,
             api::save_shortcuts,
             api::hotkey_status,
             api::save_updates,

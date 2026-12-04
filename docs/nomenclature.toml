@@ -131,11 +131,11 @@ definition = "Retarde le signal de 3 ms pour baisser le gain avant la crête : a
 
 [codes.DSP-12]
 titre = "Réglages du traitement antenne"
-definition = "AGC, compresseur, limiteur et activation de la chaîne."
+definition = "AGC, compresseur large bande, compresseur trois bandes facultatif, plafond et relâchement du limiteur."
 
 [codes.DSP-13]
 titre = "Liste des préréglages antenne"
-definition = "Identifiants et libellés : aucun, doux, radio FM, puissant."
+definition = "Identifiants et libellés : aucun, doux, radio FM, puissant, radio FM multibande, puissant multibande."
 
 [codes.DSP-14]
 titre = "Préréglages antenne"
@@ -143,7 +143,7 @@ definition = "Construit les réglages de la chaîne antenne à partir d'un ident
 
 [codes.DSP-15]
 titre = "Chaîne de traitement antenne"
-definition = "AGC, compresseur puis limiteur sur le mélange stéréo, avec la réduction mesurée pour le vumètre RÉD."
+definition = "AGC, compresseur large bande ou trois bandes, puis limiteur sur le mélange stéréo, avec la réduction mesurée pour le vumètre RÉD."
 
 [codes.DSP-16]
 titre = "Réglages des effets de voix"
@@ -191,7 +191,7 @@ definition = "Fin de titre, transition automatique, fin de fondu, fin d'un son d
 
 [codes.MIX-07]
 titre = "Voix Sound FX"
-definition = "Son de pad en cours de lecture et sa position."
+definition = "Son de pad en cours de lecture, sa position et s'il boucle."
 
 [codes.MIX-08]
 titre = "Chaîne micro"
@@ -1401,7 +1401,7 @@ definition = "Range le son décodé ou l'erreur."
 
 [codes.CTL-103]
 titre = "Pad pressé"
-definition = "Joue le son, l'arrête s'il joue déjà, ou explique pourquoi il n'est pas prêt."
+definition = "Joue le son selon le mode du pad (normal : arrête s'il joue déjà ; boucle : relance en continu ; maintenu : repart du début), ou explique pourquoi il n'est pas prêt."
 
 [codes.CTL-104]
 titre = "Publication des pads"
@@ -1725,7 +1725,7 @@ definition = "Choix de la source, volume et muet."
 
 [codes.UI-73]
 titre = "Raccourcis dans BLAST"
-definition = "Applique les raccourcis non globaux quand BLAST a le focus (hors saisie et réglages) ; Parler tant que la touche est tenue, relâché aussi si la fenêtre perd le focus ; reçoit les raccourcis globaux du système."
+definition = "Applique les raccourcis non globaux quand BLAST a le focus (hors saisie et réglages) ; à la touche relâchée, coupe Parler, une platine ou un pad en mode maintenu, relâchés aussi si la fenêtre perd le focus ; reçoit les raccourcis globaux du système."
 
 [codes.UI-74]
 titre = "Commandes de mise à jour"
@@ -3719,3 +3719,127 @@ definition = "Sections, lignes et avertissements (Wayland, raccourcis globaux re
 [codes.UI-182]
 titre = "Jingles pour les raccourcis"
 definition = "Liste des jingles et lancement d'un jingle par son chemin, stable même si le dossier change."
+
+[codes.HTM-58]
+titre = "Porte et compresseur de la voix"
+definition = "Repli « Porte et compresseur » des effets de voix : case réglage automatique, seuil de porte, dose de compression, enregistrement et suppression d'un preset perso."
+
+[codes.HTM-59]
+titre = "Mode et couleur d'un pad"
+definition = "Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleur."
+
+[codes.HTM-60]
+titre = "Égalisation du volume des titres"
+definition = "Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio."
+
+[codes.STY-29]
+titre = "Presets de voix, segments et pastilles"
+definition = "Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et maintenu sur les pads, curseurs désactivés."
+
+[codes.DSP-21]
+titre = "Porte coupée"
+definition = "Seuil sous lequel la porte de la voix est considérée comme désactivée (−79,5 dB)."
+
+[codes.DSP-22]
+titre = "Dynamique de voix réglée à la main"
+definition = "Remplace la porte et le compresseur d'un preset de voix par un seuil de porte et une dose de compression de 0 à 100 %."
+
+[codes.DSP-23]
+titre = "Réglage d'une bande"
+definition = "Construit les réglages de compresseur d'une bande du traitement multibande."
+
+[codes.DSP-24]
+titre = "Fréquences de coupure"
+definition = "Séparation des trois bandes du traitement multibande : 200 Hz et 3 kHz."
+
+[codes.DSP-25]
+titre = "Filtre Linkwitz-Riley 4"
+definition = "Deux biquads Butterworth en série, pente de 24 dB par octave."
+
+[codes.DSP-26]
+titre = "Séparateur trois bandes"
+definition = "Découpe un signal en graves, médiums et aigus ; les graves passent par un passe-tout pour rester en phase, la somme des bandes reste plate."
+
+[codes.DSP-27]
+titre = "Compresseur trois bandes"
+definition = "Un compresseur par bande, piloté par l'antenne et appliqué pareil à l'antenne et à la sortie locale, avec la plus forte réduction mesurée."
+
+[codes.DSP-28]
+titre = "Volume perçu intégré"
+definition = "Mesure EBU R128 / BS.1770 d'un titre stéréo : pondération K, blocs de 400 ms recouvrants, portes absolue (−70 LUFS) et relative (−10 LU)."
+
+[codes.DSP-29]
+titre = "Correction maximale"
+definition = "Correction de volume plafonnée à ±12 dB."
+
+[codes.DSP-30]
+titre = "Égalisation d'un titre"
+definition = "Applique au titre décodé le gain qui l'amène au niveau visé, sans dépasser ±12 dB ni faire passer la crête au-dessus de 0 dBFS."
+
+[codes.CFG-25]
+titre = "Preset de voix perso"
+definition = "Nom, preset de base, égaliseur, coupe-bas et réglages de porte et de compresseur enregistrés par l'utilisateur."
+
+[codes.CFG-26]
+titre = "Limites des presets perso"
+definition = "Préfixe « perso: » de l'identifiant choisi et 40 presets au plus."
+
+[codes.CFG-27]
+titre = "Nettoyage des réglages de voix"
+definition = "Écarte les presets perso sans nom, en double ou sur une base inconnue, revient à « naturel » si le preset choisi n'existe plus, borne porte et compression."
+
+[codes.CFG-28]
+titre = "Paramètres de la voix"
+definition = "Résout le preset choisi, perso compris, puis applique la porte et le compresseur manuels si le réglage automatique est coupé."
+
+[codes.CFG-29]
+titre = "Modes de pad"
+definition = "normal, boucle (loop) et maintenu (hold)."
+
+[codes.CFG-30]
+titre = "Couleur de pad valide"
+definition = "Accepte une couleur #rrggbb ou aucune."
+
+[codes.CFG-31]
+titre = "Plage du niveau visé"
+definition = "Niveau d'égalisation accepté entre −30 et −8 LUFS."
+
+[codes.CFG-32]
+titre = "Niveau d'égalisation actif"
+definition = "Niveau visé borné quand l'égalisation est cochée, rien sinon."
+
+[codes.UI-183]
+titre = "Curseurs de dynamique de voix"
+definition = "Seuil de porte et dose de compression, grisés tant que le réglage automatique est coché."
+
+[codes.UI-184]
+titre = "Liste des presets de voix"
+definition = "Presets fournis puis groupe « Mes presets »."
+
+[codes.UI-185]
+titre = "Choix d'un preset de voix"
+definition = "Un preset perso recopie son égaliseur et sa dynamique dans les curseurs."
+
+[codes.UI-186]
+titre = "Enregistrer un preset de voix"
+definition = "Champ de nom en ligne, enregistrement des réglages actuels, remplacement si le nom existe."
+
+[codes.UI-187]
+titre = "Pad maintenu"
+definition = "Arrête un pad en mode maintenu quand on le relâche."
+
+[codes.UI-188]
+titre = "Style d'un pad"
+definition = "Enregistre le mode et la couleur choisis dans le menu du pad."
+
+[codes.UI-189]
+titre = "Égalisation dans les réglages audio"
+definition = "Remplit et envoie la case EBU R128 et le niveau visé."
+
+[codes.APP-55]
+titre = "Enregistrer le style d'un pad"
+definition = "Mode et couleur d'un pad, contrôlés avant enregistrement."
+
+[codes.CTL-198]
+titre = "Pad relâché"
+definition = "Arrête un pad en mode maintenu."

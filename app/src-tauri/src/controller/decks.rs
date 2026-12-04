@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread;
 
-use blast_core::{decode_file, AudioFormat, Command, Cover, DeckState, DeckStatus, Track};
+use blast_core::{
+    decode_file, normalize_track, AudioFormat, Command, Cover, DeckState, DeckStatus, Track,
+};
 use blast_library::Kind;
 
 use super::commands::Deck;
@@ -103,8 +105,12 @@ impl Controller {
         };
         let tx = self.work_tx.clone();
         let rate = self.sample_rate;
+        let normalize = self.normalize;
         thread::spawn(move || {
-            let result = decode_file(&entry.path, rate).map_err(|e| e.to_string());
+            let mut result = decode_file(&entry.path, rate).map_err(|e| e.to_string());
+            if let (Ok(t), Some(target)) = (&mut result, normalize) {
+                normalize_track(&mut t.samples, t.sample_rate as f32, target);
+            }
             let _ = tx.send(Work::Decoded {
                 deck,
                 job,

@@ -1040,3 +1040,21 @@ body.panel-dragging, body.panel-dragging * { cursor: grabbing !important; user-s
 .sc-empty { margin: 2px 0 6px; font-size: 12px; }
 .sc-status { white-space: pre-line; padding: 8px 10px; border: 1px solid var(--meter-high); border-radius: 6px; font-size: 12px; }
 .pad .key { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* [STY-29] */
+.vfx-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.sliders label.check { grid-template-columns: auto 1fr; }
+.seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { flex: 1; -webkit-appearance: none; appearance: none; font: inherit; font-size: 12px; padding: 5px 0; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.active { background: var(--accent); color: #fff; }
+.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.swatches button { -webkit-appearance: none; appearance: none; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; background: var(--sw, var(--panel-alt)); cursor: pointer; padding: 0; }
+.swatches button[data-color=""] { background: linear-gradient(135deg, var(--panel-alt) 45%, var(--accent) 55%); }
+.swatches button.active { border-color: var(--text); }
+.pad.mode-loop::after, .pad.mode-hold::after { position: absolute; top: 3px; left: 5px; font-size: 10px; opacity: .8; }
+.pad.mode-loop::after { content: "⟲"; }
+.pad.mode-hold::after { content: "⏵"; }
+.sliders.wide-labels label:not(.check) { grid-template-columns: 84px minmax(0, 1fr) 60px; }
+.vfx-name { flex: 1 1 140px; min-width: 0; font: inherit; font-size: 12px; color: var(--text); background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+.sliders input:disabled { opacity: .4; }
