@@ -63,6 +63,7 @@ pub struct SettingsView {
     config_path: String,
     layout: Option<String>,
     shortcuts: Vec<crate::config::Binding>,
+    antenna: crate::config::AntennaSettings,
     warning: Option<String>,
 }
 
@@ -86,6 +87,7 @@ impl App {
                 .shortcuts
                 .clone()
                 .unwrap_or_else(crate::config::default_shortcuts),
+            antenna: cfg.antenna.clone(),
             layout: cfg
                 .layout
                 .clone()
@@ -952,4 +954,40 @@ pub async fn rotation_counts(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// [APP-56]
+#[tauri::command]
+pub fn save_antenna(
+    state: tauri::State<'_, App>,
+    antenna: crate::config::AntennaSettings,
+) -> Result<SettingsView, String> {
+    let mut antenna = antenna;
+    antenna.sanitize()?;
+    state.commit(move |cfg| cfg.antenna = antenna)?;
+    Ok(state.view(None))
+}
+
+// [APP-57]
+#[tauri::command]
+pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String, String> {
+    let mut a = antenna;
+    a.rds_enabled = true;
+    a.sanitize()?;
+    let target = a.rds_target().ok_or("Codeur RDS non configuré.")?;
+    let station = if a.rds_station.is_empty() {
+        a.rds_ps.clone()
+    } else {
+        a.rds_station.clone()
+    };
+    let rt = blast_cast::rds::render_radiotext(&a.rds_rt, "BLAST", "Test RDS", &station);
+    let protocol = a.rds_protocol;
+    let ps = a.rds_ps.clone();
+    let sent = rt.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        blast_cast::rds::send_once(&target, protocol, &ps, &rt)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(format!("Envoyé au codeur : « {sent} »"))
 }

@@ -1069,3 +1069,10 @@ body.panel-dragging, body.panel-dragging * { cursor: grabbing !important; user-s
 .select-group { padding: 6px 10px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
 html.glass .select-menu { border-color: var(--glass-edge); background: linear-gradient(var(--panel), var(--panel)), var(--panel); }
 select.open { border-color: var(--accent); }
+
+/* [STY-31] */
+.antenna-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.antenna-pill.ok { color: var(--meter-low); border-color: color-mix(in srgb, var(--meter-low) 45%, transparent); }
+.antenna-pill.warn { color: var(--meter-mid); border-color: color-mix(in srgb, var(--meter-mid) 45%, transparent); }
+.antenna-pill.bad { color: #fff; background: var(--on-air); border-color: var(--on-air); animation: antenna-blink 1s steps(2) infinite; }
+@keyframes antenna-blink { 50% { opacity: .55; } }

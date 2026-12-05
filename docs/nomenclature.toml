@@ -6,6 +6,7 @@ MIX = "Mixeur temps réel (blast-core)"
 ENG = "Moteur audio et périphériques (blast-core)"
 CAST = "Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast)"
 PROT = "Protocoles Icecast / Shoutcast et statistiques (blast-cast)"
+RDS = "Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast)"
 AURA = "Pilotage d'OBS par obs-websocket (blast-aura)"
 LIB = "Bibliothèque SQLite, historique et règles de séparation (blast-library)"
 LIVE = "Chat en direct (blast-live, en préparation)"
@@ -3915,3 +3916,187 @@ definition = "Remplace le menu natif de toutes les listes (il ne peut pas recevo
 [codes.UI-198]
 titre = "Port selon le logiciel"
 definition = "Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé."
+
+[codes.RDS-01]
+titre = "Longueurs RDS"
+definition = "Nom de station (PS) sur 8 caractères, RadioText sur 64."
+
+[codes.RDS-02]
+titre = "Protocole du codeur"
+definition = "Texte simple (lignes PS= et RT=) ou UECP (norme EBU SPB 490)."
+
+[codes.RDS-03]
+titre = "Liaison au codeur"
+definition = "Réseau TCP (adresse, port) ou port série (chemin, vitesse)."
+
+[codes.RDS-04]
+titre = "État du codeur"
+definition = "Connexion en cours, connecté, texte envoyé ou erreur."
+
+[codes.RDS-05]
+titre = "Lettre simplifiée"
+definition = "Ramène une lettre accentuée ou un signe typographique à l'ASCII ; écarte les caractères de contrôle (retour à la ligne compris, pour qu'un titre ne puisse pas injecter de commande)."
+
+[codes.RDS-06]
+titre = "Texte ASCII"
+definition = "Texte replié en ASCII, espaces resserrés, coupé à la longueur voulue."
+
+[codes.RDS-07]
+titre = "Jeu de caractères RDS"
+definition = "Code d'une lettre dans la table RDS (lettres accentuées françaises comprises), sinon sa version ASCII."
+
+[codes.RDS-08]
+titre = "Texte RDS"
+definition = "Octets RDS d'un texte, espaces resserrés, coupé à la longueur voulue."
+
+[codes.RDS-09]
+titre = "CRC UECP"
+definition = "CRC-CCITT (polynôme 0x1021, départ 0xFFFF) inversé."
+
+[codes.RDS-10]
+titre = "Trame UECP"
+definition = "Adresse 0, séquence 0, longueur, message, CRC, avec bourrage des octets FD, FE et FF, entre les octets FE et FF."
+
+[codes.RDS-11]
+titre = "Message PS"
+definition = "Message UECP 0x02 : nom de station sur 8 caractères complétés d'espaces."
+
+[codes.RDS-12]
+titre = "Message RadioText"
+definition = "Message UECP 0x0A : longueur, bit A/B qui bascule à chaque nouveau texte, texte sur 64 caractères au plus."
+
+[codes.RDS-13]
+titre = "Commandes texte"
+definition = "Lignes PS=… et RT=… terminées par CR LF, en ASCII."
+
+[codes.RDS-14]
+titre = "Modèle de RadioText"
+definition = "Remplace {artiste}, {titre}, {morceau} et {station} ; affiche la station quand aucun morceau ne passe."
+
+[codes.RDS-15]
+titre = "Connexion au codeur"
+definition = "Ouvre la liaison TCP (délai de 4 s) ou série et y écrit les octets."
+
+[codes.RDS-16]
+titre = "Textes en cours"
+definition = "PS et RadioText à tenir à jour sur le codeur."
+
+[codes.RDS-17]
+titre = "Envoi RDS"
+definition = "Fil d'envoi au codeur : reçoit les textes, s'arrête quand on le lâche."
+
+[codes.RDS-18]
+titre = "Rythme d'envoi"
+definition = "Renvoi des textes toutes les 60 s ; nouvel essai après une erreur, de 2 s jusqu'à 30 s."
+
+[codes.RDS-19]
+titre = "Encodage des textes"
+definition = "Octets à envoyer selon le protocole choisi."
+
+[codes.RDS-20]
+titre = "Boucle d'envoi"
+definition = "Connecte, reconnecte après une coupure, envoie les textes à chaque changement et régulièrement, et remonte l'état."
+
+[codes.RDS-21]
+titre = "Envoi d'essai"
+definition = "Ouvre la liaison et envoie une fois PS et RadioText (bouton Tester le RDS)."
+
+[codes.CFG-33]
+titre = "Réglages Antenne FM"
+definition = "Alarme de silence (seuil, délai, action, secours, seulement en diffusion) et codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau)."
+
+[codes.CFG-34]
+titre = "Valeurs permises"
+definition = "Actions en cas de silence (alerte, titre suivant, secours) et vitesses du port série."
+
+[codes.CFG-35]
+titre = "Nettoyage Antenne FM"
+definition = "Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, refuse un réglage incomplet."
+
+[codes.CFG-36]
+titre = "Cible RDS"
+definition = "Liaison au codeur quand le RDS est activé."
+
+[codes.CTL-199]
+titre = "Étape de surveillance"
+definition = "Son présent, silence en cours (secondes), alarme à déclencher, son revenu."
+
+[codes.CTL-200]
+titre = "Surveillance du silence"
+definition = "Mesure depuis quand le niveau reste sous le seuil ; déclenche une seule fois par silence et signale le retour du son."
+
+[codes.CTL-201]
+titre = "Vue Antenne FM"
+definition = "État de l'alarme de silence et du codeur RDS, dernier RadioText."
+
+[codes.CTL-202]
+titre = "État Antenne FM"
+definition = "Réglages, surveillance, fil RDS en cours et secours à lancer après lecture du fichier."
+
+[codes.CTL-203]
+titre = "Appliquer Antenne FM"
+definition = "Relance le fil RDS seulement si la liaison ou le protocole change, remet la surveillance à zéro quand elle est coupée."
+
+[codes.CTL-204]
+titre = "Mettre à jour le RDS"
+definition = "Construit le RadioText du titre à l'antenne (morceau seulement) et l'envoie s'il a changé."
+
+[codes.CTL-205]
+titre = "État du codeur RDS"
+definition = "Reçoit l'état du fil RDS ; une erreur n'est notée au journal qu'à son premier passage."
+
+[codes.CTL-206]
+titre = "Contrôle du silence"
+definition = "À chaque mesure du mélange antenne : surveille si l'alarme est active (et la diffusion lancée si demandé), met à jour la pastille."
+
+[codes.CTL-207]
+titre = "Alarme de silence"
+definition = "Alerte, puis lance le titre suivant ou le secours ; si le secours est introuvable, titre suivant."
+
+[codes.CTL-208]
+titre = "Lancer le secours"
+definition = "Une fois le fichier ou la playlist de secours ajouté en tête de « À suivre », le passe à l'antenne."
+
+[codes.CTL-209]
+titre = "Envoyer la vue Antenne FM"
+definition = "Événement blast://antenna."
+
+[codes.APP-56]
+titre = "Enregistrer Antenne FM"
+definition = "Réglages contrôlés et nettoyés avant enregistrement."
+
+[codes.APP-57]
+titre = "Tester le RDS"
+definition = "Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface."
+
+[codes.HTM-62]
+titre = "Pastilles Antenne FM"
+definition = "Alarme de silence et codeur RDS dans la barre d'état."
+
+[codes.HTM-63]
+titre = "Onglet Antenne FM"
+definition = "Alarme de silence et codeur RDS dans les réglages."
+
+[codes.STY-31]
+titre = "Pastilles Antenne FM"
+definition = "Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne ou erreur."
+
+[codes.UI-199]
+titre = "Remplir Antenne FM"
+definition = "Remplit le formulaire depuis les réglages."
+
+[codes.UI-200]
+titre = "Valeurs Antenne FM"
+definition = "Lit le formulaire et type les nombres."
+
+[codes.UI-201]
+titre = "Champs selon le choix"
+definition = "Montre les champs réseau ou série, et le secours seulement si l'action le demande."
+
+[codes.UI-202]
+titre = "Pastilles Antenne FM"
+definition = "Affiche l'état du silence (secondes écoulées) et du RDS, détail en infobulle."
+
+[codes.UI-203]
+titre = "Onglet Antenne FM"
+definition = "Enregistrer, tester le RDS, choisir le secours ; un clic sur une pastille ouvre l'onglet."

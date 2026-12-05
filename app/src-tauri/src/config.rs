@@ -407,6 +407,124 @@ pub struct AppConfig {
     pub chat: ChatSettings,
     pub layout: Option<String>,
     pub shortcuts: Option<Vec<Binding>>,
+    pub antenna: AntennaSettings,
+}
+
+// [CFG-33]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AntennaSettings {
+    pub silence_enabled: bool,
+    pub silence_db: f32,
+    pub silence_secs: u32,
+    pub silence_only_on_air: bool,
+    pub silence_action: String,
+    pub silence_file: Option<PathBuf>,
+    pub rds_enabled: bool,
+    pub rds_link: String,
+    pub rds_host: String,
+    pub rds_port: u16,
+    pub rds_serial: String,
+    pub rds_baud: u32,
+    pub rds_protocol: blast_cast::rds::RdsProtocol,
+    pub rds_ps: String,
+    pub rds_rt: String,
+    pub rds_station: String,
+}
+
+impl Default for AntennaSettings {
+    fn default() -> Self {
+        Self {
+            silence_enabled: false,
+            silence_db: -45.0,
+            silence_secs: 10,
+            silence_only_on_air: true,
+            silence_action: "alert".into(),
+            silence_file: None,
+            rds_enabled: false,
+            rds_link: "tcp".into(),
+            rds_host: "192.168.1.50".into(),
+            rds_port: 7000,
+            rds_serial: String::new(),
+            rds_baud: 9600,
+            rds_protocol: blast_cast::rds::RdsProtocol::Text,
+            rds_ps: "BLAST".into(),
+            rds_rt: "{artiste} - {titre}".into(),
+            rds_station: String::new(),
+        }
+    }
+}
+
+// [CFG-34]
+pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
+pub const RDS_BAUDS: &[u32] = &[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
+
+impl AntennaSettings {
+    // [CFG-35]
+    pub fn sanitize(&mut self) -> Result<(), String> {
+        self.silence_db = if self.silence_db.is_finite() {
+            self.silence_db.clamp(-70.0, -20.0)
+        } else {
+            -45.0
+        };
+        self.silence_secs = self.silence_secs.clamp(2, 300);
+        if !SILENCE_ACTIONS.contains(&self.silence_action.as_str()) {
+            self.silence_action = "alert".into();
+        }
+        if self.silence_enabled && self.silence_action == "file" && self.silence_file.is_none() {
+            return Err("Choisis le fichier ou la playlist de secours.".into());
+        }
+        if !RDS_BAUDS.contains(&self.rds_baud) {
+            self.rds_baud = 9600;
+        }
+        if self.rds_link != "serial" {
+            self.rds_link = "tcp".into();
+        }
+        let clip = |s: &mut String, n: usize| {
+            *s = s
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(n)
+                .collect()
+        };
+        clip(&mut self.rds_host, 253);
+        clip(&mut self.rds_serial, 128);
+        clip(&mut self.rds_ps, blast_cast::rds::PS_LEN);
+        clip(&mut self.rds_rt, 128);
+        clip(&mut self.rds_station, 64);
+        if self.rds_enabled {
+            match self.rds_link.as_str() {
+                "serial" if self.rds_serial.is_empty() => {
+                    return Err("Indique le port série du codeur RDS (COM3, /dev/ttyUSB0…).".into());
+                }
+                "tcp" if self.rds_host.is_empty() || self.rds_port == 0 => {
+                    return Err("Indique l'adresse et le port du codeur RDS.".into());
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    // [CFG-36]
+    pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
+        use blast_cast::rds::RdsTarget;
+        if !self.rds_enabled {
+            return None;
+        }
+        Some(if self.rds_link == "serial" {
+            RdsTarget::Serial {
+                path: self.rds_serial.clone(),
+                baud: self.rds_baud,
+            }
+        } else {
+            RdsTarget::Tcp {
+                host: self.rds_host.clone(),
+                port: self.rds_port,
+            }
+        })
+    }
 }
 
 // [CFG-20]

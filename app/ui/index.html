@@ -453,6 +453,9 @@
     <span id="device" class="muted">Sortie audio…</span>
     <span id="audio-error" class="error-text"></span>
     <span class="spacer"></span>
+    <!-- [HTM-62] -->
+    <span id="antenna-silence" class="antenna-pill hidden"></span>
+    <span id="antenna-rds" class="antenna-pill hidden"></span>
     <span id="cast-summary" class="muted"></span>
   </footer>
 
@@ -466,6 +469,7 @@
         <button class="tab" data-tab="aura">Aura / OBS · LENS</button>
         <button class="tab" data-tab="chat">Chat</button>
         <button class="tab" data-tab="audio">Audio</button>
+        <button class="tab" data-tab="antenna">Antenne FM</button>
         <button class="tab" data-tab="automation">Automation</button>
         <button class="tab" data-tab="rotation">Grilles</button>
         <button class="tab" data-tab="appearance">Apparence</button>
@@ -627,6 +631,61 @@
       </section>
 
       <!-- [HTM-15] -->
+      <!-- [HTM-63] -->
+      <section class="tab-page hidden" data-page="antenna">
+        <form class="form" id="antenna-form" autocomplete="off">
+          <div class="form-section">Alarme de silence</div>
+          <div class="grid2">
+            <label class="check span2"><input type="checkbox" name="silence_enabled"> Surveiller le silence à l'antenne</label>
+            <label>Seuil (dBFS)<input name="silence_db" type="number" min="-70" max="-20" step="1"></label>
+            <label>Après (secondes)<input name="silence_secs" type="number" min="2" max="300" step="1"></label>
+            <label class="span2">Action
+              <select name="silence_action">
+                <option value="alert">Alerte seulement</option>
+                <option value="next">Alerte et titre suivant</option>
+                <option value="file">Alerte et fichier ou playlist de secours</option>
+              </select>
+            </label>
+            <label class="span2" data-silence="file">Secours (audio ou .m3u)<span class="pw"><input name="silence_file" placeholder="ex. Nuit.m3u"><button type="button" class="btn small" id="antenna-pick">Parcourir…</button></span></label>
+            <label class="check span2"><input type="checkbox" name="silence_only_on_air"> Seulement pendant la diffusion (DIFFUSER actif) ; décoche pour un émetteur toujours allumé</label>
+          </div>
+          <div class="form-section">Codeur RDS</div>
+          <div class="grid2">
+            <label class="check span2"><input type="checkbox" name="rds_enabled"> Envoyer le nom de station et le titre en cours au codeur RDS</label>
+            <label>Liaison
+              <select name="rds_link">
+                <option value="tcp">Réseau (TCP)</option>
+                <option value="serial">Port série</option>
+              </select>
+            </label>
+            <label>Protocole
+              <select name="rds_protocol">
+                <option value="text">Texte simple (PS= / RT=)</option>
+                <option value="uecp">UECP (norme EBU)</option>
+              </select>
+            </label>
+            <label data-rds="tcp">Adresse<input name="rds_host" placeholder="192.168.1.50"></label>
+            <label data-rds="tcp">Port<input name="rds_port" type="number" min="1" max="65535"></label>
+            <label data-rds="serial">Port série<input name="rds_serial" placeholder="COM3 ou /dev/ttyUSB0"></label>
+            <label data-rds="serial">Vitesse
+              <select name="rds_baud">
+                <option>1200</option><option>2400</option><option>4800</option><option>9600</option>
+                <option>19200</option><option>38400</option><option>57600</option><option>115200</option>
+              </select>
+            </label>
+            <label>Nom de station (PS, 8 caractères)<input name="rds_ps" maxlength="8"></label>
+            <label>Nom affiché hors morceau<input name="rds_station" placeholder="Black-Lab Radio"></label>
+            <label class="span2">RadioText (64 caractères envoyés)<input name="rds_rt" placeholder="{artiste} - {titre}"></label>
+            <p class="muted span2">Repères : <code>{artiste}</code>, <code>{titre}</code>, <code>{morceau}</code> (« Artiste - Titre »), <code>{station}</code>. Pendant un jingle, une pub ou un blanc, le RadioText affiche le nom hors morceau (ou le PS).</p>
+          </div>
+          <div class="form-actions">
+            <span class="spacer"></span>
+            <span class="form-result" id="antenna-result"></span>
+            <button type="button" class="btn small" id="antenna-test">Tester le RDS</button>
+            <button type="submit" class="btn accent small">Enregistrer</button>
+          </div>
+        </form>
+      </section>
       <section class="tab-page hidden" data-page="audio">
         <form class="form" id="mic-form">
           <div class="grid2">

@@ -1,6 +1,7 @@
 pub mod caster;
 pub mod encoder;
 pub mod protocol;
+pub mod rds;
 
 pub use caster::{Caster, OutputStatus, StatusEvent};
 pub use encoder::Mp3Encoder;

@@ -103,6 +103,8 @@ fn main() {
             api::delete_output,
             api::test_output,
             api::save_aura,
+            api::save_antenna,
+            api::test_rds,
             api::save_chat,
             api::save_deck_gains,
             api::deck_cover,

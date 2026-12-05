@@ -2,6 +2,7 @@ import { $, $$, S, invoke, toast, formValues, fillForm, setResult } from "./core
 import { cast, statusOf, STATUS_LABEL } from "./cast.js";
 import { renderAbout } from "./update.js";
 import { applySettingsView as applyRotation } from "./rotation.js";
+import { fillAntenna } from "./antenna.js";
 
 // [UI-41]
 const BITRATES = [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -115,6 +116,7 @@ function applySettings(view, keepSelection = true) {
   chatForm.elements.ssn_session.placeholder = view.ssn_has_session ? "•••••• enregistré" : "identifiant ou lien du dock (…dock.html?session=…)";
   chatForm.elements.token.placeholder = view.chat_has_token ? "•••••• enregistré" : "jeton avec les droits chat:read et chat:edit";
   $("#chat-forget").disabled = !view.chat_has_token;
+  fillAntenna(view);
   const aura = $("#aura-form");
   fillForm(aura, view.aura);
   aura.elements.password.value = "";
@@ -147,7 +149,7 @@ function applySettings(view, keepSelection = true) {
 }
 
 // [UI-47]
-async function saveForm(resultId, run) {
+export async function saveForm(resultId, run) {
   try {
     const view = await run();
     if (view) applySettings(view);
@@ -158,7 +160,7 @@ async function saveForm(resultId, run) {
 }
 
 // [UI-48]
-async function testForm(resultId, busy, run) {
+export async function testForm(resultId, busy, run) {
   setResult(resultId, "busy", busy);
   try {
     setResult(resultId, "ok", await run());
