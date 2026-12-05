@@ -8,8 +8,9 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 
 ![BLAST Broadcaster — thème Black-Lab](docs/img/interface-black-lab.png)
 
-> Statut : **version 0.2** — les trois piliers sont en place (automatisation et historique, grilles horaires,
-> son antenne), avec la diffusion, le serveur Icecast intégré, le pilotage d'OBS et le chat multi-plateformes.
+> Statut : **version 0.4** — les trois piliers sont en place (automatisation et historique, grilles horaires,
+> son antenne), avec la diffusion, le serveur Icecast intégré (local ou sur VPS par SSH), le pilotage d'OBS ou de
+> Black-Lab LENS, le chat multi-plateformes, les contrôleurs MIDI et l'antenne FM (RDS, alarme de silence).
 > Installateurs Windows et Linux sur la [page des versions](https://github.com/D-Goth/BLAST-Broadcaster/releases/latest),
 > avec mise à jour intégrée. Voir la [feuille de route](ROADMAP.md) pour la suite.
 
@@ -29,13 +30,20 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 - ✅ Égalisation du volume des titres (EBU R128) au chargement
 - ✅ Curseurs aimantés sur leurs crans (0 dB, centre du crossfader…), double-clic pour y revenir
 - ✅ File « À suivre » séparée de la playlist, bureaux A/B/C avec panneaux déplaçables (onglets ou colonnes)
-- ⏳ Jusqu'à 4 platines, cue points, contrôleur MIDI, voice tracking
+- ✅ Contrôleurs MIDI (platines, surfaces, consoles) : boutons, faders et voyants, par apprentissage
+- ⏳ Jusqu'à 4 platines, cue points, voice tracking
+
+**Antenne FM**
+- ✅ Alarme de silence : alerte, titre suivant ou playlist de secours
+- ✅ Codeur RDS : nom de station (PS) et RadioText par réseau ou port série, texte simple ou UECP
+- ⏳ Sortie dédiée à l'émetteur sur une carte son séparée
 
 **Diffusion**
 - ✅ Plusieurs sorties simultanées en MP3, chacune avec son serveur et son débit
 - ✅ Icecast, Shoutcast v1 et v2, titre en cours, reconnexion automatique, auditeurs et pic en direct
 - ✅ Gestion de son propre serveur Icecast : lancement, configuration sans éditer le XML, surveillance
-- ⏳ Formats AAC, Opus, Ogg Vorbis ; configuration d'un Icecast sur VPS par SSH
+- ✅ Icecast sur un VPS par SSH : configuration, démarrage et arrêt, journaux
+- ⏳ Formats AAC, Opus, Ogg Vorbis
 
 **Live**
 - ✅ Pilotage d'OBS Studio ou de Black-Lab LENS via obs-websocket (module Aura), titre en cours vers une source texte
@@ -159,7 +167,10 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Égaliseur micro | Grave, médium, aigu (±12 dB) et coupe-bas ; volume micro et volume musique séparés |
 | Effets voix | Sélecteur dans l'en-tête du Voice FX : Naturel, Podcast chaleureux, Voix radio FM, ASMR, Radio TSF 1930, Téléphone, Mégaphone, Cathédrale (porte de bruit, filtres, saturation « lampe », compresseur, de-esser, souffle, craquements ou réverbération selon l'effet). Le repli **Porte et compresseur** règle la porte et la dose de compression à la main (case **Auto** pour garder celles de l'effet) ; **Enregistrer** garde tes réglages comme preset perso, rangé sous « Mes presets » |
 | Égalisation des titres | **Réglages → Audio → Égaliser le volume des titres (EBU R128)** : chaque titre est mesuré au chargement et corrigé (±12 dB au plus, sans dépasser 0 dBFS) vers le niveau visé : −14, −16, −18 ou −23 LUFS |
-| Son antenne | Sélecteur **Son** du panneau MIX : Aucun traitement, Doux, Radio FM, Puissant (AGC, compresseur, limiteur à anticipation). Le VU **RÉD** montre la réduction de gain appliquée |
+| Son antenne | Sélecteur **Son** du panneau MIX : Aucun traitement, Doux, Radio FM, Puissant (AGC, compresseur, limiteur à anticipation), Radio FM multibande et Puissant multibande (compression séparée des graves, médiums et aigus). Le VU **RÉD** montre la réduction de gain appliquée |
+| Alarme de silence | **Réglages → Antenne FM** : seuil (−45 dBFS par défaut) et délai (10 s) ; en cas de silence, alerte seule, titre suivant, ou fichier / playlist M3U de secours placé en tête de « À suivre » et lancé. Surveille pendant la diffusion, ou tout le temps pour un émetteur toujours allumé. Pastille dans la barre du bas (rouge clignotant en cas d'alarme) |
+| RDS | **Réglages → Antenne FM** : codeur en réseau (TCP) ou sur port série (COM3, /dev/ttyUSB0), protocole texte simple (`PS=` / `RT=`) ou UECP ; nom de station sur 8 caractères et RadioText selon un modèle (`{artiste} - {titre}`, `{morceau}`, `{station}`), envoyé à chaque titre, et le nom hors morceau pendant les jingles. **Tester le RDS** envoie un texte d'essai. Les accents passent en UECP et sont simplifiés en texte simple |
+| Contrôleur MIDI | **Réglages → Studio MIDI** : choisis le contrôleur et, s'il a des voyants, sa sortie ; **Apprendre** puis bouge le fader ou appuie sur le bouton. Faders et potards pilotent volumes des platines, crossfader, niveaux micro et musique, sons et jingles ; boutons : toutes les actions des raccourcis clavier. Les voyants des boutons lecture, micro et auto-mix s'allument tout seuls |
 | Mélanger | **Mélanger ▾** dans la barre de la playlist : ordre aléatoire, mélange qui espace au maximum les titres d'un même artiste, ou retrait des doublons (même fichier, ou même titre et même artiste) |
 | Playlists M3U | **Enregistrer…** écrit la playlist en M3U (`.m3u8`, lisible par SAM, Winamp, VLC). Pour rouvrir une playlist : **+ Fichiers**, glisser le fichier `.m3u` sur la playlist, ou le passer en argument au lancement |
 | Reprise | La playlist et la file À suivre sont enregistrées deux secondes après chaque changement (`playlist.json` à côté de `blast.db`) et rechargées au démarrage ; les titres qui étaient sur les platines reviennent en tête de la file : après un plantage ou une coupure de courant, tout est là |
@@ -176,7 +187,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Diffuser | **Réglages → Diffusion** : ajouter une sortie (Icecast, Shoutcast v1 ou v2), **Tester la connexion**, **Enregistrer** ; puis bouton **DIFFUSER** dans la barre du haut pour lancer ou arrêter la diffusion (durée et auditeurs s'y affichent) ; le **+** à côté ouvre le détail de chaque sortie |
 | Chat | **Réglages → Chat** : active une ou plusieurs sources, puis panneau **CHAT** → **Connecter** (menu **⋮** pour l'afficher sur un bureau). **Twitch direct** : indique ta chaîne (lecture anonyme) ; pour que BLAST réponde, ajoute un compte et son jeton (`twitch token -u -s "chat:read chat:edit"` avec Twitch CLI). **Social Stream Ninja** (gratuit) : YouTube, TikTok, Kick, Facebook et des dizaines d'autres ; active dans SSN « Enable remote API control of extension » et « Send chat messages to API server », puis colle l'identifiant de session. Chaque message porte le logo de sa plateforme, les réponses repartent sur la plateforme du viewer |
 | Commandes viewers | `!np` répond avec le titre à l'antenne ; `!request Artiste - Titre` (ou `!sr`) cherche le titre dans la bibliothèque et l'ajoute aux **Demandes** à droite du chat : **Jouer ensuite** le place dans la file **À suivre**, après les demandes déjà acceptées, **Refuser** le retire ; `!sfx nom` lance le pad Sound FX du même nom (désactivé par défaut). Option : annoncer chaque nouveau titre dans le chat |
-| Serveur Icecast | **Réglages → Serveur Icecast** : ajoute ton Icecast local (détecté dans Program Files) ou un VPS. **Démarrer / Arrêter**, tableau de bord en direct (auditeurs, pic, sources, débit, graphique, mountpoints), **Configuration** et **Mountpoints** par formulaires (une sauvegarde de `icecast.xml` avant chaque écriture), **Auditeurs** avec déconnexion, **Journal**. **Diffuser BLAST ici** crée la sortie correspondante dans Réglages → Diffusion |
+| Serveur Icecast | **Réglages → Serveur Icecast** : ajoute ton Icecast local (détecté dans Program Files) ou un VPS. **Démarrer / Arrêter**, tableau de bord en direct (auditeurs, pic, sources, débit, graphique, mountpoints), **Configuration** et **Mountpoints** par formulaires (une sauvegarde de `icecast.xml` avant chaque écriture), **Auditeurs** avec déconnexion, **Journal**. Pour un VPS, renseigne la connexion SSH dans l'onglet **CONNEXION** (voir [Icecast sur un VPS](#icecast-sur-un-vps-par-ssh)). **Diffuser BLAST ici** crée la sortie correspondante dans Réglages → Diffusion |
 | OBS / LENS | **Réglages → Aura** : logiciel (OBS Studio, port 4455, ou Black-Lab LENS, port 4456), adresse, port, mot de passe et source texte « Now Playing » ; puis onglet **AURA** (à côté de SOUND FX) ou bouton **OBS** / **LENS** de la barre du haut |
 | Pilotage OBS / LENS | STREAM, REC, PAUSE REC, REPLAY, SNAP (capture dans `~/Images/BLAST`), MUTE et volume d'une source audio, changement de scène ; minuteurs ▶ stream et ⏺ enregistrement dans la barre du haut |
 
@@ -223,6 +234,41 @@ passe propre, **secours** vers un autre flux si ta diffusion tombe, nom et genre
 
 Pour être écouté depuis Internet, il faut aussi ouvrir le port d'Icecast (8000 par défaut) dans le pare-feu de
 l'ordinateur et le rediriger sur ta box.
+
+## Icecast sur un VPS par SSH
+
+BLAST administre un Icecast installé sur un serveur Linux (Debian, Ubuntu) avec le client OpenSSH du système :
+déjà présent sous Linux, et sous Windows 10/11 dans **Paramètres → Système → Fonctionnalités facultatives →
+Client OpenSSH**. Connexion par clé uniquement, jamais par mot de passe.
+
+1. Sur ton PC, crée une clé si tu n'en as pas (invite de commandes ou terminal) : `ssh-keygen -t ed25519`
+2. Sur le VPS, crée un utilisateur dédié et autorise ta clé :
+
+   ```bash
+   sudo adduser --disabled-password blast
+   sudo mkdir -p /home/blast/.ssh
+   sudo nano /home/blast/.ssh/authorized_keys   # colle le contenu de id_ed25519.pub
+   sudo chown -R blast:blast /home/blast/.ssh && sudo chmod 700 /home/blast/.ssh
+   ```
+
+3. Toujours sur le VPS, autorise uniquement ce dont BLAST a besoin, sans mot de passe (`sudo visudo -f /etc/sudoers.d/blast`) :
+
+   ```
+   blast ALL=(root) NOPASSWD: /usr/bin/systemctl start icecast2, /usr/bin/systemctl stop icecast2, \
+     /usr/bin/systemctl restart icecast2, /usr/bin/cat /etc/icecast2/icecast.xml, \
+     /usr/bin/tee /etc/icecast2/icecast.xml, /usr/bin/cp -p /etc/icecast2/icecast.xml /etc/icecast2/icecast.xml.blast-*, \
+     /usr/bin/rm -f -- /etc/icecast2/icecast.xml.blast-*, /usr/bin/tail -n * /var/log/icecast2/*.log, \
+     /usr/bin/journalctl -u icecast2 *
+   ```
+
+4. Dans BLAST, **Réglages → Serveur Icecast → + Ajouter un serveur → Distant**, onglet **CONNEXION** : adresse
+   et port d'Icecast (tableau de bord), puis adresse SSH, utilisateur `blast`, clé privée (vide : celle de
+   l'agent SSH ou `~/.ssh/id_ed25519`). **Tester SSH** vérifie la connexion, le service et sudo.
+
+Les onglets **CONFIGURATION**, **MOUNTPOINTS** et **JOURNAL** et les boutons **Démarrer / Arrêter / Redémarrer**
+marchent alors comme pour un Icecast local. Avant chaque envoi, l'ancien `icecast.xml` est sauvegardé sur le
+serveur (`icecast.xml.blast-AAAAMMJJ-HHMMSS`, 10 versions gardées). L'empreinte du serveur est retenue à la
+première connexion : si elle change ensuite, BLAST refuse de se connecter.
 
 ## Mettre à jour
 

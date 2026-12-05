@@ -19,6 +19,8 @@ import * as chat from "./chat.js";
 import * as layout from "./layout.js";
 import * as queue from "./queue.js";
 import * as selectmenu from "./selectmenu.js";
+import * as antenna from "./antenna.js";
+import * as midi from "./midi.js";
 
 // [UI-15]
 function tickClock() {
@@ -30,6 +32,7 @@ async function subscribe() {
   await listen("blast://state", (e) => {
     S.state = e.payload;
     decks.renderState();
+    midi.syncLeds();
   });
   await listen("blast://playlist", (e) => {
     S.entries = e.payload.entries;
@@ -39,6 +42,7 @@ async function subscribe() {
   await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
   await listen("blast://notice", (e) => toast(e.payload.level, e.payload.message));
   await listen("blast://obs", (e) => obs.setObs(e.payload));
+  await listen("blast://antenna", (e) => antenna.setAntenna(e.payload));
   await listen("blast://history", (e) => playlist.setHistory(e.payload));
   await listen("blast://pads", (e) => pads.setPads(e.payload));
   await listen("blast://jingles", (e) => jingles.setJingles(e.payload));
@@ -51,7 +55,7 @@ async function subscribe() {
 
 // [UI-17]
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");
@@ -71,6 +75,7 @@ async function start() {
     shortcuts.setBindings(view.shortcuts);
     voice.applySettings(view);
     jingles.applySettings(view);
+    midi.applySettings(view);
   } catch (e) {
     toast("error", String(e));
   }

@@ -6,8 +6,10 @@ mod controller;
 mod hotkeys;
 mod icecast;
 mod journal;
+mod midi;
 mod playlist;
 mod secrets;
+mod ssh;
 mod themes;
 mod update;
 
@@ -39,6 +41,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         journal::warn(w);
     }
     let secrets = Arc::new(secrets::Secrets::default());
+    let cfg_midi = cfg.midi.clone();
     let tx = controller::spawn(
         app.handle().clone(),
         secrets.clone(),
@@ -75,6 +78,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         ice: icecast::IceManager::new(data_dir, config_dir),
     });
     app.manage(hotkeys::Hotkeys::default());
+    let midi = midi::Midi::default();
+    let _ = midi.open(
+        app.handle(),
+        cfg_midi.input.as_deref(),
+        cfg_midi.output.as_deref(),
+    );
+    app.manage(midi);
     if let Some(state) = app.try_state::<api::App>() {
         let bindings = state.shortcuts();
         hotkeys::apply(app.handle(), &bindings);
@@ -103,6 +113,11 @@ fn main() {
             api::delete_output,
             api::test_output,
             api::save_aura,
+            api::save_antenna,
+            api::midi_ports,
+            api::save_midi,
+            api::midi_send,
+            api::test_rds,
             api::save_chat,
             api::save_deck_gains,
             api::deck_cover,
@@ -143,6 +158,7 @@ fn main() {
             icecast::ice_power,
             icecast::ice_get_config,
             icecast::ice_save_config,
+            icecast::ice_test_ssh,
             icecast::ice_adopt_config,
             icecast::ice_new_config,
             icecast::ice_listeners,

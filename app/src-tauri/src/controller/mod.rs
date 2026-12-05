@@ -1,3 +1,4 @@
+mod antenna;
 mod automation;
 mod cast;
 mod chat;
@@ -164,6 +165,7 @@ enum Work {
         result: Result<blast_cast::Listeners, String>,
     },
     LibraryBatch(Vec<blast_library::TrackMeta>),
+    Rds(blast_cast::rds::RdsStatus),
     LibraryDone {
         files: usize,
     },
@@ -286,6 +288,7 @@ struct Controller {
     rot: RotationState,
     queue: QueueState,
     chat: ChatState,
+    antenna: antenna::AntennaState,
 }
 
 impl Controller {
@@ -338,6 +341,7 @@ impl Controller {
             rot: RotationState::new(config.rotation.clone(), &config.library),
             queue: QueueState::default(),
             chat: ChatState::new(config.chat.clone()),
+            antenna: antenna::AntennaState::new(config.antenna.clone()),
         };
         c.send(Command::SetMasterParams(master_preset(&c.master_preset)));
         if c.obs.settings.auto_connect {
@@ -351,6 +355,7 @@ impl Controller {
         c.load_library_tracks();
         c.rot.refresh_lists();
         c.library_rescan();
+        c.apply_antenna(config.antenna.clone());
         c
     }
 
@@ -600,6 +605,7 @@ impl Controller {
         self.emit_history();
         self.emit_chat_state();
         self.emit_chat_history();
+        self.emit_antenna();
         if let Some(w) = self.startup_warning.take() {
             self.notice("warn", w);
         }
@@ -627,6 +633,7 @@ impl Controller {
         self.apply_rotation(cfg.rotation, &cfg.library);
         self.apply_outputs(cfg.outputs);
         self.apply_chat(cfg.chat);
+        self.apply_antenna(cfg.antenna);
     }
 
     // [CTL-21]
@@ -637,7 +644,11 @@ impl Controller {
                 index,
                 to_deck,
                 upnext,
-            } => self.on_scanned(entries, index, to_deck, upnext),
+            } => {
+                self.on_scanned(entries, index, to_deck, upnext);
+                self.rescue_if_pending();
+            }
+            Work::Rds(s) => self.on_rds_status(s),
             Work::Listeners { id, result } => self.on_listeners(id, result),
             Work::PadDecoded {
                 index,
@@ -694,6 +705,8 @@ impl Controller {
                 self.deck_peak = deck_peak;
                 self.fill_automix();
                 self.update_song();
+                self.update_rds();
+                self.check_silence();
                 self.track_history();
                 self.emit_state();
             }

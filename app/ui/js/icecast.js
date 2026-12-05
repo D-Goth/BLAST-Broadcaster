@@ -60,6 +60,8 @@ function setK(o, k, v) {
 
 const server = () => (I.sel === "new" ? I.draftServer : I.view && I.view.servers.find((s) => s.id === I.sel)) || null;
 const isLocal = () => !!server() && !server().remote;
+// [UI-214]
+const manageable = (s) => !!s && (!s.remote || !!(s.ssh && s.ssh.host));
 const st = () => (I.sel && I.status[I.sel]) || null;
 
 function stateOf(s) {
@@ -135,9 +137,9 @@ async function selectServer(id) {
   renderServers();
   renderHead();
   const s = server();
-  const tab = s && s.remote && ["config", "mounts", "log"].includes(I.tab) ? "dash" : I.tab;
+  const tab = s && !manageable(s) && ["config", "mounts", "log"].includes(I.tab) ? "dash" : I.tab;
   showITab(tab === "profile" && I.sel !== "new" ? "dash" : tab);
-  if (s && !s.remote) await loadConfig();
+  if (manageable(s) && I.sel !== "new") await loadConfig();
   await refreshStatus();
 }
 
@@ -147,9 +149,9 @@ function showITab(tab) {
   const isNew = I.sel === "new";
   I.tab = tab;
   $$(".ice-tabs .fx-tab").forEach((t) => {
-    const off = isNew ? t.dataset.itab !== "profile" : s && s.remote && t.hasAttribute("data-local");
+    const off = isNew ? t.dataset.itab !== "profile" : s && !manageable(s) && t.hasAttribute("data-local");
     t.disabled = !!off;
-    t.title = off ? (isNew ? "Enregistre d'abord la connexion" : "Disponible pour un serveur local (SSH à venir pour un VPS)") : "";
+    t.title = off ? (isNew ? "Enregistre d'abord la connexion" : "Renseigne la connexion SSH dans l'onglet CONNEXION") : "";
     t.classList.toggle("active", t.dataset.itab === tab);
   });
   $$(".ice-page").forEach((p) => p.classList.toggle("hidden", p.dataset.ipage !== tab));
@@ -177,7 +179,7 @@ function renderHead() {
   $("#ice-sub").textContent = I.sel === "new" ? "Configure la connexion puis enregistre." : parts.join(" · ");
   const running = !!(status && status.running);
   const external = !!(status && status.reachable && !status.running && !s.remote);
-  const local = !s.remote && I.sel !== "new";
+  const local = manageable(s) && I.sel !== "new";
   $("[data-power=start]").classList.toggle("hidden", !local || running || external);
   $("[data-power=stop]").classList.toggle("hidden", !local || !running);
   $("[data-power=restart]").classList.toggle("hidden", !local || !running);
@@ -471,7 +473,7 @@ function fillConfig() {
   $("#ice-file-path").textContent = v.path;
   $("#ice-file-path").title = v.path;
   const chip = $("#ice-file-state");
-  chip.textContent = v.writable ? (v.managed ? "copie gérée par BLAST" : "modifiable") : "lecture seule";
+  chip.textContent = server() && server().remote ? "sur le serveur, par SSH" : v.writable ? (v.managed ? "copie gérée par BLAST" : "modifiable") : "lecture seule";
   chip.className = "chip " + (v.writable ? "ok" : "ro");
   $("#ice-file-backups").textContent = v.backups ? `${v.backups} sauvegarde${v.backups > 1 ? "s" : ""}` : "";
   $("#ice-adopt").classList.toggle("hidden", v.writable);
@@ -690,6 +692,16 @@ function fillProfile() {
   f.https.checked = !!s.https;
   f.autostart.checked = !!s.autostart;
   f.stop_on_exit.checked = !!s.stop_on_exit;
+  const ssh = s.ssh || {};
+  f.ssh_host.value = ssh.host || "";
+  f.ssh_port.value = ssh.port || 22;
+  f.ssh_user.value = ssh.user || "";
+  f.ssh_key.value = ssh.key || "";
+  f.ssh_config_path.value = ssh.config_path || "/etc/icecast2/icecast.xml";
+  f.ssh_service.value = ssh.service || "icecast2";
+  f.ssh_log_dir.value = ssh.log_dir || "/var/log/icecast2";
+  f.ssh_sudo.checked = ssh.sudo !== false;
+  setResult("#ice-ssh-result", "", "");
   f.password.value = "";
   f.password.placeholder = s.has_password ? "•••••• enregistré (laisser vide pour garder)" : s.remote ? "mot de passe admin du serveur" : "lu dans icecast.xml si vide";
   $("#ice-delete").classList.toggle("hidden", I.sel === "new");
@@ -701,6 +713,7 @@ function applyWhere() {
   const f = $("#ice-profile-form").elements;
   const remote = f.remote.value === "true";
   $$("#ice-profile-form [data-where=local]").forEach((el) => el.classList.toggle("hidden", remote));
+  $$("#ice-profile-form [data-where=remote]").forEach((el) => el.classList.toggle("hidden", !remote));
   const s = server();
   $("#ice-exe-info").textContent = remote ? "" : s && s.exe ? `Exécutable : ${s.exe}` : "L'exécutable sera cherché dans le dossier (bin\\icecast.exe sous Windows).";
   const https = f.https.checked;
@@ -728,6 +741,7 @@ async function saveProfile() {
     admin_user: f.admin_user.value.trim(),
     autostart: f.autostart.checked,
     stop_on_exit: f.stop_on_exit.checked,
+    ssh: sshValues(),
   };
   setResult("#ice-profile-result", "busy", "Enregistrement…");
   try {
@@ -741,6 +755,35 @@ async function saveProfile() {
   } catch (e) {
     setResult("#ice-profile-result", "err", String(e));
   }
+}
+
+// [UI-215]
+function sshValues() {
+  const f = $("#ice-profile-form").elements;
+  return {
+    host: f.ssh_host.value.trim(),
+    port: Number(f.ssh_port.value) || 22,
+    user: f.ssh_user.value.trim(),
+    key: f.ssh_key.value.trim() || null,
+    config_path: f.ssh_config_path.value.trim(),
+    service: f.ssh_service.value.trim(),
+    log_dir: f.ssh_log_dir.value.trim(),
+    sudo: f.ssh_sudo.checked,
+  };
+}
+
+async function testSsh() {
+  setResult("#ice-ssh-result", "busy", "Connexion SSH…");
+  try {
+    setResult("#ice-ssh-result", "ok", await invoke("ice_test_ssh", { ssh: sshValues() }));
+  } catch (e) {
+    setResult("#ice-ssh-result", "err", String(e));
+  }
+}
+
+async function pickKey() {
+  const file = await T.dialog.open({ multiple: false, directory: false, title: "Clé privée SSH" });
+  if (file) $("#ice-profile-form").elements.ssh_key.value = file;
 }
 
 async function pickDir() {
@@ -791,7 +834,7 @@ async function pollAll() {
 function schedule() {
   clearInterval(I.timer);
   if (!isOpen() || !I.sel || I.sel === "new") return;
-  const every = I.tab === "dash" ? 2000 : I.tab === "log" ? 3000 : 5000;
+  const every = I.tab === "dash" ? 2000 : I.tab === "log" ? (server() && server().remote ? 10000 : 3000) : 5000;
   I.timer = setInterval(() => {
     refreshStatus();
     if (I.tab === "listeners") loadListeners();
@@ -968,6 +1011,8 @@ export function init() {
   pf.elements.host.addEventListener("input", applyWhere);
   $("#ice-pick-dir").addEventListener("click", pickDir);
   $("#ice-pick-xml").addEventListener("click", pickXml);
+  $("#ice-ssh-test").addEventListener("click", testSsh);
+  $("#ice-pick-key").addEventListener("click", pickKey);
   const del = $("#ice-delete");
   del.addEventListener("click", () =>
     confirmClick(del, "Retirer ce serveur", "Confirmer (le fichier icecast.xml n'est pas supprimé)", async () => {

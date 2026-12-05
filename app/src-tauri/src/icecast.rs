@@ -297,7 +297,19 @@ impl App {
         message: Option<String>,
     ) -> Result<ConfigView, String> {
         if p.remote {
-            return Err("La configuration d'un serveur distant se modifiera par SSH (prochaine étape). Le tableau de bord, les auditeurs et les actions admin fonctionnent déjà.".into());
+            if !p.ssh.enabled() {
+                return Err("Pour modifier la configuration d'un serveur distant, renseigne la connexion SSH dans l'onglet CONNEXION. Le tableau de bord, les auditeurs et les actions admin fonctionnent sans.".into());
+            }
+            let doc = IceDocument::parse(&p.ssh.read_config()?)?;
+            return Ok(ConfigView {
+                config: doc.read(),
+                writable: true,
+                managed: false,
+                backups: 0,
+                path: p.ssh.label(),
+                warnings,
+                message,
+            });
         }
         let path = p
             .config_path
@@ -380,6 +392,7 @@ pub fn ice_save_server(
     let mut notes = Vec::new();
     let mut from_config = None;
     if server.remote {
+        server.ssh.normalize()?;
         server.install_dir = None;
         server.exe = None;
         server.config_path = None;
@@ -516,6 +529,13 @@ pub async fn ice_power(
     let p = app.state::<App>().ice_profile(&id)?;
     blocking(move || {
         let state = app.state::<App>();
+        if p.remote {
+            let r = p.ssh.power(&action);
+            if r.is_ok() {
+                journal::info(format!("icecast {} : {action} par SSH", p.name));
+            }
+            return r;
+        }
         match action.as_str() {
             "start" => state.ice.start(&p),
             "stop" => state.ice.stop(&p.id),
@@ -534,9 +554,13 @@ pub async fn ice_power(
 
 // [ICM-21]
 #[tauri::command]
-pub fn ice_get_config(state: tauri::State<'_, App>, id: String) -> Result<ConfigView, String> {
-    let p = state.ice_profile(&id)?;
-    state.ice_config_view(&p, Vec::new(), None)
+pub async fn ice_get_config(app: tauri::AppHandle, id: String) -> Result<ConfigView, String> {
+    blocking(move || {
+        let state = app.state::<App>();
+        let p = state.ice_profile(&id)?;
+        state.ice_config_view(&p, Vec::new(), None)
+    })
+    .await
 }
 
 // [ICM-22]
@@ -550,6 +574,9 @@ pub async fn ice_save_config(
     blocking(move || {
         let state = app.state::<App>();
         let p = state.ice_profile(&id)?;
+        if p.remote {
+            return save_remote_config(&state, &p, &config, restart);
+        }
         let path = p
             .config_path
             .clone()
@@ -588,6 +615,47 @@ pub async fn ice_save_config(
         state.ice_config_view(&p, warnings, Some(message))
     })
     .await
+}
+
+// [ICM-31]
+fn save_remote_config(
+    state: &App,
+    p: &IceServerProfile,
+    config: &IceConfig,
+    restart: bool,
+) -> Result<ConfigView, String> {
+    let mut warnings = config.validate()?;
+    let mut doc = IceDocument::parse(&p.ssh.read_config()?)?;
+    doc.apply(config);
+    let xml = doc.to_xml();
+    IceDocument::parse(&xml)?;
+    p.ssh.write_config(&xml)?;
+    journal::info(format!(
+        "icecast {} : configuration envoyée par SSH",
+        p.name
+    ));
+    if let Some(w) = state.ice_sync_credentials(p, config) {
+        warnings.push(w);
+    }
+    let message = if restart {
+        p.ssh.power("restart")?;
+        "Configuration envoyée (ancienne version sauvegardée sur le serveur), Icecast redémarré."
+    } else {
+        "Configuration envoyée (ancienne version sauvegardée sur le serveur). Elle s'appliquera au prochain redémarrage d'Icecast."
+    };
+    let p = state.ice_profile(&p.id)?;
+    state.ice_config_view(&p, warnings, Some(message.into()))
+}
+
+// [ICM-32]
+#[tauri::command]
+pub async fn ice_test_ssh(ssh: crate::ssh::SshSettings) -> Result<String, String> {
+    let mut ssh = ssh;
+    ssh.normalize()?;
+    if !ssh.enabled() {
+        return Err("Indique l'adresse SSH du serveur.".into());
+    }
+    blocking(move || ssh.test()).await
 }
 
 // [ICM-23]
@@ -713,14 +781,18 @@ pub async fn ice_admin(
 
 // [ICM-27]
 #[tauri::command]
-pub fn ice_log(
-    state: tauri::State<'_, App>,
+pub async fn ice_log(
+    app: tauri::AppHandle,
     id: String,
     which: String,
     lines: Option<usize>,
 ) -> Result<String, String> {
-    let p = state.ice_profile(&id)?;
+    let p = app.state::<App>().ice_profile(&id)?;
     let lines = lines.unwrap_or(300).clamp(10, 5000);
+    if p.remote {
+        return blocking(move || p.ssh.log(&which, lines)).await;
+    }
+    let state = app.state::<App>();
     let path = if which == "console" {
         state.ice.console(&p.id)
     } else {

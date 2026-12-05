@@ -6,6 +6,9 @@ MIX = "Mixeur temps réel (blast-core)"
 ENG = "Moteur audio et périphériques (blast-core)"
 CAST = "Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast)"
 PROT = "Protocoles Icecast / Shoutcast et statistiques (blast-cast)"
+SSH = "Administration d'un Icecast distant par le client OpenSSH du système"
+MID = "Contrôleurs MIDI : entrée, voyants"
+RDS = "Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast)"
 AURA = "Pilotage d'OBS par obs-websocket (blast-aura)"
 LIB = "Bibliothèque SQLite, historique et règles de séparation (blast-library)"
 LIVE = "Chat en direct (blast-live, en préparation)"
@@ -2729,7 +2732,7 @@ definition = "En marche et lancé par BLAST ou non ; reprend le processus noté 
 
 [codes.ICM-06]
 titre = "Lancement"
-definition = "Vérifie l'exécutable et la configuration, la valide, crée le dossier des journaux, lance Icecast et note son PID. Refusé pour un serveur distant."
+definition = "Vérifie l'exécutable et la configuration, la valide, crée le dossier des journaux, lance Icecast et note son PID. Un serveur distant se lance par SSH (commande ice_power)."
 
 [codes.ICM-07]
 titre = "Arrêt"
@@ -2761,7 +2764,7 @@ definition = "Assemble la vue de la fenêtre Icecast à partir des réglages et 
 
 [codes.ICM-14]
 titre = "Construction de la vue de configuration"
-definition = "Charge icecast.xml d'un serveur local ; un serveur distant demandera SSH."
+definition = "Charge icecast.xml d'un serveur local, ou le lit par SSH sur un serveur distant."
 
 [codes.ICM-15]
 titre = "Commande ice_list"
@@ -2773,7 +2776,7 @@ definition = "Cherche une installation dans un dossier donné, ou aux emplacemen
 
 [codes.ICM-17]
 titre = "Commande ice_save_server"
-definition = "Valide le profil, crée son identifiant, cherche l'exécutable, reprend port, identifiant et mot de passe admin dans icecast.xml, range le mot de passe dans le trousseau, prévient si l'admin d'un hôte distant passe en HTTP."
+definition = "Valide le profil et sa connexion SSH, crée son identifiant, cherche l'exécutable, reprend port, identifiant et mot de passe admin dans icecast.xml, range le mot de passe dans le trousseau, prévient si l'admin d'un hôte distant passe en HTTP."
 
 [codes.ICM-18]
 titre = "Commande ice_delete_server"
@@ -2785,15 +2788,15 @@ definition = "Statistiques admin, sinon sonde publique, avec un message adapté 
 
 [codes.ICM-20]
 titre = "Commande ice_power"
-definition = "Démarre, arrête ou redémarre un serveur local."
+definition = "Démarre, arrête ou redémarre un serveur local, ou le service systemd d'un serveur distant par SSH."
 
 [codes.ICM-21]
 titre = "Commande ice_get_config"
-definition = "Renvoie la vue de la configuration d'un serveur."
+definition = "Renvoie la vue de la configuration d'un serveur, hors du fil de l'interface (lecture SSH possible)."
 
 [codes.ICM-22]
 titre = "Commande ice_save_config"
-definition = "Valide, vérifie le droit d'écriture, applique au document, relit le résultat, écrit avec sauvegarde, recopie identifiant, mot de passe admin et port dans le profil, puis redémarre si demandé."
+definition = "Valide, vérifie le droit d'écriture, applique au document, relit le résultat, écrit avec sauvegarde (ou l'envoie par SSH), recopie identifiant, mot de passe admin et port dans le profil, puis redémarre si demandé."
 
 [codes.ICM-23]
 titre = "Commande ice_adopt_config"
@@ -2813,7 +2816,7 @@ definition = "Exécute une action admin et la note dans le journal de BLAST."
 
 [codes.ICM-27]
 titre = "Commande ice_log"
-definition = "Fin du journal d'erreurs, d'accès ou de la console d'Icecast."
+definition = "Fin du journal d'erreurs, d'accès ou de la console d'Icecast ; par SSH pour un serveur distant (console : journal systemd)."
 
 [codes.ICM-28]
 titre = "Commande ice_link_output"
@@ -2829,7 +2832,7 @@ definition = "Ouvre la page d'état du serveur dans le navigateur."
 
 [codes.CFG-15]
 titre = "Profil d'un serveur Icecast"
-definition = "Nom, local ou distant, dossier d'installation, exécutable, fichier de configuration, adresse, port, HTTPS, identifiant admin, lancement au démarrage et arrêt à la fermeture. Le mot de passe admin est dans le trousseau."
+definition = "Nom, local ou distant, dossier d'installation, exécutable, fichier de configuration, adresse, port, HTTPS, identifiant admin, lancement au démarrage, arrêt à la fermeture et, pour un serveur distant, connexion SSH. Le mot de passe admin est dans le trousseau."
 
 [codes.CFG-16]
 titre = "Serveurs Icecast"
@@ -2901,11 +2904,11 @@ definition = "Un bouton par serveur avec son état et ses auditeurs."
 
 [codes.UI-111]
 titre = "Choix d'un serveur"
-definition = "Charge sa configuration si le serveur est local puis son état ; prévient si un brouillon est abandonné."
+definition = "Charge sa configuration si le serveur est local ou joignable par SSH, puis son état ; prévient si un brouillon est abandonné."
 
 [codes.UI-112]
 titre = "Onglets Icecast"
-definition = "Affiche une page ; les onglets réservés aux serveurs locaux sont désactivés pour un serveur distant ou non enregistré."
+definition = "Affiche une page ; les onglets de gestion sont désactivés pour un serveur non enregistré, ou distant sans SSH. Journal distant suivi toutes les 10 s."
 
 [codes.UI-113]
 titre = "Actualisation de l'état"
@@ -2913,7 +2916,7 @@ definition = "Interroge ice_status, enregistre l'historique des auditeurs et le 
 
 [codes.UI-114]
 titre = "En-tête Icecast"
-definition = "Pastille d'état, adresse, version, origine du processus et boutons selon l'état."
+definition = "Pastille d'état, adresse, version, origine du processus et boutons Démarrer / Arrêter / Redémarrer pour un serveur local ou joignable par SSH."
 
 [codes.UI-115]
 titre = "Tableau de bord Icecast"
@@ -2933,7 +2936,7 @@ definition = "Lit icecast.xml et prépare un brouillon modifiable."
 
 [codes.UI-119]
 titre = "Formulaire de configuration"
-definition = "Remplit les champs data-k depuis le brouillon et les désactive si le fichier est en lecture seule."
+definition = "Remplit les champs data-k depuis le brouillon et les désactive si le fichier est en lecture seule ; indique un fichier distant modifié par SSH."
 
 [codes.UI-120]
 titre = "Ports d'écoute"
@@ -2957,7 +2960,7 @@ definition = "Fin du journal choisi, erreurs et avertissements colorés, défile
 
 [codes.UI-125]
 titre = "Profil du serveur"
-definition = "Formulaire de connexion, choix du dossier et du fichier, détection de l'exécutable, avertissement HTTP pour un VPS."
+definition = "Formulaire de connexion, choix du dossier et du fichier, détection de l'exécutable, avertissement HTTP pour un VPS, réglages SSH."
 
 [codes.UI-126]
 titre = "Pastille ICECAST"
@@ -3698,7 +3701,7 @@ definition = "Touche affichée sur un pad : son raccourci propre, sinon celui de
 
 [codes.UI-177]
 titre = "Exécution d'une action"
-definition = "Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau."
+definition = "Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau ; partagée par le clavier et le MIDI."
 
 [codes.UI-178]
 titre = "Raccourcis en vigueur"
@@ -3915,3 +3918,391 @@ definition = "Remplace le menu natif de toutes les listes (il ne peut pas recevo
 [codes.UI-198]
 titre = "Port selon le logiciel"
 definition = "Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé."
+
+[codes.RDS-01]
+titre = "Longueurs RDS"
+definition = "Nom de station (PS) sur 8 caractères, RadioText sur 64."
+
+[codes.RDS-02]
+titre = "Protocole du codeur"
+definition = "Texte simple (lignes PS= et RT=) ou UECP (norme EBU SPB 490)."
+
+[codes.RDS-03]
+titre = "Liaison au codeur"
+definition = "Réseau TCP (adresse, port) ou port série (chemin, vitesse)."
+
+[codes.RDS-04]
+titre = "État du codeur"
+definition = "Connexion en cours, connecté, texte envoyé ou erreur."
+
+[codes.RDS-05]
+titre = "Lettre simplifiée"
+definition = "Ramène une lettre accentuée ou un signe typographique à l'ASCII ; écarte les caractères de contrôle (retour à la ligne compris, pour qu'un titre ne puisse pas injecter de commande)."
+
+[codes.RDS-06]
+titre = "Texte ASCII"
+definition = "Texte replié en ASCII, espaces resserrés, coupé à la longueur voulue."
+
+[codes.RDS-07]
+titre = "Jeu de caractères RDS"
+definition = "Code d'une lettre dans la table RDS (lettres accentuées françaises comprises), sinon sa version ASCII."
+
+[codes.RDS-08]
+titre = "Texte RDS"
+definition = "Octets RDS d'un texte, espaces resserrés, coupé à la longueur voulue."
+
+[codes.RDS-09]
+titre = "CRC UECP"
+definition = "CRC-CCITT (polynôme 0x1021, départ 0xFFFF) inversé."
+
+[codes.RDS-10]
+titre = "Trame UECP"
+definition = "Adresse 0, séquence 0, longueur, message, CRC, avec bourrage des octets FD, FE et FF, entre les octets FE et FF."
+
+[codes.RDS-11]
+titre = "Message PS"
+definition = "Message UECP 0x02 : nom de station sur 8 caractères complétés d'espaces."
+
+[codes.RDS-12]
+titre = "Message RadioText"
+definition = "Message UECP 0x0A : longueur, bit A/B qui bascule à chaque nouveau texte, texte sur 64 caractères au plus."
+
+[codes.RDS-13]
+titre = "Commandes texte"
+definition = "Lignes PS=… et RT=… terminées par CR LF, en ASCII."
+
+[codes.RDS-14]
+titre = "Modèle de RadioText"
+definition = "Remplace {artiste}, {titre}, {morceau} et {station} ; affiche la station quand aucun morceau ne passe."
+
+[codes.RDS-15]
+titre = "Connexion au codeur"
+definition = "Ouvre la liaison TCP (délai de 4 s) ou série et y écrit les octets."
+
+[codes.RDS-16]
+titre = "Textes en cours"
+definition = "PS et RadioText à tenir à jour sur le codeur."
+
+[codes.RDS-17]
+titre = "Envoi RDS"
+definition = "Fil d'envoi au codeur : reçoit les textes, s'arrête quand on le lâche."
+
+[codes.RDS-18]
+titre = "Rythme d'envoi"
+definition = "Renvoi des textes toutes les 60 s ; nouvel essai après une erreur, de 2 s jusqu'à 30 s."
+
+[codes.RDS-19]
+titre = "Encodage des textes"
+definition = "Octets à envoyer selon le protocole choisi."
+
+[codes.RDS-20]
+titre = "Boucle d'envoi"
+definition = "Connecte, reconnecte après une coupure, envoie les textes à chaque changement et régulièrement, et remonte l'état."
+
+[codes.RDS-21]
+titre = "Envoi d'essai"
+definition = "Ouvre la liaison et envoie une fois PS et RadioText (bouton Tester le RDS)."
+
+[codes.CFG-33]
+titre = "Réglages Antenne FM"
+definition = "Alarme de silence (seuil, délai, action, secours, seulement en diffusion) et codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau)."
+
+[codes.CFG-34]
+titre = "Valeurs permises"
+definition = "Actions en cas de silence (alerte, titre suivant, secours) et vitesses du port série."
+
+[codes.CFG-35]
+titre = "Nettoyage Antenne FM"
+definition = "Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, refuse un réglage incomplet."
+
+[codes.CFG-36]
+titre = "Cible RDS"
+definition = "Liaison au codeur quand le RDS est activé."
+
+[codes.CTL-199]
+titre = "Étape de surveillance"
+definition = "Son présent, silence en cours (secondes), alarme à déclencher, son revenu."
+
+[codes.CTL-200]
+titre = "Surveillance du silence"
+definition = "Mesure depuis quand le niveau reste sous le seuil ; déclenche une seule fois par silence et signale le retour du son."
+
+[codes.CTL-201]
+titre = "Vue Antenne FM"
+definition = "État de l'alarme de silence et du codeur RDS, dernier RadioText."
+
+[codes.CTL-202]
+titre = "État Antenne FM"
+definition = "Réglages, surveillance, fil RDS en cours et secours à lancer après lecture du fichier."
+
+[codes.CTL-203]
+titre = "Appliquer Antenne FM"
+definition = "Relance le fil RDS seulement si la liaison ou le protocole change, remet la surveillance à zéro quand elle est coupée."
+
+[codes.CTL-204]
+titre = "Mettre à jour le RDS"
+definition = "Construit le RadioText du titre à l'antenne (morceau seulement) et l'envoie s'il a changé."
+
+[codes.CTL-205]
+titre = "État du codeur RDS"
+definition = "Reçoit l'état du fil RDS ; une erreur n'est notée au journal qu'à son premier passage."
+
+[codes.CTL-206]
+titre = "Contrôle du silence"
+definition = "À chaque mesure du mélange antenne : surveille si l'alarme est active (et la diffusion lancée si demandé), met à jour la pastille."
+
+[codes.CTL-207]
+titre = "Alarme de silence"
+definition = "Alerte, puis lance le titre suivant ou le secours ; si le secours est introuvable, titre suivant."
+
+[codes.CTL-208]
+titre = "Lancer le secours"
+definition = "Une fois le fichier ou la playlist de secours ajouté en tête de « À suivre », le passe à l'antenne."
+
+[codes.CTL-209]
+titre = "Envoyer la vue Antenne FM"
+definition = "Événement blast://antenna."
+
+[codes.APP-56]
+titre = "Enregistrer Antenne FM"
+definition = "Réglages contrôlés et nettoyés avant enregistrement."
+
+[codes.APP-57]
+titre = "Tester le RDS"
+definition = "Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface."
+
+[codes.HTM-62]
+titre = "Pastilles Antenne FM"
+definition = "Alarme de silence et codeur RDS dans la barre d'état."
+
+[codes.HTM-63]
+titre = "Onglet Antenne FM"
+definition = "Alarme de silence et codeur RDS dans les réglages."
+
+[codes.STY-31]
+titre = "Pastilles Antenne FM"
+definition = "Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne ou erreur."
+
+[codes.UI-199]
+titre = "Remplir Antenne FM"
+definition = "Remplit le formulaire depuis les réglages."
+
+[codes.UI-200]
+titre = "Valeurs Antenne FM"
+definition = "Lit le formulaire et type les nombres."
+
+[codes.UI-201]
+titre = "Champs selon le choix"
+definition = "Montre les champs réseau ou série, et le secours seulement si l'action le demande."
+
+[codes.UI-202]
+titre = "Pastilles Antenne FM"
+definition = "Affiche l'état du silence (secondes écoulées) et du RDS, détail en infobulle."
+
+[codes.UI-203]
+titre = "Onglet Antenne FM"
+definition = "Enregistrer, tester le RDS, choisir le secours ; un clic sur une pastille ouvre l'onglet."
+
+[codes.SSH-01]
+titre = "Réglages SSH"
+definition = "Adresse, port, utilisateur, clé privée facultative, chemin de icecast.xml, service systemd, dossier des journaux, passage par sudo."
+
+[codes.SSH-02]
+titre = "Limites SSH"
+definition = "10 sauvegardes gardées sur le serveur, 25 s au plus par commande."
+
+[codes.SSH-03]
+titre = "Guillemets"
+definition = "Entoure une valeur de guillemets simples pour le shell distant, apostrophes comprises : aucune valeur ne peut sortir de son argument."
+
+[codes.SSH-04]
+titre = "Valeurs permises"
+definition = "Adresse, utilisateur et service limités à des caractères sûrs et ne commençant pas par un tiret (pas d'option injectée dans ssh) ; chemins absolus sans retour en arrière."
+
+[codes.SSH-05]
+titre = "SSH configuré"
+definition = "Vrai si une adresse SSH est renseignée."
+
+[codes.SSH-06]
+titre = "Contrôle des réglages SSH"
+definition = "Nettoie et vérifie les réglages, port 22 par défaut, clé privée existante."
+
+[codes.SSH-07]
+titre = "Arguments de ssh"
+definition = "Mode non interactif, empreinte retenue à la première connexion puis exigée, délai de connexion, clé imposée si choisie, « -- » avant la cible."
+
+[codes.SSH-08]
+titre = "Commande distante"
+definition = "Lance ssh sans fenêtre sous Windows, envoie l'entrée, lit les sorties (taille bornée), coupe au-delà du délai, traduit l'erreur."
+
+[codes.SSH-09]
+titre = "Test SSH"
+definition = "Vérifie la connexion, l'état du service et que sudo ne demande pas de mot de passe."
+
+[codes.SSH-10]
+titre = "Lire icecast.xml"
+definition = "Contenu du fichier de configuration distant."
+
+[codes.SSH-11]
+titre = "Envoyer icecast.xml"
+definition = "Sauvegarde horodatée de l'ancien fichier, écriture par tee, ménage des sauvegardes au-delà de 10."
+
+[codes.SSH-12]
+titre = "Service Icecast"
+definition = "systemctl start, stop ou restart ; toute autre action est refusée."
+
+[codes.SSH-13]
+titre = "Journaux distants"
+definition = "Fin de error.log ou access.log, ou journal systemd du service (console)."
+
+[codes.SSH-14]
+titre = "Libellé du fichier distant"
+definition = "utilisateur@hôte:chemin."
+
+[codes.SSH-15]
+titre = "Erreurs SSH"
+definition = "Messages clairs : empreinte changée (refus), clé refusée, sudo avec mot de passe, hôte introuvable, connexion refusée, délai."
+
+[codes.MID-01]
+titre = "Événement MIDI"
+definition = "blast://midi, envoyé à l'interface à chaque note ou contrôleur reçu."
+
+[codes.MID-02]
+titre = "Message MIDI"
+definition = "Type, canal (0 à 15), numéro et valeur."
+
+[codes.MID-03]
+titre = "Type de message"
+definition = "Note ou contrôleur continu (CC)."
+
+[codes.MID-04]
+titre = "Lecture d'un message"
+definition = "Note jouée, note relâchée (valeur 0) ou CC ; les autres messages sont ignorés."
+
+[codes.MID-05]
+titre = "Écriture d'un message"
+definition = "Octets d'une note ou d'un CC, pour les voyants."
+
+[codes.MID-06]
+titre = "Appareils MIDI"
+definition = "Entrées et sorties disponibles, appareils ouverts, erreur éventuelle."
+
+[codes.MID-07]
+titre = "Connexions MIDI"
+definition = "Entrée et sortie ouvertes, avec leur nom."
+
+[codes.MID-08]
+titre = "Lister les appareils"
+definition = "Entrées et sorties MIDI du système."
+
+[codes.MID-09]
+titre = "Ouvrir les appareils"
+definition = "Ouvre ou ferme l'entrée et la sortie seulement si le choix change."
+
+[codes.MID-10]
+titre = "Envoyer aux voyants"
+definition = "Écrit des messages sur la sortie ouverte."
+
+[codes.MID-11]
+titre = "Ouvrir l'entrée"
+definition = "Se branche sur le contrôleur choisi et relaie ses notes et CC à l'interface."
+
+[codes.MID-12]
+titre = "Ouvrir la sortie"
+definition = "Se branche sur la sortie choisie pour les voyants."
+
+[codes.CFG-37]
+titre = "Réglages MIDI"
+definition = "Entrée, sortie, voyants et liste des liaisons."
+
+[codes.CFG-38]
+titre = "Liaison MIDI"
+definition = "Action de BLAST liée à une note ou un CC sur un canal."
+
+[codes.CFG-39]
+titre = "Liaisons au plus"
+definition = "512 liaisons."
+
+[codes.CFG-40]
+titre = "Nettoyage MIDI"
+definition = "Noms d'appareils sans caractère de contrôle, liaisons valides et sans doublon."
+
+[codes.APP-58]
+titre = "Commande midi_ports"
+definition = "Appareils MIDI disponibles et ouverts."
+
+[codes.APP-59]
+titre = "Commande save_midi"
+definition = "Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement."
+
+[codes.APP-60]
+titre = "Commande midi_send"
+definition = "Envoie au plus 256 messages aux voyants."
+
+[codes.HTM-64]
+titre = "Onglet Studio MIDI"
+definition = "Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre."
+
+[codes.HTM-65]
+titre = "Réglages SSH d'un serveur distant"
+definition = "Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH."
+
+[codes.STY-32]
+titre = "Liste MIDI"
+definition = "Colonnes de la liste des liaisons MIDI."
+
+[codes.UI-204]
+titre = "Faders et potards"
+definition = "Actions continues (volumes, crossfader, niveaux) et curseur qu'elles pilotent."
+
+[codes.UI-205]
+titre = "Actions MIDI"
+definition = "Faders et potards puis les actions des raccourcis clavier."
+
+[codes.UI-206]
+titre = "Déplacer un curseur"
+definition = "Ramène la valeur 0–127 sur la plage du curseur, envoie input aussitôt et change 0,4 s après le dernier mouvement (pour ne pas enregistrer à chaque cran)."
+
+[codes.UI-207]
+titre = "Message reçu"
+definition = "En apprentissage, lie le contrôle ; sinon un CC déplace un curseur, une note (ou un CC qui passe 64) déclenche l'action, relâchement compris pour Parler et les pads."
+
+[codes.UI-208]
+titre = "Apprendre"
+definition = "Lie le contrôle reçu à l'action, retire son ancienne liaison et prévient s'il servait ailleurs."
+
+[codes.UI-209]
+titre = "Voyants"
+definition = "Allume le voyant des boutons liés à la lecture, au micro ouvert et à l'auto-mix ; n'envoie que les changements."
+
+[codes.UI-210]
+titre = "Listes d'appareils"
+definition = "Remplit entrée et sortie, garde un appareil débranché visible."
+
+[codes.UI-211]
+titre = "Liste des liaisons"
+definition = "Une ligne par action : liaison actuelle, Apprendre, Retirer."
+
+[codes.UI-212]
+titre = "Réglages MIDI"
+definition = "Garde les liaisons reçues avec les réglages."
+
+[codes.UI-213]
+titre = "Studio MIDI"
+definition = "Écoute le contrôleur, enregistre les choix, rafraîchit la liste quand l'onglet s'ouvre."
+
+[codes.UI-214]
+titre = "Serveur gérable"
+definition = "Serveur local, ou distant avec une connexion SSH."
+
+[codes.UI-215]
+titre = "Réglages SSH"
+definition = "Lit les champs SSH, teste la connexion, choisit la clé privée."
+
+[codes.ICM-31]
+titre = "Envoi de configuration par SSH"
+definition = "Lit le fichier distant, applique les changements, vérifie le XML, l'envoie (avec sauvegarde), recopie les identifiants, redémarre si demandé."
+
+[codes.ICM-32]
+titre = "Commande ice_test_ssh"
+definition = "Teste la connexion SSH d'un profil, hors du fil de l'interface."
