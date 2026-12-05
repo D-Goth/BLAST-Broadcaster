@@ -474,6 +474,7 @@
         <button class="tab" data-tab="rotation">Grilles</button>
         <button class="tab" data-tab="appearance">Apparence</button>
         <button class="tab" data-tab="shortcuts">Raccourcis</button>
+        <button class="tab" data-tab="studio">Studio MIDI</button>
         <button class="tab" data-tab="about">À propos</button>
         <div class="spacer"></div>
         <div class="store-info muted" id="store-info"></div>
@@ -883,6 +884,27 @@
         </div>
       </section>
 
+      <!-- [HTM-64] -->
+      <section class="tab-page hidden" data-page="studio">
+        <div class="form shortcuts">
+          <p class="muted">Branche un contrôleur MIDI (platine, surface de contrôle, console avec sortie MIDI) puis clique sur <b>Apprendre</b> et bouge le fader ou appuie sur le bouton voulu. Les boutons pilotent les mêmes actions que les raccourcis clavier ; les faders et potards pilotent les volumes.</p>
+          <div class="grid2">
+            <label>Contrôleur (entrée)<select id="midi-input"></select></label>
+            <label>Voyants (sortie)<select id="midi-output"></select></label>
+            <label class="check span2"><input type="checkbox" id="midi-leds"> Allumer le voyant d'un bouton quand son action est active (lecture, micro ouvert, auto-mix)</label>
+          </div>
+          <div class="form-actions">
+            <span class="form-result" id="midi-result"></span>
+            <span class="spacer"></span>
+            <button type="button" class="btn small" id="midi-refresh">Actualiser la liste</button>
+          </div>
+          <div id="midi-list" class="sc-list"></div>
+          <div class="form-actions">
+            <button type="button" class="btn ghost small" id="midi-clear">Tout effacer</button>
+          </div>
+        </div>
+      </section>
+
       <!-- [HTM-16] -->
       <section class="tab-page hidden" data-page="about">
         <div class="form about">
@@ -1142,6 +1164,20 @@
                   <label class="span2">Dossier d'installation d'Icecast<span class="pw"><input name="install_dir" placeholder="C:\Program Files\Icecast"><button type="button" class="btn small" id="ice-pick-dir">Parcourir…</button></span></label>
                   <label class="span2">Fichier de configuration<span class="pw"><input name="config_path" placeholder="trouvé automatiquement dans le dossier"><button type="button" class="btn small" id="ice-pick-xml">Parcourir…</button></span></label>
                   <label class="span2 muted" id="ice-exe-info"></label>
+                </div>
+                <!-- [HTM-65] -->
+                <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
+                <div class="grid2" data-where="remote">
+                  <label>Adresse SSH<input name="ssh_host" placeholder="vide : pas de SSH"></label>
+                  <label>Port SSH<input name="ssh_port" type="number" min="1" max="65535"></label>
+                  <label>Utilisateur<input name="ssh_user" placeholder="blast"></label>
+                  <label>Clé privée<span class="pw"><input name="ssh_key" placeholder="vide : clés et agent SSH habituels"><button type="button" class="btn small" id="ice-pick-key">Parcourir…</button></span></label>
+                  <label class="span2">Fichier de configuration sur le serveur<input name="ssh_config_path"></label>
+                  <label>Service systemd<input name="ssh_service"></label>
+                  <label>Dossier des journaux<input name="ssh_log_dir"></label>
+                  <label class="check span2"><input name="ssh_sudo" type="checkbox"> Passer par sudo (sans mot de passe) pour le service et le fichier de configuration</label>
+                  <p class="muted span2">Connexion par clé uniquement, avec le client OpenSSH du système. L'empreinte du serveur est retenue à la première connexion ; si elle change ensuite, BLAST refuse de se connecter. Avant chaque envoi, l'ancienne configuration est sauvegardée sur le serveur (10 dernières versions gardées).</p>
+                  <div class="form-actions span2"><span class="form-result" id="ice-ssh-result"></span><span class="spacer"></span><button type="button" class="btn small" id="ice-ssh-test">Tester SSH</button></div>
                 </div>
                 <div class="form-section">Connexion à l'interface admin</div>
                 <div class="grid2">

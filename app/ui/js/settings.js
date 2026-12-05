@@ -3,6 +3,7 @@ import { cast, statusOf, STATUS_LABEL } from "./cast.js";
 import { renderAbout } from "./update.js";
 import { applySettingsView as applyRotation } from "./rotation.js";
 import { fillAntenna } from "./antenna.js";
+import { applySettings as applyMidi } from "./midi.js";
 
 // [UI-41]
 const BITRATES = [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -117,6 +118,7 @@ function applySettings(view, keepSelection = true) {
   chatForm.elements.token.placeholder = view.chat_has_token ? "•••••• enregistré" : "jeton avec les droits chat:read et chat:edit";
   $("#chat-forget").disabled = !view.chat_has_token;
   fillAntenna(view);
+  applyMidi(view);
   const aura = $("#aura-form");
   fillForm(aura, view.aura);
   aura.elements.password.value = "";

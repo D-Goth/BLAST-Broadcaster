@@ -20,6 +20,7 @@ import * as layout from "./layout.js";
 import * as queue from "./queue.js";
 import * as selectmenu from "./selectmenu.js";
 import * as antenna from "./antenna.js";
+import * as midi from "./midi.js";
 
 // [UI-15]
 function tickClock() {
@@ -31,6 +32,7 @@ async function subscribe() {
   await listen("blast://state", (e) => {
     S.state = e.payload;
     decks.renderState();
+    midi.syncLeds();
   });
   await listen("blast://playlist", (e) => {
     S.entries = e.payload.entries;
@@ -53,7 +55,7 @@ async function subscribe() {
 
 // [UI-17]
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");
@@ -73,6 +75,7 @@ async function start() {
     shortcuts.setBindings(view.shortcuts);
     voice.applySettings(view);
     jingles.applySettings(view);
+    midi.applySettings(view);
   } catch (e) {
     toast("error", String(e));
   }

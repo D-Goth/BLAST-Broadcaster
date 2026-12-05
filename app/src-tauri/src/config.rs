@@ -360,6 +360,7 @@ pub struct IceServerProfile {
     pub admin_user: String,
     pub autostart: bool,
     pub stop_on_exit: bool,
+    pub ssh: crate::ssh::SshSettings,
 }
 
 impl Default for IceServerProfile {
@@ -377,6 +378,7 @@ impl Default for IceServerProfile {
             admin_user: "admin".into(),
             autostart: false,
             stop_on_exit: false,
+            ssh: crate::ssh::SshSettings::default(),
         }
     }
 }
@@ -408,6 +410,69 @@ pub struct AppConfig {
     pub layout: Option<String>,
     pub shortcuts: Option<Vec<Binding>>,
     pub antenna: AntennaSettings,
+    pub midi: MidiSettings,
+}
+
+// [CFG-37]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MidiSettings {
+    pub input: Option<String>,
+    pub output: Option<String>,
+    pub leds: bool,
+    pub bindings: Vec<MidiBinding>,
+}
+
+impl Default for MidiSettings {
+    fn default() -> Self {
+        Self {
+            input: None,
+            output: None,
+            leds: true,
+            bindings: Vec::new(),
+        }
+    }
+}
+
+// [CFG-38]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiBinding {
+    pub action: String,
+    pub kind: crate::midi::MidiKind,
+    pub channel: u8,
+    pub number: u8,
+}
+
+// [CFG-39]
+pub const MIDI_BINDINGS_MAX: usize = 512;
+
+impl MidiSettings {
+    // [CFG-40]
+    pub fn sanitize(&mut self) {
+        let port = |p: &mut Option<String>| {
+            *p = p
+                .take()
+                .map(|s| {
+                    s.chars()
+                        .filter(|c| !c.is_control())
+                        .take(200)
+                        .collect::<String>()
+                })
+                .filter(|s| !s.trim().is_empty());
+        };
+        port(&mut self.input);
+        port(&mut self.output);
+        let mut seen = std::collections::HashSet::new();
+        self.bindings.retain(|b| {
+            !b.action.is_empty()
+                && b.action.len() <= 512
+                && !b.action.chars().any(char::is_control)
+                && b.channel < 16
+                && b.number < 128
+                && seen.insert((b.kind, b.channel, b.number))
+        });
+        self.bindings.truncate(MIDI_BINDINGS_MAX);
+    }
 }
 
 // [CFG-33]

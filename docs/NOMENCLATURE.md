@@ -29,25 +29,27 @@ ne pas le modifier à la main.
 | [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 23 |
 | [`CAST`](#cast) | Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast) | 18 |
 | [`PROT`](#prot) | Protocoles Icecast / Shoutcast et statistiques (blast-cast) | 23 |
+| [`SSH`](#ssh) | Administration d'un Icecast distant par le client OpenSSH du système | 15 |
+| [`MID`](#mid) | Contrôleurs MIDI : entrée, voyants | 12 |
 | [`RDS`](#rds) | Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast) | 21 |
 | [`AURA`](#aura) | Pilotage d'OBS par obs-websocket (blast-aura) | 24 |
 | [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 60 |
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 57 |
-| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 36 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 60 |
+| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 40 |
 | [`SEC`](#sec) | Mots de passe dans le trousseau du système | 9 |
-| [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 30 |
+| [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 32 |
 | [`JRN`](#jrn) | Journal de diagnostic (blast.log) | 8 |
 | [`UPD`](#upd) | Vérification et installation des mises à jour | 11 |
 | [`PL`](#pl) | Playlist côté application | 24 |
 | [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 199 |
-| [`UI`](#ui) | Interface : modules JavaScript | 202 |
-| [`STY`](#sty) | Interface : feuille de style | 31 |
-| [`HTM`](#htm) | Interface : structure de la page | 63 |
+| [`UI`](#ui) | Interface : modules JavaScript | 214 |
+| [`STY`](#sty) | Interface : feuille de style | 32 |
+| [`HTM`](#htm) | Interface : structure de la page | 65 |
 
 ## CORE
 
@@ -2469,6 +2471,504 @@ pub fn test_output(
             cfg.host,
             cfg.port,
 …
+```
+
+
+## SSH
+
+Administration d'un Icecast distant par le client OpenSSH du système
+
+### [SSH-01] Réglages SSH
+
+Adresse, port, utilisateur, clé privée facultative, chemin de icecast.xml, service systemd, dossier des journaux, passage par sudo.
+
+`app/src-tauri/src/ssh.rs` ligne 9
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SshSettings {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub key: Option<PathBuf>,
+    pub config_path: String,
+    pub service: String,
+    pub log_dir: String,
+    pub sudo: bool,
+}
+```
+
+### [SSH-02] Limites SSH
+
+10 sauvegardes gardées sur le serveur, 25 s au plus par commande.
+
+`app/src-tauri/src/ssh.rs` ligne 38
+
+```rust
+const BACKUPS_KEPT: usize = 10;
+```
+
+### [SSH-03] Guillemets
+
+Entoure une valeur de guillemets simples pour le shell distant, apostrophes comprises : aucune valeur ne peut sortir de son argument.
+
+`app/src-tauri/src/ssh.rs` ligne 42
+
+```rust
+pub fn quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+```
+
+### [SSH-04] Valeurs permises
+
+Adresse, utilisateur et service limités à des caractères sûrs et ne commençant pas par un tiret (pas d'option injectée dans ssh) ; chemins absolus sans retour en arrière.
+
+`app/src-tauri/src/ssh.rs` ligne 47
+
+```rust
+fn valid_host(h: &str) -> bool {
+    !h.is_empty()
+        && h.len() <= 253
+        && !h.starts_with('-')
+        && h.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']' | '_'))
+}
+```
+
+### [SSH-05] SSH configuré
+
+Vrai si une adresse SSH est renseignée.
+
+`app/src-tauri/src/ssh.rs` ligne 77
+
+```rust
+pub fn enabled(&self) -> bool {
+    !self.host.trim().is_empty()
+}
+```
+
+### [SSH-06] Contrôle des réglages SSH
+
+Nettoie et vérifie les réglages, port 22 par défaut, clé privée existante.
+
+`app/src-tauri/src/ssh.rs` ligne 82
+
+```rust
+pub fn normalize(&mut self) -> Result<(), String> {
+    self.host = self.host.trim().to_string();
+    self.user = self.user.trim().to_string();
+    self.config_path = self.config_path.trim().to_string();
+    self.service = self.service.trim().to_string();
+    self.log_dir = self.log_dir.trim().trim_end_matches('/').to_string();
+    self.key = self.key.take().filter(|k| !k.as_os_str().is_empty());
+    if !self.enabled() {
+        return Ok(());
+    }
+    if !valid_host(&self.host) {
+        return Err("Adresse SSH invalide.".into());
+…
+```
+
+### [SSH-07] Arguments de ssh
+
+Mode non interactif, empreinte retenue à la première connexion puis exigée, délai de connexion, clé imposée si choisie, « -- » avant la cible.
+
+`app/src-tauri/src/ssh.rs` ligne 130
+
+```rust
+fn args(&self, remote: &str) -> Vec<String> {
+    let mut a: Vec<String> = [
+        "-p",
+        &self.port.to_string(),
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-o",
+        "ConnectTimeout=8",
+        "-o",
+        "ServerAliveInterval=5",
+…
+```
+
+### [SSH-08] Commande distante
+
+Lance ssh sans fenêtre sous Windows, envoie l'entrée, lit les sorties (taille bornée), coupe au-delà du délai, traduit l'erreur.
+
+`app/src-tauri/src/ssh.rs` ligne 159
+
+```rust
+pub fn run(&self, remote: &str, input: Option<Vec<u8>>) -> Result<String, String> {
+    if !self.enabled() {
+        return Err("Connexion SSH non configurée : onglet CONNEXION du serveur.".into());
+    }
+    let mut cmd = Command::new("ssh");
+    cmd.args(self.args(remote))
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+…
+```
+
+### [SSH-09] Test SSH
+
+Vérifie la connexion, l'état du service et que sudo ne demande pas de mot de passe.
+
+`app/src-tauri/src/ssh.rs` ligne 228
+
+```rust
+pub fn test(&self) -> Result<String, String> {
+    let out = self.run(
+        &format!(
+            "printf 'BLAST-OK\\n'; systemctl is-active {} 2>/dev/null; true",
+            quote(&self.service)
+        ),
+        None,
+    )?;
+    let mut lines = out.lines();
+    if lines.next() != Some("BLAST-OK") {
+        return Err("Réponse inattendue du serveur.".into());
+    }
+…
+```
+
+### [SSH-10] Lire icecast.xml
+
+Contenu du fichier de configuration distant.
+
+`app/src-tauri/src/ssh.rs` ligne 260
+
+```rust
+pub fn read_config(&self) -> Result<String, String> {
+    self.run(
+        &format!("{}cat {}", self.sudo(), quote(&self.config_path)),
+        None,
+    )
+}
+```
+
+### [SSH-11] Envoyer icecast.xml
+
+Sauvegarde horodatée de l'ancien fichier, écriture par tee, ménage des sauvegardes au-delà de 10.
+
+`app/src-tauri/src/ssh.rs` ligne 268
+
+```rust
+pub fn write_config(&self, xml: &str) -> Result<(), String> {
+    let path = quote(&self.config_path);
+    let sudo = self.sudo();
+    let script = format!(
+        "set -e; f={path}; b=\"$f.blast-$(date +%Y%m%d-%H%M%S)\"; \
+         {sudo}cp -p \"$f\" \"$b\"; {sudo}tee \"$f\" >/dev/null; \
+         ls -1t \"$f\".blast-* 2>/dev/null | tail -n +{} | while IFS= read -r o; do {sudo}rm -f -- \"$o\"; done",
+        BACKUPS_KEPT + 1
+    );
+    self.run(&script, Some(xml.as_bytes().to_vec())).map(|_| ())
+}
+```
+
+### [SSH-12] Service Icecast
+
+systemctl start, stop ou restart ; toute autre action est refusée.
+
+`app/src-tauri/src/ssh.rs` ligne 281
+
+```rust
+pub fn power(&self, action: &str) -> Result<String, String> {
+    let verb = match action {
+        "start" => "start",
+        "stop" => "stop",
+        "restart" => "restart",
+        _ => return Err("Action inconnue.".into()),
+    };
+    self.run(
+        &format!("{}systemctl {verb} {}", self.sudo(), quote(&self.service)),
+        None,
+    )?;
+    Ok(match verb {
+…
+```
+
+### [SSH-13] Journaux distants
+
+Fin de error.log ou access.log, ou journal systemd du service (console).
+
+`app/src-tauri/src/ssh.rs` ligne 301
+
+```rust
+pub fn log(&self, which: &str, lines: usize) -> Result<String, String> {
+    let n = lines.clamp(10, 5000);
+    let cmd = match which {
+        "console" => format!(
+            "{}journalctl -u {} -n {n} --no-pager -o short-iso",
+            self.sudo(),
+            quote(&self.service)
+        ),
+        "access" | "error" => format!(
+            "{}tail -n {n} {}",
+            self.sudo(),
+            quote(&format!("{}/{which}.log", self.log_dir))
+…
+```
+
+### [SSH-14] Libellé du fichier distant
+
+utilisateur@hôte:chemin.
+
+`app/src-tauri/src/ssh.rs` ligne 320
+
+```rust
+pub fn label(&self) -> String {
+    format!("{}@{}:{}", self.user, self.host, self.config_path)
+}
+```
+
+### [SSH-15] Erreurs SSH
+
+Messages clairs : empreinte changée (refus), clé refusée, sudo avec mot de passe, hôte introuvable, connexion refusée, délai.
+
+`app/src-tauri/src/ssh.rs` ligne 326
+
+```rust
+fn explain(stderr: &str, host: &str) -> String {
+    let e = stderr.trim();
+    if e.contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
+        || e.contains("Host key verification failed")
+    {
+        return format!(
+            "L'empreinte de {host} a changé depuis la première connexion : refus par sécurité. Si le serveur a été réinstallé, vérifie l'empreinte puis lance « ssh-keygen -R {host} »."
+        );
+    }
+    if e.contains("Permission denied") {
+        return format!(
+            "Clé SSH refusée par {host} (ou phrase de passe non chargée dans l'agent SSH)."
+…
+```
+
+
+## MID
+
+Contrôleurs MIDI : entrée, voyants
+
+### [MID-01] Événement MIDI
+
+blast://midi, envoyé à l'interface à chaque note ou contrôleur reçu.
+
+`app/src-tauri/src/midi.rs` ligne 9
+
+```rust
+pub const EV_MIDI: &str = "blast://midi";
+```
+
+### [MID-02] Message MIDI
+
+Type, canal (0 à 15), numéro et valeur.
+
+`app/src-tauri/src/midi.rs` ligne 13
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiMsg {
+    pub kind: MidiKind,
+    pub channel: u8,
+    pub number: u8,
+    pub value: u8,
+}
+```
+
+### [MID-03] Type de message
+
+Note ou contrôleur continu (CC).
+
+`app/src-tauri/src/midi.rs` ligne 22
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MidiKind {
+    Note,
+    Cc,
+}
+```
+
+### [MID-04] Lecture d'un message
+
+Note jouée, note relâchée (valeur 0) ou CC ; les autres messages sont ignorés.
+
+`app/src-tauri/src/midi.rs` ligne 30
+
+```rust
+pub fn parse(bytes: &[u8]) -> Option<MidiMsg> {
+    let (&status, rest) = bytes.split_first()?;
+    let channel = status & 0x0F;
+    let (number, value) = match rest {
+        [n, v, ..] => (*n & 0x7F, *v & 0x7F),
+        _ => return None,
+    };
+    let (kind, value) = match status & 0xF0 {
+        0x90 => (MidiKind::Note, value),
+        0x80 => (MidiKind::Note, 0),
+        0xB0 => (MidiKind::Cc, value),
+        _ => return None,
+…
+```
+
+### [MID-05] Écriture d'un message
+
+Octets d'une note ou d'un CC, pour les voyants.
+
+`app/src-tauri/src/midi.rs` ligne 52
+
+```rust
+pub fn encode(m: MidiMsg) -> [u8; 3] {
+    let status = match m.kind {
+        MidiKind::Note => 0x90,
+        MidiKind::Cc => 0xB0,
+    } | (m.channel & 0x0F);
+    [status, m.number & 0x7F, m.value & 0x7F]
+}
+```
+
+### [MID-06] Appareils MIDI
+
+Entrées et sorties disponibles, appareils ouverts, erreur éventuelle.
+
+`app/src-tauri/src/midi.rs` ligne 61
+
+```rust
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct MidiPorts {
+    pub inputs: Vec<String>,
+    pub outputs: Vec<String>,
+    pub input: Option<String>,
+    pub output: Option<String>,
+    pub error: Option<String>,
+}
+```
+
+### [MID-07] Connexions MIDI
+
+Entrée et sortie ouvertes, avec leur nom.
+
+`app/src-tauri/src/midi.rs` ligne 71
+
+```rust
+#[derive(Default)]
+pub struct Midi {
+    input: Mutex<Option<(String, MidiInputConnection<()>)>>,
+    output: Mutex<Option<(String, MidiOutputConnection)>>,
+}
+```
+
+### [MID-08] Lister les appareils
+
+Entrées et sorties MIDI du système.
+
+`app/src-tauri/src/midi.rs` ligne 79
+
+```rust
+pub fn ports(&self) -> MidiPorts {
+    let mut p = MidiPorts::default();
+    match MidiInput::new(CLIENT) {
+        Ok(i) => {
+            p.inputs = i
+                .ports()
+                .iter()
+                .filter_map(|x| i.port_name(x).ok())
+                .collect()
+        }
+        Err(e) => p.error = Some(format!("MIDI indisponible : {e}")),
+    }
+…
+```
+
+### [MID-09] Ouvrir les appareils
+
+Ouvre ou ferme l'entrée et la sortie seulement si le choix change.
+
+`app/src-tauri/src/midi.rs` ligne 112
+
+```rust
+pub fn open<R: Runtime>(
+    &self,
+    app: &AppHandle<R>,
+    input: Option<&str>,
+    output: Option<&str>,
+) -> Result<(), String> {
+    let mut errors = Vec::new();
+    if let Ok(mut g) = self.input.lock() {
+        if g.as_ref().map(|(n, _)| n.as_str()) != input {
+            *g = None;
+            if let Some(name) = input {
+                match connect_input(app.clone(), name) {
+…
+```
+
+### [MID-10] Envoyer aux voyants
+
+Écrit des messages sur la sortie ouverte.
+
+`app/src-tauri/src/midi.rs` ligne 151
+
+```rust
+pub fn send(&self, msgs: &[MidiMsg]) -> Result<(), String> {
+    let mut g = self.output.lock().map_err(|e| e.to_string())?;
+    let Some((_, conn)) = g.as_mut() else {
+        return Ok(());
+    };
+    for m in msgs {
+        conn.send(&encode(*m))
+            .map_err(|e| format!("envoi MIDI : {e}"))?;
+    }
+    Ok(())
+}
+```
+
+### [MID-11] Ouvrir l'entrée
+
+Se branche sur le contrôleur choisi et relaie ses notes et CC à l'interface.
+
+`app/src-tauri/src/midi.rs` ligne 165
+
+```rust
+fn connect_input<R: Runtime>(
+    app: AppHandle<R>,
+    name: &str,
+) -> Result<MidiInputConnection<()>, String> {
+    let mut input = MidiInput::new(CLIENT).map_err(|e| format!("MIDI indisponible : {e}"))?;
+    input.ignore(midir::Ignore::All);
+    let port = input
+        .ports()
+        .into_iter()
+        .find(|p| input.port_name(p).is_ok_and(|n| n == name))
+        .ok_or_else(|| format!("contrôleur « {name} » introuvable (branché ?)"))?;
+    input
+…
+```
+
+### [MID-12] Ouvrir la sortie
+
+Se branche sur la sortie choisie pour les voyants.
+
+`app/src-tauri/src/midi.rs` ligne 191
+
+```rust
+fn connect_output(name: &str) -> Result<MidiOutputConnection, String> {
+    let output = MidiOutput::new(CLIENT).map_err(|e| format!("MIDI indisponible : {e}"))?;
+    let port = output
+        .ports()
+        .into_iter()
+        .find(|p| output.port_name(p).is_ok_and(|n| n == name))
+        .ok_or_else(|| format!("sortie « {name} » introuvable"))?;
+    output
+        .connect(&port, "blast-voyants")
+        .map_err(|e| format!("ouverture de « {name} » : {e}"))
+}
 ```
 
 
@@ -6066,7 +6566,7 @@ Démarrage de l'application et commandes Tauri
 
 Ouvre le journal, charge les réglages, lance le contrôleur et ajoute les fichiers passés en argument.
 
-`app/src-tauri/src/main.rs` ligne 19
+`app/src-tauri/src/main.rs` ligne 21
 
 ```rust
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -6088,7 +6588,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 Construit l'application Tauri, déclare les commandes et journalise un arrêt anormal.
 
-`app/src-tauri/src/main.rs` ligne 86
+`app/src-tauri/src/main.rs` ligne 96
 
 ```rust
 fn main() {
@@ -6164,7 +6664,7 @@ pub struct SettingsView {
 
 Construit la vue des réglages, enregistre une modification puis la transmet au contrôleur, range un mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 70
+`app/src-tauri/src/api.rs` ligne 71
 
 ```rust
 impl App {
@@ -6186,7 +6686,7 @@ impl App {
 
 Transmet une commande de l'interface au contrôleur.
 
-`app/src-tauri/src/api.rs` ligne 148
+`app/src-tauri/src/api.rs` ligne 150
 
 ```rust
 #[tauri::command]
@@ -6199,7 +6699,7 @@ pub fn blast(state: tauri::State<'_, App>, cmd: UiCommand) -> Result<(), String>
 
 Liste les thèmes intégrés et ceux de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 154
+`app/src-tauri/src/api.rs` ligne 156
 
 ```rust
 #[tauri::command]
@@ -6213,7 +6713,7 @@ pub fn themes(app: tauri::AppHandle) -> Vec<serde_json::Value> {
 
 Crée et renvoie le dossier des thèmes de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 161
+`app/src-tauri/src/api.rs` ligne 163
 
 ```rust
 #[tauri::command]
@@ -6228,7 +6728,7 @@ pub fn themes_dir(app: tauri::AppHandle) -> Option<String> {
 
 Renvoie la vue des réglages.
 
-`app/src-tauri/src/api.rs` ligne 169
+`app/src-tauri/src/api.rs` ligne 171
 
 ```rust
 #[tauri::command]
@@ -6241,7 +6741,7 @@ pub fn get_settings(state: tauri::State<'_, App>) -> SettingsView {
 
 Valide et enregistre une sortie, range son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 175
+`app/src-tauri/src/api.rs` ligne 177
 
 ```rust
 #[tauri::command]
@@ -6263,7 +6763,7 @@ pub fn save_output(
 
 Supprime une sortie et son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 201
+`app/src-tauri/src/api.rs` ligne 203
 
 ```rust
 #[tauri::command]
@@ -6278,7 +6778,7 @@ pub fn delete_output(state: tauri::State<'_, App>, id: String) -> Result<Setting
 
 Teste une sortie sans l'enregistrer.
 
-`app/src-tauri/src/api.rs` ligne 209
+`app/src-tauri/src/api.rs` ligne 211
 
 ```rust
 #[tauri::command]
@@ -6300,7 +6800,7 @@ pub async fn test_output(
 
 Enregistre les réglages OBS et leur mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 228
+`app/src-tauri/src/api.rs` ligne 230
 
 ```rust
 #[tauri::command]
@@ -6322,7 +6822,7 @@ pub fn save_aura(
 
 Teste la connexion à OBS.
 
-`app/src-tauri/src/api.rs` ligne 309
+`app/src-tauri/src/api.rs` ligne 311
 
 ```rust
 #[tauri::command]
@@ -6344,7 +6844,7 @@ pub async fn test_aura(
 
 Enregistre la sortie audio, prise en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 340
+`app/src-tauri/src/api.rs` ligne 342
 
 ```rust
 #[tauri::command]
@@ -6366,7 +6866,7 @@ pub fn save_audio(
 
 Enregistre les réglages de Voice FX en conservant le choix du micro.
 
-`app/src-tauri/src/api.rs` ligne 368
+`app/src-tauri/src/api.rs` ligne 370
 
 ```rust
 #[tauri::command]
@@ -6388,7 +6888,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
 
 Enregistre le micro et son activation, pris en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 386
+`app/src-tauri/src/api.rs` ligne 388
 
 ```rust
 #[tauri::command]
@@ -6410,7 +6910,7 @@ pub fn save_input(
 
 Affecte un son à un pad.
 
-`app/src-tauri/src/api.rs` ligne 403
+`app/src-tauri/src/api.rs` ligne 405
 
 ```rust
 #[tauri::command]
@@ -6432,7 +6932,7 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
 
 Vide un pad.
 
-`app/src-tauri/src/api.rs` ligne 455
+`app/src-tauri/src/api.rs` ligne 457
 
 ```rust
 #[tauri::command]
@@ -6445,7 +6945,7 @@ pub fn clear_pad(state: tauri::State<'_, App>, index: u16) -> Result<(), String>
 
 Enregistre le volume de la Sound FX.
 
-`app/src-tauri/src/api.rs` ligne 461
+`app/src-tauri/src/api.rs` ligne 463
 
 ```rust
 #[tauri::command]
@@ -6458,7 +6958,7 @@ pub fn save_sfx_volume(state: tauri::State<'_, App>, volume_db: f32) -> Result<(
 
 Choisit le préréglage du traitement antenne.
 
-`app/src-tauri/src/api.rs` ligne 467
+`app/src-tauri/src/api.rs` ligne 469
 
 ```rust
 #[tauri::command]
@@ -6477,7 +6977,7 @@ pub fn save_master_preset(state: tauri::State<'_, App>, preset: String) -> Resul
 
 Enregistre les règles de séparation et la durée de conservation.
 
-`app/src-tauri/src/api.rs` ligne 479
+`app/src-tauri/src/api.rs` ligne 481
 
 ```rust
 #[tauri::command]
@@ -6499,7 +6999,7 @@ pub fn save_automation(
 
 Exporte en CSV l'historique complet de la base, filtré par catégorie et par période.
 
-`app/src-tauri/src/api.rs` ligne 536
+`app/src-tauri/src/api.rs` ligne 538
 
 ```rust
 #[tauri::command]
@@ -6521,7 +7021,7 @@ pub fn export_history(
 
 Version, dépôt, journal, dossier de réglages et préférences de mise à jour.
 
-`app/src-tauri/src/api.rs` ligne 570
+`app/src-tauri/src/api.rs` ligne 572
 
 ```rust
 #[derive(Serialize)]
@@ -6541,7 +7041,7 @@ pub struct AppInfo {
 
 Renvoie les informations de l'onglet À propos.
 
-`app/src-tauri/src/api.rs` ligne 583
+`app/src-tauri/src/api.rs` ligne 585
 
 ```rust
 #[tauri::command]
@@ -6563,7 +7063,7 @@ pub fn app_info(state: tauri::State<'_, App>) -> AppInfo {
 
 Interroge GitHub ; au démarrage, ne signale que les versions plus récentes et non ignorées.
 
-`app/src-tauri/src/api.rs` ligne 603
+`app/src-tauri/src/api.rs` ligne 605
 
 ```rust
 #[tauri::command]
@@ -6585,7 +7085,7 @@ pub async fn check_update(
 
 Enregistre la vérification au démarrage et la version ignorée.
 
-`app/src-tauri/src/api.rs` ligne 753
+`app/src-tauri/src/api.rs` ligne 755
 
 ```rust
 #[tauri::command]
@@ -6607,7 +7107,7 @@ pub fn save_updates(
 
 Ouvre dans le navigateur un lien du dépôt GitHub, et seulement celui-ci.
 
-`app/src-tauri/src/api.rs` ligne 770
+`app/src-tauri/src/api.rs` ligne 772
 
 ```rust
 #[tauri::command]
@@ -6624,7 +7124,7 @@ pub fn open_link(url: String) -> Result<(), String> {
 
 Ouvre le dossier du journal ou des réglages.
 
-`app/src-tauri/src/api.rs` ligne 780
+`app/src-tauri/src/api.rs` ligne 782
 
 ```rust
 #[tauri::command]
@@ -6644,7 +7144,7 @@ pub fn open_folder(state: tauri::State<'_, App>, which: String) -> Result<(), St
 
 Enregistre les mots-clés de dossier des jingles et des pubs ; la playlist est reclassée aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 494
+`app/src-tauri/src/api.rs` ligne 496
 
 ```rust
 #[tauri::command]
@@ -6666,7 +7166,7 @@ pub fn save_categories(
 
 Enregistre le dossier des jingles (vérifié) et leur volume.
 
-`app/src-tauri/src/api.rs` ligne 514
+`app/src-tauri/src/api.rs` ligne 516
 
 ```rust
 #[tauri::command]
@@ -6688,7 +7188,7 @@ pub fn save_jingles(
 
 JPEG, PNG, WebP et AVIF.
 
-`app/src-tauri/src/api.rs` ligne 793
+`app/src-tauri/src/api.rs` ligne 795
 
 ```rust
 const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
@@ -6698,7 +7198,7 @@ const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 40 Mo.
 
-`app/src-tauri/src/api.rs` ligne 795
+`app/src-tauri/src/api.rs` ligne 797
 
 ```rust
 const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
@@ -6708,7 +7208,7 @@ const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
 
 Réglages du verre dépoli et chemin de l'image de fond copiée.
 
-`app/src-tauri/src/api.rs` ligne 798
+`app/src-tauri/src/api.rs` ligne 800
 
 ```rust
 #[derive(Serialize)]
@@ -6722,7 +7222,7 @@ pub struct AppearanceView {
 
 Lit les réglages et vérifie que l'image de fond existe encore ; gère le dossier de BLAST où l'image est copiée et le ménage des anciennes images.
 
-`app/src-tauri/src/api.rs` ligne 813
+`app/src-tauri/src/api.rs` ligne 815
 
 ```rust
 fn appearance_view(&self) -> AppearanceView {
@@ -6744,7 +7244,7 @@ fn appearance_view(&self) -> AppearanceView {
 
 Renvoie l'apparence au démarrage de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 842
+`app/src-tauri/src/api.rs` ligne 844
 
 ```rust
 #[tauri::command]
@@ -6757,7 +7257,7 @@ pub fn get_appearance(state: tauri::State<'_, App>) -> AppearanceView {
 
 Enregistre activation, flou, opacité et assombrissement, bornés à des valeurs sûres.
 
-`app/src-tauri/src/api.rs` ligne 848
+`app/src-tauri/src/api.rs` ligne 850
 
 ```rust
 #[tauri::command]
@@ -6779,7 +7279,7 @@ pub fn save_appearance(
 
 Copie l'image choisie dans le dossier de BLAST sous un nom unique, active le verre et supprime l'image précédente.
 
-`app/src-tauri/src/api.rs` ligne 864
+`app/src-tauri/src/api.rs` ligne 866
 
 ```rust
 #[tauri::command]
@@ -6801,7 +7301,7 @@ pub fn set_background(
 
 Retire l'image de fond ; le verre s'affiche alors sur un dégradé du thème.
 
-`app/src-tauri/src/api.rs` ligne 892
+`app/src-tauri/src/api.rs` ligne 894
 
 ```rust
 #[tauri::command]
@@ -6816,7 +7316,7 @@ pub fn clear_background(state: tauri::State<'_, App>) -> Result<AppearanceView, 
 
 Enregistre les dossiers de la bibliothèque (vérifiés) ; le contrôleur les relit aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 900
+`app/src-tauri/src/api.rs` ligne 902
 
 ```rust
 #[tauri::command]
@@ -6836,7 +7336,7 @@ pub fn save_library_dirs(
 
 Valide puis enregistre catégories, grilles, planning et grille hors planning.
 
-`app/src-tauri/src/api.rs` ligne 913
+`app/src-tauri/src/api.rs` ligne 915
 
 ```rust
 #[tauri::command]
@@ -6858,7 +7358,7 @@ pub fn save_rotation(
 
 Compte les titres de la bibliothèque qui correspondent à des règles de catégorie, pour l'aperçu en direct.
 
-`app/src-tauri/src/api.rs` ligne 928
+`app/src-tauri/src/api.rs` ligne 930
 
 ```rust
 #[tauri::command]
@@ -6880,7 +7380,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 167
+`app/src-tauri/src/main.rs` ligne 181
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -6894,7 +7394,7 @@ fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
 
 Enregistre les réglages du chat ; le jeton Twitch et l'identifiant de session Social Stream Ninja vont au trousseau ; refuse d'activer Social Stream Ninja sans identifiant.
 
-`app/src-tauri/src/api.rs` ligne 250
+`app/src-tauri/src/api.rs` ligne 252
 
 ```rust
 #[tauri::command]
@@ -6916,7 +7416,7 @@ pub fn save_chat(
 
 Garde le volume des deux platines dans les réglages, arrondi au demi-décibel, quand le curseur est relâché.
 
-`app/src-tauri/src/api.rs` ligne 280
+`app/src-tauri/src/api.rs` ligne 282
 
 ```rust
 #[tauri::command]
@@ -6929,7 +7429,7 @@ pub fn save_deck_gains(state: tauri::State<'_, App>, gains: [f32; 2]) -> Result<
 
 Commande deck_cover : demande au contrôleur la pochette chargée et la renvoie en binaire brut (vide s'il n'y en a pas).
 
-`app/src-tauri/src/api.rs` ligne 286
+`app/src-tauri/src/api.rs` ligne 288
 
 ```rust
 #[tauri::command]
@@ -6951,7 +7451,7 @@ pub async fn deck_cover(
 
 Refuse pendant la diffusion, micro ouvert ou platine en lecture ; télécharge le paquet signé, vérifie la signature, prépare l'arrêt, installe puis redémarre BLAST.
 
-`app/src-tauri/src/api.rs` ligne 686
+`app/src-tauri/src/api.rs` ligne 688
 
 ```rust
 #[tauri::command]
@@ -6973,7 +7473,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 174
+`app/src-tauri/src/main.rs` ligne 188
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -6995,7 +7495,7 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
 
 Évènement envoyé environ tous les 256 Ko : octets reçus et taille totale.
 
-`app/src-tauri/src/api.rs` ligne 750
+`app/src-tauri/src/api.rs` ligne 752
 
 ```rust
 pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
@@ -7005,7 +7505,7 @@ pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
 
 Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification.
 
-`app/src-tauri/src/api.rs` ligne 638
+`app/src-tauri/src/api.rs` ligne 640
 
 ```rust
 #[tauri::command]
@@ -7021,7 +7521,7 @@ pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), S
 
 Raccourcis en vigueur, raccourcis globaux refusés et session Wayland.
 
-`app/src-tauri/src/api.rs` ligne 647
+`app/src-tauri/src/api.rs` ligne 649
 
 ```rust
 #[derive(Serialize)]
@@ -7036,7 +7536,7 @@ pub struct HotkeyStatus {
 
 Vérifie la liste, réenregistre les raccourcis globaux et la garde dans les réglages ; sans liste, revient aux raccourcis d'origine.
 
-`app/src-tauri/src/api.rs` ligne 655
+`app/src-tauri/src/api.rs` ligne 657
 
 ```rust
 #[tauri::command]
@@ -7058,7 +7558,7 @@ pub fn save_shortcuts(
 
 Raccourcis en vigueur et problèmes éventuels des raccourcis globaux.
 
-`app/src-tauri/src/api.rs` ligne 676
+`app/src-tauri/src/api.rs` ligne 678
 
 ```rust
 #[tauri::command]
@@ -7075,7 +7575,7 @@ pub fn hotkey_status(app: tauri::AppHandle, state: tauri::State<'_, App>) -> Hot
 
 Mode et couleur d'un pad, contrôlés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 435
+`app/src-tauri/src/api.rs` ligne 437
 
 ```rust
 #[tauri::command]
@@ -7097,7 +7597,7 @@ pub fn save_pad_style(
 
 Réglages contrôlés et nettoyés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 959
+`app/src-tauri/src/api.rs` ligne 961
 
 ```rust
 #[tauri::command]
@@ -7116,7 +7616,7 @@ pub fn save_antenna(
 
 Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 971
+`app/src-tauri/src/api.rs` ligne 973
 
 ```rust
 #[tauri::command]
@@ -7132,6 +7632,60 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
     };
     let rt = blast_cast::rds::render_radiotext(&a.rds_rt, "BLAST", "Test RDS", &station);
 …
+```
+
+### [APP-58] Commande midi_ports
+
+Appareils MIDI disponibles et ouverts.
+
+`app/src-tauri/src/api.rs` ligne 997
+
+```rust
+#[tauri::command]
+pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::MidiPorts {
+    midi.ports()
+}
+```
+
+### [APP-59] Commande save_midi
+
+Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement.
+
+`app/src-tauri/src/api.rs` ligne 1003
+
+```rust
+#[tauri::command]
+pub fn save_midi(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, App>,
+    midi: tauri::State<'_, crate::midi::Midi>,
+    settings: crate::config::MidiSettings,
+) -> Result<SettingsView, String> {
+    let mut settings = settings;
+    settings.sanitize();
+    let warning = midi
+        .open(&app, settings.input.as_deref(), settings.output.as_deref())
+        .err();
+…
+```
+
+### [APP-60] Commande midi_send
+
+Envoie au plus 256 messages aux voyants.
+
+`app/src-tauri/src/api.rs` ligne 1020
+
+```rust
+#[tauri::command]
+pub fn midi_send(
+    midi: tauri::State<'_, crate::midi::Midi>,
+    msgs: Vec<crate::midi::MidiMsg>,
+) -> Result<(), String> {
+    if msgs.len() > 256 {
+        return Err("trop de messages MIDI".into());
+    }
+    midi.send(&msgs)
+}
 ```
 
 
@@ -7268,7 +7822,7 @@ Contenu de config.toml ; aucun mot de passe n'y figure.
 
 Lit config.toml ; un fichier illisible est mis de côté et remplacé par les valeurs par défaut.
 
-`app/src-tauri/src/config.rs` ligne 620
+`app/src-tauri/src/config.rs` ligne 685
 
 ```rust
 pub fn load(path: &Path) -> (AppConfig, Option<String>) {
@@ -7290,7 +7844,7 @@ pub fn load(path: &Path) -> (AppConfig, Option<String>) {
 
 Écrit config.toml via un fichier temporaire renommé, pour ne jamais laisser de fichier à moitié écrit.
 
-`app/src-tauri/src/config.rs` ligne 641
+`app/src-tauri/src/config.rs` ligne 706
 
 ```rust
 pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
@@ -7368,7 +7922,7 @@ pub struct LibrarySettings {
 
 ### [CFG-15] Profil d'un serveur Icecast
 
-Nom, local ou distant, dossier d'installation, exécutable, fichier de configuration, adresse, port, HTTPS, identifiant admin, lancement au démarrage et arrêt à la fermeture. Le mot de passe admin est dans le trousseau.
+Nom, local ou distant, dossier d'installation, exécutable, fichier de configuration, adresse, port, HTTPS, identifiant admin, lancement au démarrage, arrêt à la fermeture et, pour un serveur distant, connexion SSH. Le mot de passe admin est dans le trousseau.
 
 `app/src-tauri/src/config.rs` ligne 347
 
@@ -7392,7 +7946,7 @@ pub struct IceServerProfile {
 
 Liste des profils de serveurs Icecast.
 
-`app/src-tauri/src/config.rs` ligne 384
+`app/src-tauri/src/config.rs` ligne 386
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -7428,7 +7982,7 @@ pub struct ChatSettings {
 
 Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko.
 
-`app/src-tauri/src/config.rs` ligne 611
+`app/src-tauri/src/config.rs` ligne 676
 
 ```rust
 pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
@@ -7438,7 +7992,7 @@ pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
 
 Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés.
 
-`app/src-tauri/src/config.rs` ligne 614
+`app/src-tauri/src/config.rs` ligne 679
 
 ```rust
 pub fn valid_layout(json: &str) -> bool {
@@ -7451,7 +8005,7 @@ pub fn valid_layout(json: &str) -> bool {
 
 Action, combinaison en touches physiques (indépendante du clavier AZERTY/QWERTY), libellé affiché et option globale.
 
-`app/src-tauri/src/config.rs` ligne 530
+`app/src-tauri/src/config.rs` ligne 595
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -7468,7 +8022,7 @@ pub struct Binding {
 
 F1 à F12 pour les emplacements de pads, Espace pour parler, M pour le verrou, Ctrl+1/2/3 pour les bureaux.
 
-`app/src-tauri/src/config.rs` ligne 540
+`app/src-tauri/src/config.rs` ligne 605
 
 ```rust
 pub fn default_shortcuts() -> Vec<Binding> {
@@ -7490,7 +8044,7 @@ pub fn default_shortcuts() -> Vec<Binding> {
 
 256 raccourcis au plus.
 
-`app/src-tauri/src/config.rs` ligne 564
+`app/src-tauri/src/config.rs` ligne 629
 
 ```rust
 pub const SHORTCUTS_MAX: usize = 256;
@@ -7500,7 +8054,7 @@ pub const SHORTCUTS_MAX: usize = 256;
 
 Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants et jingles (par chemin).
 
-`app/src-tauri/src/config.rs` ligne 567
+`app/src-tauri/src/config.rs` ligne 632
 
 ```rust
 pub fn valid_action(action: &str) -> bool {
@@ -7522,7 +8076,7 @@ pub fn valid_action(action: &str) -> bool {
 
 Actions connues, combinaisons courtes faites de lettres, chiffres et +, pas de raccourci global sans touche physique.
 
-`app/src-tauri/src/config.rs` ligne 597
+`app/src-tauri/src/config.rs` ligne 662
 
 ```rust
 pub fn valid_bindings(list: &[Binding]) -> bool {
@@ -7666,7 +8220,7 @@ pub fn normalize_target(&self) -> Option<f32> {
 
 Alarme de silence (seuil, délai, action, secours, seulement en diffusion) et codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau).
 
-`app/src-tauri/src/config.rs` ligne 413
+`app/src-tauri/src/config.rs` ligne 478
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -7688,7 +8242,7 @@ pub struct AntennaSettings {
 
 Actions en cas de silence (alerte, titre suivant, secours) et vitesses du port série.
 
-`app/src-tauri/src/config.rs` ligne 458
+`app/src-tauri/src/config.rs` ligne 523
 
 ```rust
 pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
@@ -7698,7 +8252,7 @@ pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
 
 Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, refuse un réglage incomplet.
 
-`app/src-tauri/src/config.rs` ligne 463
+`app/src-tauri/src/config.rs` ligne 528
 
 ```rust
 pub fn sanitize(&mut self) -> Result<(), String> {
@@ -7720,7 +8274,7 @@ pub fn sanitize(&mut self) -> Result<(), String> {
 
 Liaison au codeur quand le RDS est activé.
 
-`app/src-tauri/src/config.rs` ligne 510
+`app/src-tauri/src/config.rs` ligne 575
 
 ```rust
 pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
@@ -7735,6 +8289,71 @@ pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
         }
     } else {
         RdsTarget::Tcp {
+…
+```
+
+### [CFG-37] Réglages MIDI
+
+Entrée, sortie, voyants et liste des liaisons.
+
+`app/src-tauri/src/config.rs` ligne 416
+
+```rust
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MidiSettings {
+    pub input: Option<String>,
+    pub output: Option<String>,
+    pub leds: bool,
+    pub bindings: Vec<MidiBinding>,
+}
+```
+
+### [CFG-38] Liaison MIDI
+
+Action de BLAST liée à une note ou un CC sur un canal.
+
+`app/src-tauri/src/config.rs` ligne 437
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiBinding {
+    pub action: String,
+    pub kind: crate::midi::MidiKind,
+    pub channel: u8,
+    pub number: u8,
+}
+```
+
+### [CFG-39] Liaisons au plus
+
+512 liaisons.
+
+`app/src-tauri/src/config.rs` ligne 446
+
+```rust
+pub const MIDI_BINDINGS_MAX: usize = 512;
+```
+
+### [CFG-40] Nettoyage MIDI
+
+Noms d'appareils sans caractère de contrôle, liaisons valides et sans doublon.
+
+`app/src-tauri/src/config.rs` ligne 450
+
+```rust
+pub fn sanitize(&mut self) {
+    let port = |p: &mut Option<String>| {
+        *p = p
+            .take()
+            .map(|s| {
+                s.chars()
+                    .filter(|c| !c.is_control())
+                    .take(200)
+                    .collect::<String>()
+            })
+            .filter(|s| !s.trim().is_empty());
+    };
 …
 ```
 
@@ -7951,7 +8570,7 @@ pub fn state(&self, id: &str) -> (bool, bool) {
 
 ### [ICM-06] Lancement
 
-Vérifie l'exécutable et la configuration, la valide, crée le dossier des journaux, lance Icecast et note son PID. Refusé pour un serveur distant.
+Vérifie l'exécutable et la configuration, la valide, crée le dossier des journaux, lance Icecast et note son PID. Un serveur distant se lance par SSH (commande ice_power).
 
 `app/src-tauri/src/icecast.rs` ligne 108
 
@@ -8103,7 +8722,7 @@ fn ice_view(&self, warning: Option<String>) -> IceView {
 
 ### [ICM-14] Construction de la vue de configuration
 
-Charge icecast.xml d'un serveur local ; un serveur distant demandera SSH.
+Charge icecast.xml d'un serveur local, ou le lit par SSH sur un serveur distant.
 
 `app/src-tauri/src/icecast.rs` ligne 292
 
@@ -8115,11 +8734,11 @@ fn ice_config_view(
     message: Option<String>,
 ) -> Result<ConfigView, String> {
     if p.remote {
-        return Err("La configuration d'un serveur distant se modifiera par SSH (prochaine étape). Le tableau de bord, les auditeurs et les actions admin fonctionnent déjà.".into());
-    }
-    let path = p
-        .config_path
-        .clone()
+        if !p.ssh.enabled() {
+            return Err("Pour modifier la configuration d'un serveur distant, renseigne la connexion SSH dans l'onglet CONNEXION. Le tableau de bord, les auditeurs et les actions admin fonctionnent sans.".into());
+        }
+        let doc = IceDocument::parse(&p.ssh.read_config()?)?;
+        return Ok(ConfigView {
 …
 ```
 
@@ -8127,7 +8746,7 @@ fn ice_config_view(
 
 Renvoie la vue de la fenêtre Icecast.
 
-`app/src-tauri/src/icecast.rs` ligne 345
+`app/src-tauri/src/icecast.rs` ligne 357
 
 ```rust
 #[tauri::command]
@@ -8140,7 +8759,7 @@ pub fn ice_list(state: tauri::State<'_, App>) -> IceView {
 
 Cherche une installation dans un dossier donné, ou aux emplacements habituels.
 
-`app/src-tauri/src/icecast.rs` ligne 351
+`app/src-tauri/src/icecast.rs` ligne 363
 
 ```rust
 #[tauri::command]
@@ -8154,9 +8773,9 @@ pub fn ice_detect(dir: Option<PathBuf>) -> Vec<Install> {
 
 ### [ICM-17] Commande ice_save_server
 
-Valide le profil, crée son identifiant, cherche l'exécutable, reprend port, identifiant et mot de passe admin dans icecast.xml, range le mot de passe dans le trousseau, prévient si l'admin d'un hôte distant passe en HTTP.
+Valide le profil et sa connexion SSH, crée son identifiant, cherche l'exécutable, reprend port, identifiant et mot de passe admin dans icecast.xml, range le mot de passe dans le trousseau, prévient si l'admin d'un hôte distant passe en HTTP.
 
-`app/src-tauri/src/icecast.rs` ligne 360
+`app/src-tauri/src/icecast.rs` ligne 372
 
 ```rust
 #[tauri::command]
@@ -8178,7 +8797,7 @@ pub fn ice_save_server(
 
 Arrête le serveur s'il a été lancé par BLAST, efface son mot de passe et son profil ; icecast.xml n'est pas supprimé.
 
-`app/src-tauri/src/icecast.rs` ligne 433
+`app/src-tauri/src/icecast.rs` ligne 446
 
 ```rust
 #[tauri::command]
@@ -8197,7 +8816,7 @@ pub fn ice_delete_server(state: tauri::State<'_, App>, id: String) -> Result<Ice
 
 Statistiques admin, sinon sonde publique, avec un message adapté (arrêté, en démarrage, mot de passe manquant ou refusé).
 
-`app/src-tauri/src/icecast.rs` ligne 445
+`app/src-tauri/src/icecast.rs` ligne 458
 
 ```rust
 #[tauri::command]
@@ -8217,9 +8836,9 @@ pub async fn ice_status(app: tauri::AppHandle, id: String) -> Result<StatusView,
 
 ### [ICM-20] Commande ice_power
 
-Démarre, arrête ou redémarre un serveur local.
+Démarre, arrête ou redémarre un serveur local, ou le service systemd d'un serveur distant par SSH.
 
-`app/src-tauri/src/icecast.rs` ligne 509
+`app/src-tauri/src/icecast.rs` ligne 522
 
 ```rust
 #[tauri::command]
@@ -8231,31 +8850,35 @@ pub async fn ice_power(
     let p = app.state::<App>().ice_profile(&id)?;
     blocking(move || {
         let state = app.state::<App>();
-        match action.as_str() {
-            "start" => state.ice.start(&p),
-            "stop" => state.ice.stop(&p.id),
+        if p.remote {
+            let r = p.ssh.power(&action);
+            if r.is_ok() {
 …
 ```
 
 ### [ICM-21] Commande ice_get_config
 
-Renvoie la vue de la configuration d'un serveur.
+Renvoie la vue de la configuration d'un serveur, hors du fil de l'interface (lecture SSH possible).
 
-`app/src-tauri/src/icecast.rs` ligne 535
+`app/src-tauri/src/icecast.rs` ligne 555
 
 ```rust
 #[tauri::command]
-pub fn ice_get_config(state: tauri::State<'_, App>, id: String) -> Result<ConfigView, String> {
-    let p = state.ice_profile(&id)?;
-    state.ice_config_view(&p, Vec::new(), None)
+pub async fn ice_get_config(app: tauri::AppHandle, id: String) -> Result<ConfigView, String> {
+    blocking(move || {
+        let state = app.state::<App>();
+        let p = state.ice_profile(&id)?;
+        state.ice_config_view(&p, Vec::new(), None)
+    })
+    .await
 }
 ```
 
 ### [ICM-22] Commande ice_save_config
 
-Valide, vérifie le droit d'écriture, applique au document, relit le résultat, écrit avec sauvegarde, recopie identifiant, mot de passe admin et port dans le profil, puis redémarre si demandé.
+Valide, vérifie le droit d'écriture, applique au document, relit le résultat, écrit avec sauvegarde (ou l'envoie par SSH), recopie identifiant, mot de passe admin et port dans le profil, puis redémarre si demandé.
 
-`app/src-tauri/src/icecast.rs` ligne 542
+`app/src-tauri/src/icecast.rs` ligne 566
 
 ```rust
 #[tauri::command]
@@ -8268,8 +8891,8 @@ pub async fn ice_save_config(
     blocking(move || {
         let state = app.state::<App>();
         let p = state.ice_profile(&id)?;
-        let path = p
-            .config_path
+        if p.remote {
+            return save_remote_config(&state, &p, &config, restart);
 …
 ```
 
@@ -8277,7 +8900,7 @@ pub async fn ice_save_config(
 
 Copie icecast.xml dans le dossier de réglages de BLAST avec des chemins absolus, pour le modifier sans droits administrateur ; l'original n'est pas touché.
 
-`app/src-tauri/src/icecast.rs` ligne 593
+`app/src-tauri/src/icecast.rs` ligne 661
 
 ```rust
 #[tauri::command]
@@ -8299,7 +8922,7 @@ pub fn ice_adopt_config(state: tauri::State<'_, App>, id: String) -> Result<Conf
 
 Crée une configuration neuve à mots de passe aléatoires dans le dossier de réglages de BLAST, avec les pages web et admin de l'installation.
 
-`app/src-tauri/src/icecast.rs` ligne 626
+`app/src-tauri/src/icecast.rs` ligne 694
 
 ```rust
 #[tauri::command]
@@ -8321,7 +8944,7 @@ pub fn ice_new_config(state: tauri::State<'_, App>, id: String) -> Result<Config
 
 Liste les auditeurs d'un mountpoint.
 
-`app/src-tauri/src/icecast.rs` ligne 681
+`app/src-tauri/src/icecast.rs` ligne 749
 
 ```rust
 #[tauri::command]
@@ -8340,7 +8963,7 @@ pub async fn ice_listeners(
 
 Exécute une action admin et la note dans le journal de BLAST.
 
-`app/src-tauri/src/icecast.rs` ligne 693
+`app/src-tauri/src/icecast.rs` ligne 761
 
 ```rust
 #[tauri::command]
@@ -8360,23 +8983,23 @@ pub async fn ice_admin(
 
 ### [ICM-27] Commande ice_log
 
-Fin du journal d'erreurs, d'accès ou de la console d'Icecast.
+Fin du journal d'erreurs, d'accès ou de la console d'Icecast ; par SSH pour un serveur distant (console : journal systemd).
 
-`app/src-tauri/src/icecast.rs` ligne 714
+`app/src-tauri/src/icecast.rs` ligne 782
 
 ```rust
 #[tauri::command]
-pub fn ice_log(
-    state: tauri::State<'_, App>,
+pub async fn ice_log(
+    app: tauri::AppHandle,
     id: String,
     which: String,
     lines: Option<usize>,
 ) -> Result<String, String> {
-    let p = state.ice_profile(&id)?;
+    let p = app.state::<App>().ice_profile(&id)?;
     let lines = lines.unwrap_or(300).clamp(10, 5000);
-    let path = if which == "console" {
-        state.ice.console(&p.id)
-    } else {
+    if p.remote {
+        return blocking(move || p.ssh.log(&which, lines)).await;
+    }
 …
 ```
 
@@ -8384,7 +9007,7 @@ pub fn ice_log(
 
 Ajoute dans Diffusion une sortie Icecast vers un mountpoint, avec son mot de passe (propre ou celui des sources) et sa présentation.
 
-`app/src-tauri/src/icecast.rs` ligne 745
+`app/src-tauri/src/icecast.rs` ligne 817
 
 ```rust
 #[tauri::command]
@@ -8406,7 +9029,7 @@ pub fn ice_link_output(
 
 Au démarrage de BLAST, lance dans un fil séparé les serveurs locaux réglés ainsi.
 
-`app/src-tauri/src/icecast.rs` ligne 845
+`app/src-tauri/src/icecast.rs` ligne 917
 
 ```rust
 pub fn autostart(app: &tauri::AppHandle) {
@@ -8428,7 +9051,7 @@ pub fn autostart(app: &tauri::AppHandle) {
 
 Ouvre la page d'état du serveur dans le navigateur.
 
-`app/src-tauri/src/icecast.rs` ligne 828
+`app/src-tauri/src/icecast.rs` ligne 900
 
 ```rust
 #[tauri::command]
@@ -8444,6 +9067,46 @@ pub fn ice_open_web(state: tauri::State<'_, App>, id: String) -> Result<(), Stri
         ..state.ice_endpoint(&p)
     }
 …
+```
+
+### [ICM-31] Envoi de configuration par SSH
+
+Lit le fichier distant, applique les changements, vérifie le XML, l'envoie (avec sauvegarde), recopie les identifiants, redémarre si demandé.
+
+`app/src-tauri/src/icecast.rs` ligne 620
+
+```rust
+fn save_remote_config(
+    state: &App,
+    p: &IceServerProfile,
+    config: &IceConfig,
+    restart: bool,
+) -> Result<ConfigView, String> {
+    let mut warnings = config.validate()?;
+    let mut doc = IceDocument::parse(&p.ssh.read_config()?)?;
+    doc.apply(config);
+    let xml = doc.to_xml();
+    IceDocument::parse(&xml)?;
+    p.ssh.write_config(&xml)?;
+…
+```
+
+### [ICM-32] Commande ice_test_ssh
+
+Teste la connexion SSH d'un profil, hors du fil de l'interface.
+
+`app/src-tauri/src/icecast.rs` ligne 650
+
+```rust
+#[tauri::command]
+pub async fn ice_test_ssh(ssh: crate::ssh::SshSettings) -> Result<String, String> {
+    let mut ssh = ssh;
+    ssh.normalize()?;
+    if !ssh.enabled() {
+        return Err("Indique l'adresse SSH du serveur.".into());
+    }
+    blocking(move || ssh.test()).await
+}
 ```
 
 
@@ -13304,7 +13967,7 @@ export async function pickAudio(multiple, title) {
 
 Met à jour l'horloge de la barre du haut.
 
-`app/ui/js/main.js` ligne 24
+`app/ui/js/main.js` ligne 25
 
 ```js
 function tickClock() {
@@ -13316,13 +13979,14 @@ function tickClock() {
 
 Relie chaque événement blast:// à son module.
 
-`app/ui/js/main.js` ligne 29
+`app/ui/js/main.js` ligne 30
 
 ```js
 async function subscribe() {
   await listen("blast://state", (e) => {
     S.state = e.payload;
     decks.renderState();
+    midi.syncLeds();
   });
   await listen("blast://playlist", (e) => {
     S.entries = e.payload.entries;
@@ -13330,7 +13994,6 @@ async function subscribe() {
   });
   await listen("blast://upnext", (e) => queue.renderQueue(e.payload));
   await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
-  await listen("blast://notice", (e) => toast(e.payload.level, e.payload.message));
 …
 ```
 
@@ -13338,11 +14001,11 @@ async function subscribe() {
 
 Initialise les modules, s'abonne, charge thèmes et voix, active le glisser-déposer puis vérifie les mises à jour.
 
-`app/ui/js/main.js` ligne 54
+`app/ui/js/main.js` ligne 56
 
 ```js
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");
@@ -13768,7 +14431,7 @@ function renderCastTimer() {
 
 Débits, libellés des serveurs et sortie par défaut.
 
-`app/ui/js/settings.js` ligne 7
+`app/ui/js/settings.js` ligne 8
 
 ```js
 const BITRATES = [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -13778,7 +14441,7 @@ const BITRATES = [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 
 Sorties avec état, auditeurs et mot de passe manquant.
 
-`app/ui/js/settings.js` ligne 17
+`app/ui/js/settings.js` ligne 18
 
 ```js
 export function renderOutList() {
@@ -13800,7 +14463,7 @@ export function renderOutList() {
 
 Remplit le formulaire de la sortie choisie ou d'une nouvelle.
 
-`app/ui/js/settings.js` ligne 45
+`app/ui/js/settings.js` ligne 46
 
 ```js
 function selectOutput(id) {
@@ -13821,7 +14484,7 @@ function selectOutput(id) {
 
 Lit le formulaire en réglages de sortie et mot de passe.
 
-`app/ui/js/settings.js` ligne 59
+`app/ui/js/settings.js` ligne 60
 
 ```js
 function currentOutput() {
@@ -13840,7 +14503,7 @@ function currentOutput() {
 
 Remplit une liste de sorties ou de micros avec l'entrée par défaut.
 
-`app/ui/js/settings.js` ligne 71
+`app/ui/js/settings.js` ligne 72
 
 ```js
 function fillDevices(sel, list, def, defLabel, value) {
@@ -13862,7 +14525,7 @@ function fillDevices(sel, list, def, defLabel, value) {
 
 Remplit tous les onglets à partir de la vue des réglages.
 
-`app/ui/js/settings.js` ligne 102
+`app/ui/js/settings.js` ligne 103
 
 ```js
 function applySettings(view, keepSelection = true) {
@@ -13884,7 +14547,7 @@ function applySettings(view, keepSelection = true) {
 
 Enregistre, rafraîchit la vue et affiche le résultat.
 
-`app/ui/js/settings.js` ligne 151
+`app/ui/js/settings.js` ligne 153
 
 ```js
 export async function saveForm(resultId, run) {
@@ -13902,7 +14565,7 @@ export async function saveForm(resultId, run) {
 
 Affiche l'attente puis le résultat d'un test.
 
-`app/ui/js/settings.js` ligne 162
+`app/ui/js/settings.js` ligne 164
 
 ```js
 export async function testForm(resultId, busy, run) {
@@ -13919,7 +14582,7 @@ export async function testForm(resultId, busy, run) {
 
 Charge les réglages et ouvre la fenêtre, éventuellement sur un onglet.
 
-`app/ui/js/settings.js` ligne 219
+`app/ui/js/settings.js` ligne 221
 
 ```js
 export async function openSettings(tab) {
@@ -13938,7 +14601,7 @@ export async function openSettings(tab) {
 
 Affiche l'onglet choisi.
 
-`app/ui/js/settings.js` ligne 237
+`app/ui/js/settings.js` ligne 239
 
 ```js
 function showTab(tab) {
@@ -13953,7 +14616,7 @@ function showTab(tab) {
 
 Demande confirmation puis supprime.
 
-`app/ui/js/settings.js` ligne 245
+`app/ui/js/settings.js` ligne 247
 
 ```js
 async function deleteOutput() {
@@ -14545,7 +15208,7 @@ function openExportMenu(anchor) {
 
 Lit les mots-clés séparés par des virgules.
 
-`app/ui/js/settings.js` ligne 212
+`app/ui/js/settings.js` ligne 214
 
 ```js
 function categoryValues() {
@@ -15042,7 +15705,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 Un bouton par serveur avec son état et ses auditeurs.
 
-`app/ui/js/icecast.js` ligne 72
+`app/ui/js/icecast.js` ligne 74
 
 ```js
 function renderServers() {
@@ -15062,9 +15725,9 @@ function renderServers() {
 
 ### [UI-111] Choix d'un serveur
 
-Charge sa configuration si le serveur est local puis son état ; prévient si un brouillon est abandonné.
+Charge sa configuration si le serveur est local ou joignable par SSH, puis son état ; prévient si un brouillon est abandonné.
 
-`app/ui/js/icecast.js` ligne 127
+`app/ui/js/icecast.js` ligne 129
 
 ```js
 async function selectServer(id) {
@@ -15077,16 +15740,16 @@ async function selectServer(id) {
   renderServers();
   renderHead();
   const s = server();
-  const tab = s && s.remote && ["config", "mounts", "log"].includes(I.tab) ? "dash" : I.tab;
+  const tab = s && !manageable(s) && ["config", "mounts", "log"].includes(I.tab) ? "dash" : I.tab;
   showITab(tab === "profile" && I.sel !== "new" ? "dash" : tab);
 …
 ```
 
 ### [UI-112] Onglets Icecast
 
-Affiche une page ; les onglets réservés aux serveurs locaux sont désactivés pour un serveur distant ou non enregistré.
+Affiche une page ; les onglets de gestion sont désactivés pour un serveur non enregistré, ou distant sans SSH. Journal distant suivi toutes les 10 s.
 
-`app/ui/js/icecast.js` ligne 144
+`app/ui/js/icecast.js` ligne 146
 
 ```js
 function showITab(tab) {
@@ -15094,9 +15757,9 @@ function showITab(tab) {
   const isNew = I.sel === "new";
   I.tab = tab;
   $$(".ice-tabs .fx-tab").forEach((t) => {
-    const off = isNew ? t.dataset.itab !== "profile" : s && s.remote && t.hasAttribute("data-local");
+    const off = isNew ? t.dataset.itab !== "profile" : s && !manageable(s) && t.hasAttribute("data-local");
     t.disabled = !!off;
-    t.title = off ? (isNew ? "Enregistre d'abord la connexion" : "Disponible pour un serveur local (SSH à venir pour un VPS)") : "";
+    t.title = off ? (isNew ? "Enregistre d'abord la connexion" : "Renseigne la connexion SSH dans l'onglet CONNEXION") : "";
     t.classList.toggle("active", t.dataset.itab === tab);
   });
   $$(".ice-page").forEach((p) => p.classList.toggle("hidden", p.dataset.ipage !== tab));
@@ -15108,7 +15771,7 @@ function showITab(tab) {
 
 Interroge ice_status, enregistre l'historique des auditeurs et le débit sortant calculé sur 30 s.
 
-`app/ui/js/icecast.js` ligne 188
+`app/ui/js/icecast.js` ligne 190
 
 ```js
 async function refreshStatus(id = I.sel) {
@@ -15128,9 +15791,9 @@ async function refreshStatus(id = I.sel) {
 
 ### [UI-114] En-tête Icecast
 
-Pastille d'état, adresse, version, origine du processus et boutons selon l'état.
+Pastille d'état, adresse, version, origine du processus et boutons Démarrer / Arrêter / Redémarrer pour un serveur local ou joignable par SSH.
 
-`app/ui/js/icecast.js` ligne 166
+`app/ui/js/icecast.js` ligne 168
 
 ```js
 function renderHead() {
@@ -15152,7 +15815,7 @@ function renderHead() {
 
 Bandeau d'information, tuiles et tableau des mountpoints (actifs et déclarés en attente de source).
 
-`app/ui/js/icecast.js` ligne 222
+`app/ui/js/icecast.js` ligne 224
 
 ```js
 function renderDash() {
@@ -15174,7 +15837,7 @@ function renderDash() {
 
 Courbe en escalier des 10 dernières minutes, aux couleurs du thème.
 
-`app/ui/js/icecast.js` ligne 305
+`app/ui/js/icecast.js` ligne 307
 
 ```js
 function drawChart() {
@@ -15196,7 +15859,7 @@ function drawChart() {
 
 Menu flottant : voir les auditeurs, changer le titre, déplacer les auditeurs, couper la source.
 
-`app/ui/js/icecast.js` ligne 360
+`app/ui/js/icecast.js` ligne 362
 
 ```js
 function openMenu(anchor, html, bind) {
@@ -15214,7 +15877,7 @@ function openMenu(anchor, html, bind) {
 
 Lit icecast.xml et prépare un brouillon modifiable.
 
-`app/ui/js/icecast.js` ligne 426
+`app/ui/js/icecast.js` ligne 428
 
 ```js
 async function loadConfig() {
@@ -15234,9 +15897,9 @@ async function loadConfig() {
 
 ### [UI-119] Formulaire de configuration
 
-Remplit les champs data-k depuis le brouillon et les désactive si le fichier est en lecture seule.
+Remplit les champs data-k depuis le brouillon et les désactive si le fichier est en lecture seule ; indique un fichier distant modifié par SSH.
 
-`app/ui/js/icecast.js` ligne 458
+`app/ui/js/icecast.js` ligne 460
 
 ```js
 function fillConfig() {
@@ -15258,7 +15921,7 @@ function fillConfig() {
 
 Une ligne par port ; le dernier port ne peut pas être retiré.
 
-`app/ui/js/icecast.js` ligne 496
+`app/ui/js/icecast.js` ligne 498
 
 ```js
 function renderSockets() {
@@ -15280,7 +15943,7 @@ function renderSockets() {
 
 Liste et formulaire des mountpoints du brouillon.
 
-`app/ui/js/icecast.js` ligne 532
+`app/ui/js/icecast.js` ligne 534
 
 ```js
 function renderMounts() {
@@ -15302,7 +15965,7 @@ function renderMounts() {
 
 Envoie le brouillon, redémarre si demandé et recharge les profils.
 
-`app/ui/js/icecast.js` ligne 599
+`app/ui/js/icecast.js` ligne 601
 
 ```js
 async function saveConfig(restart) {
@@ -15324,7 +15987,7 @@ async function saveConfig(restart) {
 
 Auditeurs du mountpoint choisi, du plus ancien au plus récent, avec déconnexion confirmée.
 
-`app/ui/js/icecast.js` ligne 616
+`app/ui/js/icecast.js` ligne 618
 
 ```js
 async function loadListeners() {
@@ -15346,7 +16009,7 @@ async function loadListeners() {
 
 Fin du journal choisi, erreurs et avertissements colorés, défilement suivi.
 
-`app/ui/js/icecast.js` ligne 658
+`app/ui/js/icecast.js` ligne 660
 
 ```js
 async function loadLog() {
@@ -15366,9 +16029,9 @@ async function loadLog() {
 
 ### [UI-125] Profil du serveur
 
-Formulaire de connexion, choix du dossier et du fichier, détection de l'exécutable, avertissement HTTP pour un VPS.
+Formulaire de connexion, choix du dossier et du fichier, détection de l'exécutable, avertissement HTTP pour un VPS, réglages SSH.
 
-`app/ui/js/icecast.js` ligne 678
+`app/ui/js/icecast.js` ligne 680
 
 ```js
 function fillProfile() {
@@ -15394,7 +16057,7 @@ Pastille de la barre du haut, retirée : le module vit dans l'onglet Serveur Ice
 
 À l'affichage de l'onglet, charge les profils, choisit un serveur et lance les actualisations ; elles s'arrêtent quand on change d'onglet ou qu'on ferme les Réglages.
 
-`app/ui/js/icecast.js` ligne 812
+`app/ui/js/icecast.js` ligne 855
 
 ```js
 export const isOpen = () => settingsOpen() && !$('[data-page="icecast"]').classList.contains("hidden");
@@ -15404,7 +16067,7 @@ export const isOpen = () => settingsOpen() && !$('[data-page="icecast"]').classL
 
 Commandes du serveur local, avec retour dans une notification.
 
-`app/ui/js/icecast.js` ligne 765
+`app/ui/js/icecast.js` ligne 808
 
 ```js
 async function power(action) {
@@ -15426,7 +16089,7 @@ async function power(action) {
 
 Installations détectées pas encore ajoutées.
 
-`app/ui/js/icecast.js` ligne 92
+`app/ui/js/icecast.js` ligne 94
 
 ```js
 function renderWelcome() {
@@ -15448,7 +16111,7 @@ function renderWelcome() {
 
 Depuis le tableau de bord sans flux en cours, crée en un clic la sortie Icecast vers /live avec le mot de passe des sources.
 
-`app/ui/js/icecast.js` ligne 802
+`app/ui/js/icecast.js` ligne 845
 
 ```js
 async function quickLink() {
@@ -15586,7 +16249,7 @@ function sourceLabel(name, v) {
 
 Lit le formulaire des réglages du chat, avec le jeton saisi ou l'oubli du jeton.
 
-`app/ui/js/settings.js` ligne 172
+`app/ui/js/settings.js` ligne 174
 
 ```js
 function chatValues(forget) {
@@ -15743,7 +16406,7 @@ const pitch = $(".pitch", el);
 
 Indique la sortie casque utilisée, ou pourquoi elle est indisponible.
 
-`app/ui/js/settings.js` ligne 87
+`app/ui/js/settings.js` ligne 88
 
 ```js
 function cueStatus() {
@@ -16255,12 +16918,12 @@ export function keyLabel(action) {
 
 ### [UI-177] Exécution d'une action
 
-Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau.
+Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau ; partagée par le clavier et le MIDI.
 
 `app/ui/js/shortcuts.js` ligne 75
 
 ```js
-function run(action, pressed) {
+export function run(action, pressed) {
   if (action === "ptt") return pressed ? pttDown() : pttUp();
   let m;
   if (!pressed) {
@@ -16461,7 +17124,7 @@ function setStyle(change) {
 
 Remplit et envoie la case EBU R128 et le niveau visé.
 
-`app/ui/js/settings.js` ligne 127
+`app/ui/js/settings.js` ligne 129
 
 ```js
 const af = $("#audio-form").elements;
@@ -16608,7 +17271,7 @@ export function init() {
 
 Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé.
 
-`app/ui/js/settings.js` ligne 309
+`app/ui/js/settings.js` ligne 311
 
 ```js
 const auraForm = $("#aura-form").elements;
@@ -16692,6 +17355,222 @@ export function init() {
   $("#antenna-pick").addEventListener("click", async () => {
     const file = await T.dialog.open({
       multiple: false,
+…
+```
+
+### [UI-204] Faders et potards
+
+Actions continues (volumes, crossfader, niveaux) et curseur qu'elles pilotent.
+
+`app/ui/js/midi.js` ligne 10
+
+```js
+const CONTINUOUS = [
+  ["fader:A", "Volume platine A", '.deck[data-deck="A"] .deck-vol'],
+  ["fader:B", "Volume platine B", '.deck[data-deck="B"] .deck-vol'],
+  ["xfader", "Crossfader", "#crossfader"],
+  ["level:mic", "Niveau du micro", "#mic-gain"],
+  ["level:music", "Niveau de la musique (Voice FX)", "#music-gain"],
+  ["level:sfx", "Volume des sons", "#sfx-vol"],
+  ["level:jingle", "Volume des jingles", "#jingle-vol"],
+];
+```
+
+### [UI-205] Actions MIDI
+
+Faders et potards puis les actions des raccourcis clavier.
+
+`app/ui/js/midi.js` ligne 25
+
+```js
+function allSections() {
+  return [["Faders et potards", CONTINUOUS.map(([a, t]) => [a, t])], ...sections()];
+}
+```
+
+### [UI-206] Déplacer un curseur
+
+Ramène la valeur 0–127 sur la plage du curseur, envoie input aussitôt et change 0,4 s après le dernier mouvement (pour ne pas enregistrer à chaque cran).
+
+`app/ui/js/midi.js` ligne 35
+
+```js
+function moveSlider(sel, value) {
+  const el = $(sel);
+  if (!el || el.disabled) return;
+  const min = Number(el.min), max = Number(el.max), step = Number(el.step) || 1;
+  const v = min + ((max - min) * value) / 127;
+  el.value = String(Math.round(v / step) * step);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  clearTimeout(changeTimers.get(sel));
+  changeTimers.set(sel, setTimeout(() => el.dispatchEvent(new Event("change", { bubbles: true })), 400));
+}
+```
+
+### [UI-207] Message reçu
+
+En apprentissage, lie le contrôle ; sinon un CC déplace un curseur, une note (ou un CC qui passe 64) déclenche l'action, relâchement compris pour Parler et les pads.
+
+`app/ui/js/midi.js` ligne 47
+
+```js
+function onMessage(m) {
+  if (learning) {
+    if (m.kind === "note" && m.value === 0) return;
+    learn(learning, m);
+    return;
+  }
+  const b = cfg.bindings.find((x) => keyOf(x) === keyOf(m));
+  if (!b) return;
+  if (SLIDER[b.action]) {
+    if (m.kind === "cc") moveSlider(SLIDER[b.action], m.value);
+    return;
+  }
+…
+```
+
+### [UI-208] Apprendre
+
+Lie le contrôle reçu à l'action, retire son ancienne liaison et prévient s'il servait ailleurs.
+
+`app/ui/js/midi.js` ligne 70
+
+```js
+function learn(action, m) {
+  learning = null;
+  const key = keyOf(m);
+  const prev = cfg.bindings.find((b) => keyOf(b) === key && b.action !== action);
+  if (prev) toast("warn", `${label(prev)} retiré de « ${titleOf(prev.action)} ».`);
+  cfg.bindings = cfg.bindings.filter((b) => b.action !== action && keyOf(b) !== key);
+  cfg.bindings.push({ action, kind: m.kind, channel: m.channel, number: m.number });
+  save();
+}
+```
+
+### [UI-209] Voyants
+
+Allume le voyant des boutons liés à la lecture, au micro ouvert et à l'auto-mix ; n'envoie que les changements.
+
+`app/ui/js/midi.js` ligne 101
+
+```js
+function ledStates() {
+  const st = S.state;
+  if (!st) return {};
+  const playing = (i) => st.decks[i] && st.decks[i].state === "playing";
+  const mic = !!(st.mic && st.mic.open);
+  return {
+    "deck:A:play": playing(0),
+    "deck:B:play": playing(1),
+    "deck:A:pause": st.decks[0] && st.decks[0].state === "paused",
+    "deck:B:pause": st.decks[1] && st.decks[1].state === "paused",
+    ptt: mic,
+    lock: mic,
+…
+```
+
+### [UI-210] Listes d'appareils
+
+Remplit entrée et sortie, garde un appareil débranché visible.
+
+`app/ui/js/midi.js` ligne 133
+
+```js
+function fillPorts(sel, list, current, none) {
+  sel.innerHTML = "";
+  const names = [...list];
+  if (current && !names.includes(current)) names.unshift(current);
+  sel.append(new Option(none, ""));
+  for (const n of names) sel.append(new Option(n === current && !list.includes(n) ? `${n} (débranché)` : n, n));
+  sel.value = current || "";
+}
+```
+
+### [UI-211] Liste des liaisons
+
+Une ligne par action : liaison actuelle, Apprendre, Retirer.
+
+`app/ui/js/midi.js` ligne 155
+
+```js
+function render() {
+  const box = $("#midi-list");
+  if (!box || box.closest(".tab-page").classList.contains("hidden")) return;
+  $("#midi-leds").checked = !!cfg.leds;
+  box.innerHTML = "";
+  for (const [title, list] of allSections()) {
+    if (!list.length) continue;
+    const h = document.createElement("h4");
+    h.className = "sc-section";
+    h.textContent = title;
+    box.append(h);
+    for (const [action, name] of list) {
+…
+```
+
+### [UI-212] Réglages MIDI
+
+Garde les liaisons reçues avec les réglages.
+
+`app/ui/js/midi.js` ligne 202
+
+```js
+export function applySettings(view) {
+  if (view.midi) cfg = view.midi;
+}
+```
+
+### [UI-213] Studio MIDI
+
+Écoute le contrôleur, enregistre les choix, rafraîchit la liste quand l'onglet s'ouvre.
+
+`app/ui/js/midi.js` ligne 207
+
+```js
+export async function init() {
+  await listen("blast://midi", (e) => onMessage(e.payload));
+  document.addEventListener("blast:settings-tab", (e) => {
+    learning = null;
+    if (e.detail === "studio") {
+      refreshPorts();
+      render();
+    }
+  });
+  const pick = () => {
+    cfg.input = $("#midi-input").value || null;
+    cfg.output = $("#midi-output").value || null;
+…
+```
+
+### [UI-214] Serveur gérable
+
+Serveur local, ou distant avec une connexion SSH.
+
+`app/ui/js/icecast.js` ligne 63
+
+```js
+const manageable = (s) => !!s && (!s.remote || !!(s.ssh && s.ssh.host));
+```
+
+### [UI-215] Réglages SSH
+
+Lit les champs SSH, teste la connexion, choisit la clé privée.
+
+`app/ui/js/icecast.js` ligne 760
+
+```js
+function sshValues() {
+  const f = $("#ice-profile-form").elements;
+  return {
+    host: f.ssh_host.value.trim(),
+    port: Number(f.ssh_port.value) || 22,
+    user: f.ssh_user.value.trim(),
+    key: f.ssh_key.value.trim() || null,
+    config_path: f.ssh_config_path.value.trim(),
+    service: f.ssh_service.value.trim(),
+    log_dir: f.ssh_log_dir.value.trim(),
+    sudo: f.ssh_sudo.checked,
+  };
 …
 ```
 
@@ -17095,6 +17974,16 @@ Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne o
 .antenna-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 ```
 
+### [STY-32] Liste MIDI
+
+Colonnes de la liste des liaisons MIDI.
+
+`app/ui/style.css` ligne 1080
+
+```css
+.midi-row { grid-template-columns: minmax(0, 1fr) 170px 96px 34px; }
+```
+
 
 ## HTM
 
@@ -17260,7 +18149,7 @@ Fenêtre des réglages et ses onglets.
 
 Liste et formulaire des sorties Icecast / Shoutcast.
 
-`app/ui/index.html` ligne 483
+`app/ui/index.html` ligne 484
 
 ```html
 <section class="tab-page" data-page="cast">
@@ -17275,7 +18164,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 536
+`app/ui/index.html` ligne 537
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -17288,7 +18177,7 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 599
+`app/ui/index.html` ligne 600
 
 ```html
 <section class="tab-page hidden" data-page="automation">
@@ -17303,7 +18192,7 @@ Règles de séparation et conservation de l'historique.
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 633
+`app/ui/index.html` ligne 634
 
 ```html
 
@@ -17313,7 +18202,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 886
+`app/ui/index.html` ligne 908
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -17373,7 +18262,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 618
+`app/ui/index.html` ligne 619
 
 ```html
 <form class="form" id="categories-form">
@@ -17388,7 +18277,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 849
+`app/ui/index.html` ligne 850
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -17403,7 +18292,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 738
+`app/ui/index.html` ligne 739
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -17432,7 +18321,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 817
+`app/ui/index.html` ligne 818
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -17462,7 +18351,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 915
+`app/ui/index.html` ligne 937
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -17477,7 +18366,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 923
+`app/ui/index.html` ligne 945
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -17492,7 +18381,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 936
+`app/ui/index.html` ligne 958
 
 ```html
 <header class="ice-head">
@@ -17507,7 +18396,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 958
+`app/ui/index.html` ligne 980
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -17522,7 +18411,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 985
+`app/ui/index.html` ligne 1007
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -17537,7 +18426,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1050
+`app/ui/index.html` ligne 1072
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -17552,7 +18441,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1101
+`app/ui/index.html` ligne 1123
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -17567,7 +18456,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1118
+`app/ui/index.html` ligne 1140
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -17582,7 +18471,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1131
+`app/ui/index.html` ligne 1153
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -17597,7 +18486,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1169
+`app/ui/index.html` ligne 1205
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -17612,7 +18501,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1197
+`app/ui/index.html` ligne 1233
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -17622,7 +18511,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1184
+`app/ui/index.html` ligne 1220
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -17652,7 +18541,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 562
+`app/ui/index.html` ligne 563
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -17757,7 +18646,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 712
+`app/ui/index.html` ligne 713
 
 ```html
   <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -17794,7 +18683,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 895
+`app/ui/index.html` ligne 917
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -17887,7 +18776,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1200
+`app/ui/index.html` ligne 1236
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -17902,7 +18791,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 874
+`app/ui/index.html` ligne 875
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -17947,7 +18836,7 @@ Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleu
 
 Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio.
 
-`app/ui/index.html` ligne 717
+`app/ui/index.html` ligne 718
 
 ```html
 <div class="grid2">
@@ -17962,7 +18851,7 @@ Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les régl
 
 Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
-`app/ui/index.html` ligne 541
+`app/ui/index.html` ligne 542
 
 ```html
 <label class="span2">Logiciel
@@ -17990,7 +18879,7 @@ Alarme de silence et codeur RDS dans la barre d'état.
 
 Alarme de silence et codeur RDS dans les réglages.
 
-`app/ui/index.html` ligne 634
+`app/ui/index.html` ligne 635
 
 ```html
 <section class="tab-page hidden" data-page="antenna">
@@ -17999,4 +18888,34 @@ Alarme de silence et codeur RDS dans les réglages.
     <div class="grid2">
       <label class="check span2"><input type="checkbox" name="silence_enabled"> Surveiller le silence à l'antenne</label>
       <label>Seuil (dBFS)<input name="silence_db" type="number" min="-70" max="-20" step="1"></label>
+```
+
+### [HTM-64] Onglet Studio MIDI
+
+Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
+
+`app/ui/index.html` ligne 887
+
+```html
+<section class="tab-page hidden" data-page="studio">
+  <div class="form shortcuts">
+    <p class="muted">Branche un contrôleur MIDI (platine, surface de contrôle, console avec sortie MIDI) puis clique sur <b>Apprendre</b> et bouge le fader ou appuie sur le bouton voulu. Les boutons pilotent les mêmes actions que les raccourcis clavier ; les faders et potards pilotent les volumes.</p>
+    <div class="grid2">
+      <label>Contrôleur (entrée)<select id="midi-input"></select></label>
+      <label>Voyants (sortie)<select id="midi-output"></select></label>
+```
+
+### [HTM-65] Réglages SSH d'un serveur distant
+
+Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
+
+`app/ui/index.html` ligne 1168
+
+```html
+<div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
+<div class="grid2" data-where="remote">
+  <label>Adresse SSH<input name="ssh_host" placeholder="vide : pas de SSH"></label>
+  <label>Port SSH<input name="ssh_port" type="number" min="1" max="65535"></label>
+  <label>Utilisateur<input name="ssh_user" placeholder="blast"></label>
+  <label>Clé privée<span class="pw"><input name="ssh_key" placeholder="vide : clés et agent SSH habituels"><button type="button" class="btn small" id="ice-pick-key">Parcourir…</button></span></label>
 ```

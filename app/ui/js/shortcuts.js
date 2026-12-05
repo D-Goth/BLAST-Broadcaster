@@ -73,7 +73,7 @@ export function padKeyLabel(index) {
 }
 
 // [UI-177]
-function run(action, pressed) {
+export function run(action, pressed) {
   if (action === "ptt") return pressed ? pttDown() : pttUp();
   let m;
   if (!pressed) {
@@ -138,7 +138,7 @@ function actionTitle(action) {
   return action;
 }
 
-function sections() {
+export function sections() {
   const pads = padList().map((p) => [`pad:${p.index}`, `Pad ${p.index + 1} · ${p.name}`]);
   const jingles = jingleList().map((j) => [`jingle:${j.path}`, j.name]);
   return [...ACTIONS, ["Sound FX : pads", pads], ["Jingles", jingles]];

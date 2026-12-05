@@ -237,6 +237,39 @@ source apparaissent « en attente », avec leur secours.
 Testé contre Icecast 2.4.4 : lecture et réécriture de la configuration, lancement et arrêt, statistiques admin,
 liste et déconnexion d'auditeurs, changement de titre, déplacement d'auditeurs (refus lisible si la destination n'existe pas).
 
+**Serveur distant (M2d)** : `ssh.rs` lance le client OpenSSH du système (`ssh`, pas de bibliothèque SSH embarquée)
+en mode non interactif (`BatchMode=yes`), avec `StrictHostKeyChecking=accept-new` : l'empreinte est retenue dans le
+`known_hosts` de l'utilisateur à la première connexion, puis exigée. Seule l'authentification par clé est possible
+(clé choisie, ou agent SSH et clés habituelles). Chaque valeur passée au shell distant est entourée de guillemets
+simples ; adresse, utilisateur et service sont limités à des caractères sûrs et ne peuvent pas commencer par un tiret.
+Les commandes distantes sont fixes : `cat` et `tee` du fichier de configuration (avec copie horodatée avant écriture,
+10 gardées), `systemctl start|stop|restart`, `tail` des journaux et `journalctl` du service, chacune avec
+`sudo -n` si demandé. La lecture de la configuration passe par le même `IceDocument` que pour un serveur local : le
+XML est relu après modification avant d'être envoyé. Délai de 25 s par commande ; le journal distant n'est relu que
+toutes les 10 s.
+
+## Antenne FM (M12)
+
+**Alarme de silence** (`controller/antenna.rs`) : à chaque mesure du mélange antenne (`Tick` du mixeur), le niveau
+crête est comparé au seuil ; passé le délai, l'alarme part une seule fois par silence (`SilenceWatch`), puis
+« son revenu » quand le niveau remonte. Actions : alerte, titre suivant (`fade_or_fetch` vers la platine hors antenne),
+ou secours : le fichier ou la playlist M3U est lu dans un fil, placé en tête de « À suivre », puis enchaîné. Par
+défaut la surveillance ne tourne que pendant la diffusion.
+
+**RDS** (`blast-cast/src/rds.rs`) : un fil par codeur garde la liaison (TCP ou port série avec `serialport`), la
+rouvre après une coupure (2 s puis jusqu'à 30 s) et renvoie PS et RadioText à chaque changement et toutes les 60 s.
+Texte simple : lignes `PS=` / `RT=` en ASCII. UECP (EBU SPB 490) : messages 0x02 (PS) et 0x0A (RadioText, bit A/B
+basculé à chaque nouveau texte), trames avec CRC-CCITT et bourrage des octets FD/FE/FF, lettres accentuées dans la
+table RDS. Les caractères de contrôle sont retirés : un titre ne peut pas injecter de commande au codeur.
+
+## Contrôleurs MIDI (M12)
+
+`midi.rs` ouvre l'entrée et la sortie choisies avec `midir` (ALSA sous Linux, WinMM sous Windows) et relaie à
+l'interface les notes et contrôleurs (CC) reçus (`blast://midi`). Les liaisons sont dans `config.toml` et
+interprétées dans l'interface (`midi.js`) : un bouton déclenche la même fonction que le raccourci clavier
+correspondant, un CC déplace le curseur lié comme la souris (l'enregistrement attend 0,4 s de calme). Les voyants
+reprennent la note du bouton lié (lecture, micro ouvert, auto-mix) et ne reçoivent que les changements.
+
 ## Voice FX et Sound FX (M5)
 
 ```
@@ -389,6 +422,9 @@ Le gain de la chaîne antenne est calculé sur le mélange antenne et appliqué 
 | Mots de passe aléatoires | `getrandom` | MIT / Apache-2.0 |
 | OBS | `tungstenite`, `sha2`, `base64` | MIT / Apache-2.0 |
 | Ligne de commande, WAV | `clap`, `hound` | MIT / Apache-2.0 |
+| Codeur RDS sur port série | `serialport` (sans libudev) | MPL-2.0 |
+| Contrôleurs MIDI | `midir` | MIT |
+| Icecast distant | client OpenSSH du système (aucune crate) | — |
 
 ## Règle de licence des dépendances
 

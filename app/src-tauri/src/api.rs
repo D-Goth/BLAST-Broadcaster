@@ -64,6 +64,7 @@ pub struct SettingsView {
     layout: Option<String>,
     shortcuts: Vec<crate::config::Binding>,
     antenna: crate::config::AntennaSettings,
+    midi: crate::config::MidiSettings,
     warning: Option<String>,
 }
 
@@ -88,6 +89,7 @@ impl App {
                 .clone()
                 .unwrap_or_else(crate::config::default_shortcuts),
             antenna: cfg.antenna.clone(),
+            midi: cfg.midi.clone(),
             layout: cfg
                 .layout
                 .clone()
@@ -990,4 +992,39 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
     .await
     .map_err(|e| e.to_string())??;
     Ok(format!("Envoyé au codeur : « {sent} »"))
+}
+
+// [APP-58]
+#[tauri::command]
+pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::MidiPorts {
+    midi.ports()
+}
+
+// [APP-59]
+#[tauri::command]
+pub fn save_midi(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, App>,
+    midi: tauri::State<'_, crate::midi::Midi>,
+    settings: crate::config::MidiSettings,
+) -> Result<SettingsView, String> {
+    let mut settings = settings;
+    settings.sanitize();
+    let warning = midi
+        .open(&app, settings.input.as_deref(), settings.output.as_deref())
+        .err();
+    state.commit(move |cfg| cfg.midi = settings)?;
+    Ok(state.view(warning))
+}
+
+// [APP-60]
+#[tauri::command]
+pub fn midi_send(
+    midi: tauri::State<'_, crate::midi::Midi>,
+    msgs: Vec<crate::midi::MidiMsg>,
+) -> Result<(), String> {
+    if msgs.len() > 256 {
+        return Err("trop de messages MIDI".into());
+    }
+    midi.send(&msgs)
 }
