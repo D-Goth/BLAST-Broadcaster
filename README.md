@@ -8,7 +8,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 
 ![BLAST Broadcaster — thème Black-Lab](docs/img/interface-black-lab.png)
 
-> Statut : **version 0.6** — les trois piliers sont en place (automatisation et historique, grilles horaires,
+> Statut : **version 0.7** — les trois piliers sont en place (automatisation et historique, grilles horaires,
 > son antenne), avec la diffusion, le serveur Icecast intégré (local ou sur VPS par SSH), le pilotage d'OBS ou de
 > Black-Lab LENS, le chat multi-plateformes, les contrôleurs MIDI et l'antenne FM (RDS, alarme de silence).
 > Installateurs Windows et Linux sur la [page des versions](https://github.com/D-Goth/BLAST-Broadcaster/releases/latest),
@@ -43,7 +43,8 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 - ✅ Icecast, Shoutcast v1 et v2, titre en cours, reconnexion automatique, auditeurs et pic en direct
 - ✅ Gestion de son propre serveur Icecast : lancement, configuration sans éditer le XML, surveillance
 - ✅ Icecast sur un VPS par SSH : configuration, démarrage et arrêt, journaux
-- ⏳ Formats AAC, Opus, Ogg Vorbis
+- ✅ Formats Opus et Ogg Vorbis vers Icecast, titres envoyés dans le flux
+- ⏳ Format AAC
 
 **Live**
 - ✅ Pilotage d'OBS Studio ou de Black-Lab LENS via obs-websocket (module Aura), titre en cours vers une source texte
@@ -185,7 +186,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Règles de séparation | **Réglages → Automation** : pas le même artiste avant 120 min, pas le même titre avant 240 min (réglables). L'auto-mix et le bouton Suivant sautent les titres en attente, marqués d'une horloge dans la playlist |
 | Soundboard | 36 pads sur 3 pages ; clic ou touche de l'emplacement (**F1 à F12** d'origine, modifiables) pour jouer (re-clic = stop), **STOP** coupe tout ; glisser un fichier (ou un titre de la playlist) sur un pad pour l'assigner ; clic droit : choisir, renommer, **Raccourci clavier…** (une touche propre à ce pad), mode (**normal**, **boucle** jusqu'au re-clic, **maintenu** tant que le clic ou la touche est tenu), couleur, vider |
 | Thèmes | Sélecteur en haut à droite ; **Thèmes…** indique le dossier où déposer tes propres fichiers `.toml` |
-| Diffuser | **Réglages → Diffusion** : ajouter une sortie (Icecast, Shoutcast v1 ou v2), **Tester la connexion**, **Enregistrer** ; puis bouton **DIFFUSER** dans la barre du haut pour lancer ou arrêter la diffusion (durée et auditeurs s'y affichent) ; le **+** à côté ouvre le détail de chaque sortie |
+| Diffuser | **Réglages → Diffusion** : ajouter une sortie (Icecast, Shoutcast v1 ou v2), choisir son format (MP3, ou Opus et Ogg Vorbis vers Icecast) et son débit, **Tester la connexion**, **Enregistrer** ; puis bouton **DIFFUSER** dans la barre du haut pour lancer ou arrêter la diffusion (durée et auditeurs s'y affichent) ; le **+** à côté ouvre le détail de chaque sortie |
 | Chat | **Réglages → Chat** : active une ou plusieurs sources, puis panneau **CHAT** → **Connecter** (menu **⋮** pour l'afficher sur un bureau). **Twitch direct** : indique ta chaîne (lecture anonyme) ; pour que BLAST réponde, ajoute un compte et son jeton (`twitch token -u -s "chat:read chat:edit"` avec Twitch CLI). **Social Stream Ninja** (gratuit) : YouTube, TikTok, Kick, Facebook et des dizaines d'autres ; active dans SSN « Enable remote API control of extension » et « Send chat messages to API server », puis colle l'identifiant de session. Chaque message porte le logo de sa plateforme, les réponses repartent sur la plateforme du viewer |
 | Commandes viewers | `!np` répond avec le titre à l'antenne ; `!request Artiste - Titre` (ou `!sr`) cherche le titre dans la bibliothèque et l'ajoute aux **Demandes** à droite du chat : **Jouer ensuite** le place dans la file **À suivre**, après les demandes déjà acceptées, **Refuser** le retire ; `!sfx nom` lance le pad Sound FX du même nom (désactivé par défaut). Option : annoncer chaque nouveau titre dans le chat |
 | Serveur Icecast | **Réglages → Serveur Icecast** : ajoute ton Icecast local (détecté dans Program Files) ou un VPS. **Démarrer / Arrêter**, tableau de bord en direct (auditeurs, pic, sources, débit, graphique, mountpoints), **Configuration** et **Mountpoints** par formulaires (une sauvegarde de `icecast.xml` avant chaque écriture), **Auditeurs** avec déconnexion, **Journal**. Pour un VPS, renseigne la connexion SSH dans l'onglet **CONNEXION** (voir [Icecast sur un VPS](#icecast-sur-un-vps-par-ssh)). **Diffuser BLAST ici** crée la sortie correspondante dans Réglages → Diffusion |

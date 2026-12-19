@@ -6,11 +6,16 @@ import { fillAntenna } from "./antenna.js";
 import { applySettings as applyMidi } from "./midi.js";
 
 // [UI-41]
-const BITRATES = [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const BITRATES = {
+  mp3: [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+  opus: [16, 24, 32, 48, 64, 96, 128, 160, 192, 256],
+  vorbis: [48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+};
+const CODEC_LABEL = { mp3: "MP3", opus: "Opus", vorbis: "Vorbis" };
 const KIND_LABEL = { icecast: "Icecast", shoutcast_v1: "Shoutcast v1", shoutcast_v2: "Shoutcast v2" };
 const NEW_OUTPUT = {
   id: "", name: "Ma webradio", enabled: true, kind: "icecast", host: "localhost", port: 8000,
-  mount: "/live", sid: 1, user: "source", bitrate: 128, mono: false, station: "BLAST Broadcaster",
+  mount: "/live", sid: 1, user: "source", codec: "mp3", bitrate: 128, mono: false, station: "BLAST Broadcaster",
   genre: "", description: "", url: "", public: false, has_password: false,
 };
 let selectedOut = null;
@@ -27,7 +32,7 @@ export function renderOutList() {
     el.className = "out-item" + (o.id === selectedOut ? " active" : "") + (o.enabled ? "" : " disabled");
     el.innerHTML = `<div class="n"><span class="dot ${state}"></span><span></span></div><div class="t"></div><div class="s muted"></div>`;
     $(".n span:last-child", el).textContent = o.name;
-    $(".t", el).textContent = `${KIND_LABEL[o.kind]} · ${o.host}:${o.port}${o.kind === "icecast" ? o.mount : ""} · ${o.bitrate} kb/s`;
+    $(".t", el).textContent = `${KIND_LABEL[o.kind]} · ${o.host}:${o.port}${o.kind === "icecast" ? o.mount : ""} · ${CODEC_LABEL[o.codec || "mp3"]} ${o.bitrate} kb/s`;
     const count = co && co.listeners != null ? ` · ${co.listeners} auditeur${co.listeners > 1 ? "s" : ""} (max ${co.peak || co.listeners})` : "";
     $(".s", el).textContent = (o.enabled ? STATUS_LABEL[state] : "Désactivée") + count + (st && st.detail ? " — " + st.detail : "") + (o.has_password ? "" : " · mot de passe à saisir");
     el.addEventListener("click", () => selectOutput(o.id));
@@ -39,8 +44,24 @@ export function renderOutList() {
 }
 
 function applyKindFields() {
-  const kind = $("#out-form").elements.kind.value;
+  const f = $("#out-form").elements;
+  const kind = f.kind.value;
   $$("#out-form [data-for]").forEach((el) => el.classList.toggle("hidden", el.dataset.for !== kind));
+  const ogg = kind !== "icecast";
+  for (const o of f.codec.options) o.disabled = ogg && o.value !== "mp3";
+  if (ogg && f.codec.value !== "mp3") f.codec.value = "mp3";
+  fillBitrates();
+}
+
+// [UI-217]
+function fillBitrates(wanted) {
+  const f = $("#out-form").elements;
+  const list = BITRATES[f.codec.value] || BITRATES.mp3;
+  const cur = Number(wanted ?? f.bitrate.value) || 128;
+  f.bitrate.innerHTML = "";
+  for (const b of list) f.bitrate.append(new Option(`${b} kb/s`, String(b)));
+  const best = list.reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a), list[0]);
+  f.bitrate.value = String(best);
 }
 
 // [UI-43]
@@ -48,7 +69,8 @@ function selectOutput(id) {
   selectedOut = id;
   const form = $("#out-form");
   const o = S.settings.outputs.find((x) => x.id === id) || NEW_OUTPUT;
-  fillForm(form, { ...o, mono: String(o.mono) });
+  fillForm(form, { ...o, codec: o.codec || "mp3", mono: String(o.mono) });
+  fillBitrates(o.bitrate);
   form.elements.password.value = "";
   form.elements.password.placeholder = o.has_password ? "•••••• enregistré (laisser vide pour garder)" : "mot de passe de la source";
   $("#out-delete").disabled = !o.id;
@@ -63,7 +85,7 @@ function currentOutput() {
   const id = selectedOut && selectedOut !== "new" ? selectedOut : "";
   const out = {
     id, name: v.name, enabled: v.enabled, kind: v.kind, host: v.host.trim(), port: v.port,
-    mount: v.mount, sid: v.sid || 1, user: v.user, bitrate: Number(v.bitrate), mono: v.mono === "true",
+    mount: v.mount, sid: v.sid || 1, user: v.user, codec: v.codec, bitrate: Number(v.bitrate), mono: v.mono === "true",
     station: v.station, genre: v.genre, description: v.description, url: v.url, public: v.public,
   };
   return { out, password: v.password || null };
@@ -267,13 +289,7 @@ async function deleteOutput() {
 }
 
 export function init() {
-  const bitrate = $("#out-form").elements.bitrate;
-  for (const b of BITRATES) {
-    const o = document.createElement("option");
-    o.value = b;
-    o.textContent = `${b} kb/s`;
-    bitrate.appendChild(o);
-  }
+  $("#out-form").elements.codec.addEventListener("change", () => fillBitrates());
   $("#settings-btn").addEventListener("click", () => openSettings());
   $("#settings-close").addEventListener("click", closeSettings);
   $("#settings").addEventListener("pointerdown", (e) => {

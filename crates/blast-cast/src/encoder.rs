@@ -1,5 +1,52 @@
 use mp3lame_encoder::{Bitrate, Builder, InterleavedPcm, Mode, MonoPcm, Quality};
 
+// [CAST-19]
+pub trait StreamEncoder {
+    fn encode(&mut self, interleaved: &[f32]) -> Result<&[u8], String>;
+    fn set_song(&mut self, song: &str) -> Result<&[u8], String>;
+    fn in_band_metadata(&self) -> bool;
+}
+
+// [CAST-20]
+pub fn new_encoder(
+    codec: crate::Codec,
+    sample_rate: u32,
+    kbps: u32,
+    mono: bool,
+    song: &str,
+) -> Result<Box<dyn StreamEncoder>, String> {
+    Ok(match codec {
+        crate::Codec::Mp3 => Box::new(Mp3Encoder::new(sample_rate, kbps, mono)?),
+        crate::Codec::Opus => Box::new(crate::ogg_enc::OpusStream::new(
+            sample_rate,
+            kbps,
+            mono,
+            song,
+        )?),
+        crate::Codec::Vorbis => Box::new(crate::ogg_enc::VorbisStream::new(
+            sample_rate,
+            kbps,
+            mono,
+            song,
+        )?),
+    })
+}
+
+impl StreamEncoder for Mp3Encoder {
+    fn encode(&mut self, interleaved: &[f32]) -> Result<&[u8], String> {
+        Mp3Encoder::encode(self, interleaved)
+    }
+
+    fn set_song(&mut self, _song: &str) -> Result<&[u8], String> {
+        self.out.clear();
+        Ok(&self.out)
+    }
+
+    fn in_band_metadata(&self) -> bool {
+        false
+    }
+}
+
 // [CAST-06]
 pub struct Mp3Encoder {
     inner: mp3lame_encoder::Encoder,

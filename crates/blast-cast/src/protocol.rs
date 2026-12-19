@@ -167,7 +167,7 @@ fn open_icecast(
          Host: {host}:{port}\r\n\
          Authorization: Basic {auth}\r\n\
          User-Agent: {USER_AGENT}\r\n\
-         Content-Type: audio/mpeg\r\n\
+         Content-Type: {ctype}\r\n\
          Ice-Public: {public}\r\n\
          Ice-Name: {name}\r\n\
          Ice-Description: {desc}\r\n\
@@ -185,6 +185,7 @@ fn open_icecast(
         genre = clean(&cfg.genre),
         url = clean(&cfg.url),
         info = audio_info(cfg, sample_rate),
+        ctype = cfg.codec.content_type(),
     );
     s.write_all(head.as_bytes())?;
     let resp = read_until(&mut s, b"\r\n\r\n", 8192)?;

@@ -27,10 +27,11 @@ ne pas le modifier à la main.
 | [`DSP`](#dsp) | Traitement du signal : filtres, dynamique, chaîne antenne, effets de voix (blast-core) | 34 |
 | [`MIX`](#mix) | Mixeur temps réel (blast-core) | 23 |
 | [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 24 |
-| [`CAST`](#cast) | Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast) | 18 |
+| [`CAST`](#cast) | Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast) | 20 |
 | [`PROT`](#prot) | Protocoles Icecast / Shoutcast et statistiques (blast-cast) | 23 |
 | [`SSH`](#ssh) | Administration d'un Icecast distant par le client OpenSSH du système | 15 |
 | [`MID`](#mid) | Contrôleurs MIDI : entrée, voyants | 12 |
+| [`OGG`](#ogg) | Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast) | 9 |
 | [`RDS`](#rds) | Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast) | 21 |
 | [`AURA`](#aura) | Pilotage d'OBS par obs-websocket (blast-aura) | 24 |
 | [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 60 |
@@ -47,9 +48,9 @@ ne pas le modifier à la main.
 | [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 200 |
-| [`UI`](#ui) | Interface : modules JavaScript | 215 |
+| [`UI`](#ui) | Interface : modules JavaScript | 216 |
 | [`STY`](#sty) | Interface : feuille de style | 32 |
-| [`HTM`](#htm) | Interface : structure de la page | 66 |
+| [`HTM`](#htm) | Interface : structure de la page | 67 |
 
 ## CORE
 
@@ -1789,9 +1790,9 @@ Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast)
 
 ### [CAST-01] Débits proposés
 
-Débits MP3 proposés dans les réglages d'une sortie.
+Débits proposés pour chaque format : MP3 de 32 à 320 kb/s, Opus de 16 à 256, Vorbis de 48 à 320.
 
-`crates/blast-cast/src/lib.rs` ligne 14
+`crates/blast-cast/src/lib.rs` ligne 15
 
 ```rust
 pub const BITRATES: &[u32] = &[32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -1799,14 +1800,18 @@ pub const BITRATES: &[u32] = &[32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 
 
 ### [CAST-02] Codec de diffusion
 
-Format envoyé au serveur et son type MIME.
+Format envoyé au serveur (MP3, Opus, Ogg Vorbis), son type MIME, son nom et ses débits.
 
-`crates/blast-cast/src/lib.rs` ligne 17
+`crates/blast-cast/src/lib.rs` ligne 20
 
 ```rust
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
 pub enum Codec {
+    #[default]
     Mp3,
+    Opus,
+    Vorbis,
 }
 ```
 
@@ -1814,7 +1819,7 @@ pub enum Codec {
 
 Icecast 2, Shoutcast v1 ou Shoutcast v2.
 
-`crates/blast-cast/src/lib.rs` ligne 31
+`crates/blast-cast/src/lib.rs` ligne 55
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1829,9 +1834,9 @@ pub enum ServerKind {
 
 ### [CAST-04] Sortie de diffusion
 
-Serveur, point de montage ou SID, identifiant, débit, canaux et informations de la station, sans mot de passe.
+Serveur, point de montage ou SID, identifiant, format, débit, canaux et informations de la station, sans mot de passe.
 
-`crates/blast-cast/src/lib.rs` ligne 51
+`crates/blast-cast/src/lib.rs` ligne 75
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1851,9 +1856,9 @@ pub struct OutputConfig {
 
 ### [CAST-05] Règles d'une sortie
 
-Point de montage normalisé, nombre de canaux et validation des champs avant enregistrement.
+Point de montage normalisé, nombre de canaux et validation des champs avant enregistrement (Opus et Vorbis seulement vers Icecast, débit permis pour le format).
 
-`crates/blast-cast/src/lib.rs` ligne 96
+`crates/blast-cast/src/lib.rs` ligne 122
 
 ```rust
 impl OutputConfig {
@@ -1875,7 +1880,7 @@ impl OutputConfig {
 
 Encodeur LAME à débit constant, en stéréo ou en mono.
 
-`crates/blast-cast/src/encoder.rs` ligne 3
+`crates/blast-cast/src/encoder.rs` ligne 50
 
 ```rust
 pub struct Mp3Encoder {
@@ -1890,7 +1895,7 @@ pub struct Mp3Encoder {
 
 Associe un débit en kb/s à la constante LAME correspondante.
 
-`crates/blast-cast/src/encoder.rs` ligne 11
+`crates/blast-cast/src/encoder.rs` ligne 58
 
 ```rust
 fn bitrate(kbps: u32) -> Bitrate {
@@ -1912,7 +1917,7 @@ fn bitrate(kbps: u32) -> Bitrate {
 
 Convertit un bloc stéréo f32 en trames MP3.
 
-`crates/blast-cast/src/encoder.rs` ligne 52
+`crates/blast-cast/src/encoder.rs` ligne 99
 
 ```rust
 pub fn encode(&mut self, interleaved: &[f32]) -> Result<&[u8], String> {
@@ -2085,6 +2090,42 @@ impl Worker {
     fn stopped(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }
+```
+
+### [CAST-19] Encodeur de diffusion
+
+Interface commune aux encodeurs : encoder un bloc, changer de titre, et dire si le titre voyage dans le flux (Ogg) ou par la requête de métadonnées du serveur (MP3).
+
+`crates/blast-cast/src/encoder.rs` ligne 3
+
+```rust
+pub trait StreamEncoder {
+    fn encode(&mut self, interleaved: &[f32]) -> Result<&[u8], String>;
+    fn set_song(&mut self, song: &str) -> Result<&[u8], String>;
+    fn in_band_metadata(&self) -> bool;
+}
+```
+
+### [CAST-20] Choix de l'encodeur
+
+Crée l'encodeur MP3, Opus ou Vorbis d'une sortie, avec le titre en cours pour les formats Ogg.
+
+`crates/blast-cast/src/encoder.rs` ligne 10
+
+```rust
+pub fn new_encoder(
+    codec: crate::Codec,
+    sample_rate: u32,
+    kbps: u32,
+    mono: bool,
+    song: &str,
+) -> Result<Box<dyn StreamEncoder>, String> {
+    Ok(match codec {
+        crate::Codec::Mp3 => Box::new(Mp3Encoder::new(sample_rate, kbps, mono)?),
+        crate::Codec::Opus => Box::new(crate::ogg_enc::OpusStream::new(
+            sample_rate,
+            kbps,
+…
 ```
 
 
@@ -2283,7 +2324,7 @@ pub fn open_source(
 
 ### [PROT-13] Source Icecast
 
-Requête PUT avec Expect: 100-continue et authentification Basic.
+Requête PUT avec Expect: 100-continue, authentification Basic et type MIME du format choisi.
 
 `crates/blast-cast/src/protocol.rs` ligne 153
 
@@ -2307,7 +2348,7 @@ fn open_icecast(
 
 Mot de passe sur le port + 1 (v1) ou « motdepasse:#sid » (v2), puis attente de OK2.
 
-`crates/blast-cast/src/protocol.rs` ligne 210
+`crates/blast-cast/src/protocol.rs` ligne 211
 
 ```rust
 fn open_shoutcast(cfg: &OutputConfig, password: &str) -> Result<TcpStream, CastError> {
@@ -2329,7 +2370,7 @@ fn open_shoutcast(cfg: &OutputConfig, password: &str) -> Result<TcpStream, CastE
 
 Envoie « Artiste - Titre » par /admin/metadata (Icecast) ou /admin.cgi (Shoutcast).
 
-`crates/blast-cast/src/protocol.rs` ligne 239
+`crates/blast-cast/src/protocol.rs` ligne 240
 
 ```rust
 pub fn update_metadata(cfg: &OutputConfig, password: &str, song: &str) -> Result<(), CastError> {
@@ -2351,7 +2392,7 @@ pub fn update_metadata(cfg: &OutputConfig, password: &str, song: &str) -> Result
 
 Nombre d'auditeurs en cours et pic.
 
-`crates/blast-cast/src/protocol.rs` ligne 293
+`crates/blast-cast/src/protocol.rs` ligne 294
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2365,7 +2406,7 @@ pub struct Listeners {
 
 Requête GET avec authentification vers la page de statistiques.
 
-`crates/blast-cast/src/protocol.rs` ligne 300
+`crates/blast-cast/src/protocol.rs` ligne 301
 
 ```rust
 fn http_get(cfg: &OutputConfig, path: &str, auth: Option<String>) -> Result<String, CastError> {
@@ -2387,7 +2428,7 @@ fn http_get(cfg: &OutputConfig, path: &str, auth: Option<String>) -> Result<Stri
 
 Extrait la valeur numérique d'une clé dans une réponse JSON.
 
-`crates/blast-cast/src/protocol.rs` ligne 333
+`crates/blast-cast/src/protocol.rs` ligne 334
 
 ```rust
 fn json_number(text: &str, key: &str) -> Option<u32> {
@@ -2403,7 +2444,7 @@ fn json_number(text: &str, key: &str) -> Option<u32> {
 
 Lit status-json.xsl et retient le point de montage de la sortie.
 
-`crates/blast-cast/src/protocol.rs` ligne 342
+`crates/blast-cast/src/protocol.rs` ligne 343
 
 ```rust
 pub fn parse_icecast_status(body: &str, mount: &str) -> Option<Listeners> {
@@ -2425,7 +2466,7 @@ pub fn parse_icecast_status(body: &str, mount: &str) -> Option<Listeners> {
 
 Lit la page 7.html.
 
-`crates/blast-cast/src/protocol.rs` ligne 371
+`crates/blast-cast/src/protocol.rs` ligne 372
 
 ```rust
 pub fn parse_shoutcast_v1(body: &str) -> Option<Listeners> {
@@ -2442,7 +2483,7 @@ pub fn parse_shoutcast_v1(body: &str) -> Option<Listeners> {
 
 Lit stats?sid=&json=1.
 
-`crates/blast-cast/src/protocol.rs` ligne 381
+`crates/blast-cast/src/protocol.rs` ligne 382
 
 ```rust
 pub fn parse_shoutcast_v2(body: &str) -> Option<Listeners> {
@@ -2457,7 +2498,7 @@ pub fn parse_shoutcast_v2(body: &str) -> Option<Listeners> {
 
 Interroge le serveur selon son type et renvoie les auditeurs.
 
-`crates/blast-cast/src/protocol.rs` ligne 389
+`crates/blast-cast/src/protocol.rs` ligne 390
 
 ```rust
 pub fn fetch_listeners(cfg: &OutputConfig) -> Result<Listeners, CastError> {
@@ -2479,7 +2520,7 @@ pub fn fetch_listeners(cfg: &OutputConfig) -> Result<Listeners, CastError> {
 
 Ouvre une source, envoie un court silence puis referme.
 
-`crates/blast-cast/src/protocol.rs` ligne 406
+`crates/blast-cast/src/protocol.rs` ligne 407
 
 ```rust
 pub fn test_output(
@@ -2993,6 +3034,167 @@ fn connect_output(name: &str) -> Result<MidiOutputConnection, String> {
         .connect(&port, "blast-voyants")
         .map_err(|e| format!("ouverture de « {name} » : {e}"))
 }
+```
+
+
+## OGG
+
+Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast)
+
+### [OGG-01] Constantes Ogg
+
+Nom de l'encodeur dans les étiquettes, fréquence Opus (48 kHz), trame Opus de 20 ms (960 échantillons), page Ogg toutes les 5 trames (100 ms) pour garder une faible latence.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 11
+
+```rust
+const VENDOR: &str = concat!("BLAST Broadcaster ", env!("CARGO_PKG_VERSION"));
+```
+
+### [OGG-02] Tampon de sortie
+
+Reçoit les pages Ogg écrites par l'encodeur, vidé à chaque bloc.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 17
+
+```rust
+#[derive(Clone, Default)]
+struct Sink(Arc<Mutex<Vec<u8>>>);
+```
+
+### [OGG-03] Étiquettes du titre
+
+Découpe « Artiste - Titre » en ARTIST et TITLE (sinon TITLE seul), sans caractère de contrôle, 512 caractères au plus.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 42
+
+```rust
+pub fn song_tags(song: &str) -> Vec<(&'static str, String)> {
+    let clean: String = song.chars().filter(|c| !c.is_control()).take(512).collect();
+    let clean = clean.trim();
+    if clean.is_empty() {
+        return Vec::new();
+    }
+    match clean.split_once(" - ") {
+        Some((a, t)) if !a.trim().is_empty() && !t.trim().is_empty() => vec![
+            ("ARTIST", a.trim().to_string()),
+            ("TITLE", t.trim().to_string()),
+        ],
+        _ => vec![("TITLE", clean.to_string())],
+…
+```
+
+### [OGG-04] Numéro de flux
+
+Numéro de série Ogg différent pour chaque flux chaîné, tiré de l'horloge au départ.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 58
+
+```rust
+fn next_serial(serial: &mut u32) -> u32 {
+    *serial = serial.wrapping_mul(1_103_515_245).wrapping_add(12_345) | 1;
+    *serial
+}
+```
+
+### [OGG-05] Séparation des canaux
+
+Passe un bloc stéréo entrelacé en canaux séparés, ou en mono par moyenne.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 70
+
+```rust
+fn split(interleaved: &[f32], mono: bool, planar: &mut [Vec<f32>]) {
+    let frames = interleaved.as_chunks::<2>().0;
+    if mono {
+        planar[0].extend(frames.iter().map(|[l, r]| (l + r) * 0.5));
+    } else {
+        planar[0].extend(frames.iter().map(|[l, _]| *l));
+        planar[1].extend(frames.iter().map(|[_, r]| *r));
+    }
+}
+```
+
+### [OGG-06] Encodeur Vorbis
+
+Ogg Vorbis en débit moyen (ABR) ; à chaque titre, termine le flux et en ouvre un nouveau avec les nouvelles étiquettes (flux chaînés, lus par Icecast et les lecteurs).
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 81
+
+```rust
+pub struct VorbisStream {
+    enc: Option<VorbisEncoder<Sink>>,
+    sink: Sink,
+    rate: u32,
+    channels: u8,
+    kbps: u32,
+    serial: u32,
+    planar: Vec<Vec<f32>>,
+    out: Vec<u8>,
+}
+```
+
+### [OGG-07] En-tête OpusHead
+
+Paquet d'identification Opus (RFC 7845) : version, canaux, pré-saut, fréquence d'origine, gain nul, famille 0.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 171
+
+```rust
+pub fn opus_head(channels: u8, pre_skip: u16, input_rate: u32) -> Vec<u8> {
+    let mut h = b"OpusHead".to_vec();
+    h.push(1);
+    h.push(channels);
+    h.extend_from_slice(&pre_skip.to_le_bytes());
+    h.extend_from_slice(&input_rate.to_le_bytes());
+    h.extend_from_slice(&0i16.to_le_bytes());
+    h.push(0);
+    h
+}
+```
+
+### [OGG-08] Étiquettes OpusTags
+
+Paquet de commentaires Opus : nom de l'encodeur, ARTIST et TITLE.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 183
+
+```rust
+pub fn opus_tags(song: &str) -> Vec<u8> {
+    let mut t = b"OpusTags".to_vec();
+    t.extend_from_slice(&(VENDOR.len() as u32).to_le_bytes());
+    t.extend_from_slice(VENDOR.as_bytes());
+    let tags = song_tags(song);
+    t.extend_from_slice(&(tags.len() as u32).to_le_bytes());
+    for (k, v) in tags {
+        let c = format!("{k}={v}");
+        t.extend_from_slice(&(c.len() as u32).to_le_bytes());
+        t.extend_from_slice(c.as_bytes());
+    }
+    t
+…
+```
+
+### [OGG-09] Encodeur Opus
+
+Rééchantillonne à 48 kHz si besoin (FFT), encode par trames de 20 ms, numérote les positions d'échantillons ; à chaque titre, ferme le flux sur la trame suivante et en ouvre un nouveau avec ses en-têtes.
+
+`crates/blast-cast/src/ogg_enc.rs` ligne 198
+
+```rust
+pub struct OpusStream {
+    enc: opus::Encoder,
+    resampler: Option<FftFixedOut<f32>>,
+    writer: PacketWriter<'static, Sink>,
+    sink: Sink,
+    channels: u8,
+    input_rate: u32,
+    pre_skip: u16,
+    serial: u32,
+    seed: u32,
+    granule: u64,
+    in_page: u32,
+…
 ```
 
 
@@ -14476,19 +14678,23 @@ function renderCastTimer() {
 
 ### [UI-41] Constantes des réglages
 
-Débits, libellés des serveurs et sortie par défaut.
+Débits par format, noms des formats et des serveurs, sortie par défaut.
 
 `app/ui/js/settings.js` ligne 8
 
 ```js
-const BITRATES = [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const BITRATES = {
+  mp3: [32, 40, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+  opus: [16, 24, 32, 48, 64, 96, 128, 160, 192, 256],
+  vorbis: [48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+};
 ```
 
 ### [UI-42] Liste des sorties
 
 Sorties avec état, auditeurs et mot de passe manquant.
 
-`app/ui/js/settings.js` ligne 18
+`app/ui/js/settings.js` ligne 23
 
 ```js
 export function renderOutList() {
@@ -14502,36 +14708,37 @@ export function renderOutList() {
     el.className = "out-item" + (o.id === selectedOut ? " active" : "") + (o.enabled ? "" : " disabled");
     el.innerHTML = `<div class="n"><span class="dot ${state}"></span><span></span></div><div class="t"></div><div class="s muted"></div>`;
     $(".n span:last-child", el).textContent = o.name;
-    $(".t", el).textContent = `${KIND_LABEL[o.kind]} · ${o.host}:${o.port}${o.kind === "icecast" ? o.mount : ""} · ${o.bitrate} kb/s`;
+    $(".t", el).textContent = `${KIND_LABEL[o.kind]} · ${o.host}:${o.port}${o.kind === "icecast" ? o.mount : ""} · ${CODEC_LABEL[o.codec || "mp3"]} ${o.bitrate} kb/s`;
 …
 ```
 
 ### [UI-43] Sélection d'une sortie
 
-Remplit le formulaire de la sortie choisie ou d'une nouvelle.
+Remplit le formulaire de la sortie choisie ou d'une nouvelle, avec les débits de son format.
 
-`app/ui/js/settings.js` ligne 46
+`app/ui/js/settings.js` ligne 67
 
 ```js
 function selectOutput(id) {
   selectedOut = id;
   const form = $("#out-form");
   const o = S.settings.outputs.find((x) => x.id === id) || NEW_OUTPUT;
-  fillForm(form, { ...o, mono: String(o.mono) });
+  fillForm(form, { ...o, codec: o.codec || "mp3", mono: String(o.mono) });
+  fillBitrates(o.bitrate);
   form.elements.password.value = "";
   form.elements.password.placeholder = o.has_password ? "•••••• enregistré (laisser vide pour garder)" : "mot de passe de la source";
   $("#out-delete").disabled = !o.id;
   setResult("#out-result", "", "");
   applyKindFields();
   renderOutList();
-}
+…
 ```
 
 ### [UI-44] Sortie saisie
 
-Lit le formulaire en réglages de sortie et mot de passe.
+Lit le formulaire en réglages de sortie (format compris) et mot de passe.
 
-`app/ui/js/settings.js` ligne 60
+`app/ui/js/settings.js` ligne 82
 
 ```js
 function currentOutput() {
@@ -14539,7 +14746,7 @@ function currentOutput() {
   const id = selectedOut && selectedOut !== "new" ? selectedOut : "";
   const out = {
     id, name: v.name, enabled: v.enabled, kind: v.kind, host: v.host.trim(), port: v.port,
-    mount: v.mount, sid: v.sid || 1, user: v.user, bitrate: Number(v.bitrate), mono: v.mono === "true",
+    mount: v.mount, sid: v.sid || 1, user: v.user, codec: v.codec, bitrate: Number(v.bitrate), mono: v.mono === "true",
     station: v.station, genre: v.genre, description: v.description, url: v.url, public: v.public,
   };
   return { out, password: v.password || null };
@@ -14550,7 +14757,7 @@ function currentOutput() {
 
 Remplit une liste de sorties ou de micros avec l'entrée par défaut.
 
-`app/ui/js/settings.js` ligne 72
+`app/ui/js/settings.js` ligne 94
 
 ```js
 export function fillDevices(sel, list, def, defLabel, value) {
@@ -14572,7 +14779,7 @@ export function fillDevices(sel, list, def, defLabel, value) {
 
 Remplit tous les onglets à partir de la vue des réglages.
 
-`app/ui/js/settings.js` ligne 103
+`app/ui/js/settings.js` ligne 125
 
 ```js
 function applySettings(view, keepSelection = true) {
@@ -14594,7 +14801,7 @@ function applySettings(view, keepSelection = true) {
 
 Enregistre, rafraîchit la vue et affiche le résultat.
 
-`app/ui/js/settings.js` ligne 153
+`app/ui/js/settings.js` ligne 175
 
 ```js
 export async function saveForm(resultId, run) {
@@ -14612,7 +14819,7 @@ export async function saveForm(resultId, run) {
 
 Affiche l'attente puis le résultat d'un test.
 
-`app/ui/js/settings.js` ligne 164
+`app/ui/js/settings.js` ligne 186
 
 ```js
 export async function testForm(resultId, busy, run) {
@@ -14629,7 +14836,7 @@ export async function testForm(resultId, busy, run) {
 
 Charge les réglages et ouvre la fenêtre, éventuellement sur un onglet.
 
-`app/ui/js/settings.js` ligne 221
+`app/ui/js/settings.js` ligne 243
 
 ```js
 export async function openSettings(tab) {
@@ -14648,7 +14855,7 @@ export async function openSettings(tab) {
 
 Affiche l'onglet choisi.
 
-`app/ui/js/settings.js` ligne 239
+`app/ui/js/settings.js` ligne 261
 
 ```js
 function showTab(tab) {
@@ -14663,7 +14870,7 @@ function showTab(tab) {
 
 Demande confirmation puis supprime.
 
-`app/ui/js/settings.js` ligne 247
+`app/ui/js/settings.js` ligne 269
 
 ```js
 async function deleteOutput() {
@@ -15255,7 +15462,7 @@ function openExportMenu(anchor) {
 
 Lit les mots-clés séparés par des virgules.
 
-`app/ui/js/settings.js` ligne 214
+`app/ui/js/settings.js` ligne 236
 
 ```js
 function categoryValues() {
@@ -16296,7 +16503,7 @@ function sourceLabel(name, v) {
 
 Lit le formulaire des réglages du chat, avec le jeton saisi ou l'oubli du jeton.
 
-`app/ui/js/settings.js` ligne 174
+`app/ui/js/settings.js` ligne 196
 
 ```js
 function chatValues(forget) {
@@ -16453,7 +16660,7 @@ const pitch = $(".pitch", el);
 
 Indique la sortie casque utilisée, ou pourquoi elle est indisponible.
 
-`app/ui/js/settings.js` ligne 88
+`app/ui/js/settings.js` ligne 110
 
 ```js
 function cueStatus() {
@@ -17171,7 +17378,7 @@ function setStyle(change) {
 
 Remplit et envoie la case EBU R128 et le niveau visé.
 
-`app/ui/js/settings.js` ligne 129
+`app/ui/js/settings.js` ligne 151
 
 ```js
 const af = $("#audio-form").elements;
@@ -17318,7 +17525,7 @@ export function init() {
 
 Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé.
 
-`app/ui/js/settings.js` ligne 311
+`app/ui/js/settings.js` ligne 327
 
 ```js
 const auraForm = $("#aura-form").elements;
@@ -17643,6 +17850,24 @@ function showTransmitter() {
       ? `En service : ${lastView.transmitter}.`
       : "";
   el.className = lastView.transmitter_error ? "bad" : "";
+}
+```
+
+### [UI-217] Débits du format
+
+Propose les débits du format choisi en gardant le plus proche de l'ancien ; Opus et Vorbis grisés hors Icecast.
+
+`app/ui/js/settings.js` ligne 56
+
+```js
+function fillBitrates(wanted) {
+  const f = $("#out-form").elements;
+  const list = BITRATES[f.codec.value] || BITRATES.mp3;
+  const cur = Number(wanted ?? f.bitrate.value) || 128;
+  f.bitrate.innerHTML = "";
+  for (const b of list) f.bitrate.append(new Option(`${b} kb/s`, String(b)));
+  const best = list.reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a), list[0]);
+  f.bitrate.value = String(best);
 }
 ```
 
@@ -18236,7 +18461,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 537
+`app/ui/index.html` ligne 545
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -18249,7 +18474,7 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 600
+`app/ui/index.html` ligne 608
 
 ```html
 <section class="tab-page hidden" data-page="automation">
@@ -18264,7 +18489,7 @@ Règles de séparation et conservation de l'historique.
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 634
+`app/ui/index.html` ligne 642
 
 ```html
 
@@ -18274,7 +18499,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 916
+`app/ui/index.html` ligne 924
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -18334,7 +18559,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 619
+`app/ui/index.html` ligne 627
 
 ```html
 <form class="form" id="categories-form">
@@ -18349,7 +18574,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 858
+`app/ui/index.html` ligne 866
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -18364,7 +18589,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 747
+`app/ui/index.html` ligne 755
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -18393,7 +18618,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 826
+`app/ui/index.html` ligne 834
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -18423,7 +18648,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 945
+`app/ui/index.html` ligne 953
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -18438,7 +18663,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 953
+`app/ui/index.html` ligne 961
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -18453,7 +18678,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 966
+`app/ui/index.html` ligne 974
 
 ```html
 <header class="ice-head">
@@ -18468,7 +18693,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 988
+`app/ui/index.html` ligne 996
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -18483,7 +18708,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1015
+`app/ui/index.html` ligne 1023
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -18498,7 +18723,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1080
+`app/ui/index.html` ligne 1088
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -18513,7 +18738,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1131
+`app/ui/index.html` ligne 1139
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -18528,7 +18753,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1148
+`app/ui/index.html` ligne 1156
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -18543,7 +18768,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1161
+`app/ui/index.html` ligne 1169
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -18558,7 +18783,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1213
+`app/ui/index.html` ligne 1221
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -18573,7 +18798,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1241
+`app/ui/index.html` ligne 1249
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -18583,7 +18808,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1228
+`app/ui/index.html` ligne 1236
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -18613,7 +18838,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 563
+`app/ui/index.html` ligne 571
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -18718,7 +18943,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 721
+`app/ui/index.html` ligne 729
 
 ```html
   <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -18755,7 +18980,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 925
+`app/ui/index.html` ligne 933
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -18848,7 +19073,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1244
+`app/ui/index.html` ligne 1252
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -18863,7 +19088,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 883
+`app/ui/index.html` ligne 891
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -18908,7 +19133,7 @@ Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleu
 
 Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio.
 
-`app/ui/index.html` ligne 726
+`app/ui/index.html` ligne 734
 
 ```html
 <div class="grid2">
@@ -18923,7 +19148,7 @@ Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les régl
 
 Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
-`app/ui/index.html` ligne 542
+`app/ui/index.html` ligne 550
 
 ```html
 <label class="span2">Logiciel
@@ -18951,7 +19176,7 @@ Alarme de silence et codeur RDS dans la barre d'état.
 
 Alarme de silence et codeur RDS dans les réglages.
 
-`app/ui/index.html` ligne 635
+`app/ui/index.html` ligne 643
 
 ```html
 <section class="tab-page hidden" data-page="antenna">
@@ -18966,7 +19191,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 895
+`app/ui/index.html` ligne 903
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -18981,7 +19206,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1176
+`app/ui/index.html` ligne 1184
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -18996,7 +19221,7 @@ Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, s
 
 Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
-`app/ui/index.html` ligne 682
+`app/ui/index.html` ligne 690
 
 ```html
 <div class="form-section">Sortie émetteur</div>
@@ -19005,4 +19230,19 @@ Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
     <select name="transmitter_device"></select>
   </label>
   <p class="muted span2">Envoie le son antenne traité (micro compris, sans pré-écoute ni retour) sur une carte son dédiée, reliée à l'émetteur ou au codeur FM. Choisis une autre sortie que celle de tes enceintes et du casque. Pris en compte au redémarrage de BLAST. <span id="transmitter-status"></span></p>
+```
+
+### [HTM-67] Format d'une sortie
+
+Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
+
+`app/ui/index.html` ligne 509
+
+```html
+<label>Format
+  <select name="codec">
+    <option value="mp3">MP3 (tous serveurs)</option>
+    <option value="opus">Opus (Icecast)</option>
+    <option value="vorbis">Ogg Vorbis (Icecast)</option>
+  </select>
 ```
