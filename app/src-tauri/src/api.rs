@@ -345,11 +345,20 @@ pub fn save_audio(
     state: tauri::State<'_, App>,
     device: Option<String>,
     cue_device: Option<String>,
+    obs_device: Option<String>,
     normalize: bool,
     normalize_lufs: f32,
 ) -> Result<SettingsView, String> {
     let device = device.filter(|d| !d.is_empty());
     let cue_device = cue_device.filter(|d| !d.is_empty());
+    let obs_device = obs_device
+        .map(|d| {
+            d.chars()
+                .filter(|c| !c.is_control())
+                .take(200)
+                .collect::<String>()
+        })
+        .filter(|d| !d.trim().is_empty());
     let (lo, hi) = crate::config::NORMALIZE_LUFS_RANGE;
     let normalize_lufs = if normalize_lufs.is_finite() {
         normalize_lufs.clamp(lo, hi)
@@ -359,6 +368,7 @@ pub fn save_audio(
     state.commit(move |cfg| {
         cfg.audio.device = device;
         cfg.audio.cue_device = cue_device;
+        cfg.audio.obs_device = obs_device;
         cfg.audio.normalize = normalize;
         cfg.audio.normalize_lufs = normalize_lufs;
     })?;

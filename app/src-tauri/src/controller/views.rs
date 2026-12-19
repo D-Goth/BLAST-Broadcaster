@@ -119,6 +119,13 @@ pub struct CueView {
     pub error: Option<String>,
 }
 
+// [CTL-211]
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct AirOutView {
+    pub device: Option<String>,
+    pub error: Option<String>,
+}
+
 // [CTL-35]
 // [CTL-153]
 #[derive(Serialize, Clone)]
@@ -153,6 +160,7 @@ pub struct StateView {
     pub deck_gain_db: [f32; 2],
     pub deck_pitch: [f32; 2],
     pub cue: CueView,
+    pub obs_out: AirOutView,
     pub automix: bool,
     pub fade: f32,
     pub on_air: Option<Deck>,

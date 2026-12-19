@@ -261,8 +261,9 @@ impl Controller {
     pub(super) fn emit_antenna(&self) {
         let mut v = self.antenna.view.clone();
         if let Some(e) = self.engine.as_ref() {
-            v.transmitter = e.transmitter_name().map(String::from);
-            v.transmitter_error = e.transmitter_error().map(String::from);
+            let (name, error) = e.air_output(super::AIR_TRANSMITTER);
+            v.transmitter = name.map(String::from);
+            v.transmitter_error = error.map(String::from);
         }
         self.emit(EV_ANTENNA, &v);
     }

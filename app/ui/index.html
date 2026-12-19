@@ -730,6 +730,11 @@
             <label class="span2">Pré-écoute (bouton CUE des platines)
               <select name="cue_device"></select>
             </label>
+            <!-- [HTM-68] -->
+            <label class="span2">Son antenne vers OBS / LENS
+              <select name="obs_device"></select>
+            </label>
+            <p class="muted span2"><span id="obs-out-status"></span> Envoie le son antenne traité (micro compris, sans pré-écoute) sur une sortie dédiée : dans OBS ou LENS, ajoutez la capture de cette sortie comme source audio, et coupez la capture du bureau pour ne pas entendre BLAST deux fois. Sous Windows, installez un câble audio virtuel (VB-CABLE par exemple) : choisissez « CABLE Input » ici et capturez « CABLE Output » dans OBS.</p>
           </div>
           <!-- [HTM-60] -->
           <div class="grid2">

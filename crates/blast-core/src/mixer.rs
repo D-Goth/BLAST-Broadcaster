@@ -208,7 +208,7 @@ pub struct Mixer {
     music_gain: f32,
     mic: Option<rtrb::Consumer<f32>>,
     cue_out: Option<rtrb::Producer<f32>>,
-    transmitter_out: Option<rtrb::Producer<f32>>,
+    air_taps: Vec<rtrb::Producer<f32>>,
     mic_open: bool,
     mic_level: f32,
     mic_gain: f32,
@@ -252,7 +252,7 @@ impl Mixer {
             music_gain: 1.0,
             mic: None,
             cue_out: None,
-            transmitter_out: None,
+            air_taps: Vec::new(),
             mic_open: false,
             mic_level: 0.0,
             mic_gain: 1.0,
@@ -281,8 +281,8 @@ impl Mixer {
     }
 
     // [MIX-30]
-    pub fn attach_transmitter(&mut self, producer: rtrb::Producer<f32>) {
-        self.transmitter_out = Some(producer);
+    pub fn attach_air_tap(&mut self, producer: rtrb::Producer<f32>) {
+        self.air_taps.push(producer);
     }
 
     pub fn has_mic(&self) -> bool {
@@ -690,7 +690,7 @@ impl Mixer {
             let r = air[1].clamp(-1.0, 1.0);
             out[2 * f] = l;
             out[2 * f + 1] = r;
-            if let Some(tx) = self.transmitter_out.as_mut() {
+            for tx in self.air_taps.iter_mut() {
                 if tx.slots() >= 2 {
                     let _ = tx.push(l);
                     let _ = tx.push(r);
@@ -1173,7 +1173,7 @@ mod tests {
     fn transmitter_gets_the_air_mix_not_the_monitor() {
         let mut m = Mixer::new(1000);
         let (tx, mut rx) = rtrb::RingBuffer::<f32>::new(64);
-        m.attach_transmitter(tx);
+        m.attach_air_tap(tx);
         m.apply(Command::Load(DeckId::A, tone(100, 0.4)));
         m.apply(Command::Play(DeckId::A));
         m.apply(Command::SetCue(DeckId::A, true));

@@ -1,4 +1,5 @@
-import { $, invoke, listen, toast } from "./core.js";
+import { $, invoke, listen, toast, send } from "./core.js";
+import { obsState } from "./obs.js";
 import { settingsOpen } from "./settings.js";
 import { closePadMenu, playPad, releasePad, currentPage, PADS_PER_PAGE, padList } from "./pads.js";
 import { pttDown, pttUp, toggleLock } from "./voice.js";
@@ -36,6 +37,15 @@ const ACTIONS = [
     ["desk:C", "Bureau C · Live"],
   ]],
   ["Sound FX : emplacements de la page affichée", Array.from({ length: 12 }, (_, i) => [`slot:${i + 1}`, `Emplacement ${i + 1}`])],
+  // [UI-218]
+  ["OBS / LENS", [
+    ["obs:stream", "Stream : lancer / arrêter"],
+    ["obs:record", "Enregistrement : lancer / arrêter"],
+    ["obs:record_pause", "Enregistrement : pause"],
+    ["obs:replay", "Sauver le replay"],
+    ["obs:snap", "Capture d'écran"],
+    ...Array.from({ length: 9 }, (_, i) => [`obs:scene:${i + 1}`, `Scène ${i + 1} (dans l'ordre de l'onglet AURA)`]),
+  ]],
 ];
 
 // [UI-175]
@@ -94,6 +104,10 @@ export function run(action, pressed) {
   else if (action === "stop_sfx") click("#sfx-stop");
   else if ((m = /^desk:([ABC])$/.exec(action))) switchDesk(m[1]);
   else if ((m = /^deck:([AB]):(play|pause)$/.exec(action))) click(`.deck[data-deck="${m[1]}"] [data-action="${m[2]}"]`);
+  else if ((m = /^obs:scene:([1-9])$/.exec(action))) {
+    const name = obsState().scenes[Number(m[1]) - 1];
+    if (name) send({ type: "obs", action: "scene", name });
+  } else if ((m = /^obs:(stream|record|record_pause|replay|snap)$/.exec(action))) send({ type: "obs", action: m[1] });
 }
 
 // [UI-178]

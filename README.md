@@ -48,6 +48,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 
 **Live**
 - ✅ Pilotage d'OBS Studio ou de Black-Lab LENS via obs-websocket (module Aura), titre en cours vers une source texte
+- ✅ Son antenne (micro compris) envoyé à OBS ou LENS sur une sortie dédiée ; raccourcis et MIDI pour le stream, l'enregistrement et les scènes
 - ✅ Chat Twitch direct, et YouTube, TikTok, Kick, Facebook… par Social Stream Ninja
 - ✅ Commandes viewers : `!np`, `!request` (demandes à valider), `!sfx`, annonce des titres
 
@@ -193,7 +194,8 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Commandes viewers | `!np` répond avec le titre à l'antenne ; `!request Artiste - Titre` (ou `!sr`) cherche le titre dans la bibliothèque et l'ajoute aux **Demandes** à droite du chat : **Jouer ensuite** le place dans la file **À suivre**, après les demandes déjà acceptées, **Refuser** le retire ; `!sfx nom` lance le pad Sound FX du même nom (désactivé par défaut). Option : annoncer chaque nouveau titre dans le chat |
 | Serveur Icecast | **Réglages → Serveur Icecast** : ajoute ton Icecast local (détecté dans Program Files) ou un VPS. **Démarrer / Arrêter**, tableau de bord en direct (auditeurs, pic, sources, débit, graphique, mountpoints), **Configuration** et **Mountpoints** par formulaires (une sauvegarde de `icecast.xml` avant chaque écriture), **Auditeurs** avec déconnexion, **Journal**. Pour un VPS, renseigne la connexion SSH dans l'onglet **CONNEXION** (voir [Icecast sur un VPS](#icecast-sur-un-vps-par-ssh)). **Diffuser BLAST ici** crée la sortie correspondante dans Réglages → Diffusion |
 | OBS / LENS | **Réglages → Aura** : logiciel (OBS Studio, port 4455, ou Black-Lab LENS, port 4456), adresse, port, mot de passe et source texte « Now Playing » ; puis onglet **AURA** (à côté de SOUND FX) ou bouton **OBS** / **LENS** de la barre du haut |
-| Pilotage OBS / LENS | STREAM, REC, PAUSE REC, REPLAY, SNAP (capture dans `~/Images/BLAST`), MUTE et volume d'une source audio, changement de scène ; minuteurs ▶ stream et ⏺ enregistrement dans la barre du haut |
+| Pilotage OBS / LENS | STREAM, REC, PAUSE REC, REPLAY, SNAP (capture dans `~/Images/BLAST`), MUTE et volume d'une source audio, changement de scène ; minuteurs ▶ stream et ⏺ enregistrement dans la barre du haut. Ces commandes et les scènes 1 à 9 ont aussi leurs raccourcis clavier et MIDI (section **OBS / LENS**), et les voyants MIDI suivent le stream et l'enregistrement |
+| Son antenne vers OBS / LENS | **Réglages → Audio → Son antenne vers OBS / LENS** : choisis une sortie dédiée ; elle reçoit le son antenne traité, micro compris, sans pré-écoute. Dans OBS ou LENS, capture cette sortie comme source audio (et coupe la capture du bureau). Sous Windows, avec un câble virtuel comme VB-CABLE : « CABLE Input » ici, « CABLE Output » dans OBS. Pris en compte au redémarrage |
 
 **Diffusion** : le bouton passe au vert (**EN DIRECT n/n**) quand toutes les sorties actives sont connectées.
 Il affiche aussi la **durée de diffusion** et le **nombre d'auditeurs** (👤 en cours · max), relevés toutes les 10 secondes
