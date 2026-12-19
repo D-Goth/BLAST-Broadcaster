@@ -156,7 +156,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Charger une platine | Glisser un titre (ou un fichier depuis Dolphin) sur la platine, boutons **A** / **B** de la ligne, ou double-clic (platine libre) |
 | Réordonner | Glisser un titre dans la playlist |
 | Enchaîner | **FONDU → A/B** démarre l'autre platine et fond vers elle, puis arrête la précédente |
-| Auto-mix | Pioche dans la file **À suivre**, puis dans la playlist quand elle est vide, et enchaîne tout seul, avec la durée de fondu choisie (zone hachurée sur la barre de progression) |
+| Auto-mix | Pioche dans la file **À suivre**, puis dans la playlist quand elle est vide, et enchaîne tout seul, avec la durée de fondu choisie (zone hachurée sur la barre de progression). Le fondu se cale sur la fin audible du titre : un blanc de fin (sous −50 dBFS) n'est pas joué à l'antenne |
 | Titre suivant | Bouton **⏭** d'une platine : fondu vers l'autre platine ; si elle est vide, le prochain titre (file À suivre, sinon playlist) y est chargé puis enchaîné |
 | Se déplacer | Cliquer sur la barre de progression |
 | Volume d'une platine | Curseur **VOL** sous les boutons de chaque platine (de −∞ à +6 dB, double-clic pour revenir à 0 dB), avec son VU-mètre gauche/droite ; le réglage est gardé d'une session à l'autre |
@@ -341,7 +341,7 @@ nouvelle règle de clippy ne casse pas la CI sans prévenir.
 
 Options utiles : `--fade <secondes>`, `--device "<nom>"` pour `play`, `--rate` et `--pcm16` pour `render`.
 
-Formats lus : MP3, AAC/M4A, ALAC, FLAC, Ogg Vorbis, WAV, AIFF, MKV/WebM audio. Les fichiers sont rééchantillonnés à la fréquence de la sortie.
+Formats lus : MP3, AAC/M4A, ALAC, FLAC, Ogg Vorbis, Opus, WAV, AIFF, MKV/WebM audio. Les fichiers sont rééchantillonnés à la fréquence de la sortie. Un titre de 10 minutes ou plus (mix, émission) est lu en flux : BLAST n'en garde qu'une fenêtre d'environ 24 secondes en mémoire.
 
 ## Licence
 

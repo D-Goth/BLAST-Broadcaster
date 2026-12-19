@@ -24,6 +24,8 @@ pub struct Track {
     pub artist: Option<String>,
     pub format: Option<AudioFormat>,
     pub cover: Option<Arc<Cover>>,
+    pub cue_out: Option<usize>,
+    pub stream: Option<Arc<crate::stream::StreamOwner>>,
 }
 
 // [DEC-14]
@@ -45,7 +47,37 @@ pub struct Cover {
 
 impl Track {
     pub fn frames(&self) -> usize {
-        self.samples.len() / 2
+        match &self.stream {
+            Some(s) => s.pcm.frames(),
+            None => self.samples.len() / 2,
+        }
+    }
+
+    // [DEC-19]
+    #[inline]
+    pub fn frame(&self, pos: usize) -> (f32, f32) {
+        match &self.stream {
+            Some(s) => s.pcm.frame(pos).unwrap_or((0.0, 0.0)),
+            None => match self.samples.get(2 * pos..2 * pos + 2) {
+                Some(f) => (f[0], f[1]),
+                None => (0.0, 0.0),
+            },
+        }
+    }
+
+    // [DEC-20]
+    pub fn audible_end(&self) -> usize {
+        let end = match &self.stream {
+            Some(s) => s.pcm.audible_end(),
+            None => self.cue_out,
+        };
+        end.filter(|&e| e > 0)
+            .unwrap_or_else(|| self.frames())
+            .min(self.frames())
+    }
+
+    pub fn is_streamed(&self) -> bool {
+        self.stream.is_some()
     }
 
     pub fn duration_secs(&self) -> f64 {
@@ -224,6 +256,9 @@ pub fn folder_cover(path: &Path) -> Option<Cover> {
 
 // [DEC-18]
 fn codec_label(params: &symphonia::core::codecs::CodecParameters) -> String {
+    if params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS {
+        return "Opus".into();
+    }
     let name = symphonia::default::get_codecs()
         .get_codec(params.codec)
         .map(|d| d.short_name)
@@ -241,8 +276,8 @@ fn codec_label(params: &symphonia::core::codecs::CodecParameters) -> String {
 
 // [DEC-05]
 pub const AUDIO_EXTENSIONS: &[&str] = &[
-    "mp3", "mp2", "m4a", "mp4", "aac", "alac", "flac", "ogg", "oga", "wav", "aif", "aiff", "aifc",
-    "caf", "mka", "mkv", "webm",
+    "mp3", "mp2", "m4a", "mp4", "aac", "alac", "flac", "ogg", "oga", "opus", "wav", "aif", "aiff",
+    "aifc", "caf", "mka", "mkv", "webm",
 ];
 
 // [DEC-06]
@@ -319,7 +354,9 @@ pub fn probe_file(path: &Path) -> Result<TrackInfo, DecodeError> {
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
         .ok_or(DecodeError::NoAudioTrack)?;
     let params = &track.codec_params;
-    symphonia::default::get_codecs().make(params, &DecoderOptions::default())?;
+    if params.codec != symphonia::core::codecs::CODEC_TYPE_OPUS {
+        symphonia::default::get_codecs().make(params, &DecoderOptions::default())?;
+    }
     let duration_secs = match (params.n_frames, params.sample_rate) {
         (Some(n), Some(r)) if r > 0 => Some(n as f64 / r as f64),
         _ => None,
@@ -354,10 +391,15 @@ pub fn decode_file(path: &Path, target_rate: u32) -> Result<Track, DecodeError> 
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
         .ok_or(DecodeError::NoAudioTrack)?;
     let track_id = track.id;
-    let source_rate = track
-        .codec_params
-        .sample_rate
-        .ok_or(DecodeError::UnknownSampleRate)?;
+    let is_opus = track.codec_params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS;
+    let source_rate = if is_opus {
+        48_000
+    } else {
+        track
+            .codec_params
+            .sample_rate
+            .ok_or(DecodeError::UnknownSampleRate)?
+    };
 
     let codec = codec_label(&track.codec_params);
     let mut bits = track.codec_params.bits_per_sample;
@@ -366,10 +408,29 @@ pub fn decode_file(path: &Path, target_rate: u32) -> Result<Track, DecodeError> 
         .channels
         .map(|c| c.count() as u16)
         .unwrap_or(0);
+    let mut samples: Vec<f32> = Vec::new();
+    if is_opus {
+        drop(format);
+        samples = crate::stream::decode_all(path)?.0;
+        return finish_track(
+            path,
+            samples,
+            source_rate,
+            target_rate,
+            AudioFormat {
+                codec,
+                sample_rate: source_rate,
+                channels: source_channels,
+                bits: None,
+                kbps: None,
+            },
+            title,
+            artist,
+            cover,
+        );
+    }
     let mut decoder =
         symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default())?;
-
-    let mut samples: Vec<f32> = Vec::new();
     if let Some(n) = track.codec_params.n_frames {
         samples.reserve(n as usize * 2);
     }
@@ -443,15 +504,38 @@ pub fn decode_file(path: &Path, target_rate: u32) -> Result<Track, DecodeError> 
         bits: bits.filter(|_| lossless),
         kbps,
     };
-    let cover = cover.or_else(|| folder_cover(path)).map(Arc::new);
+    finish_track(
+        path,
+        samples,
+        source_rate,
+        target_rate,
+        format_info,
+        title,
+        artist,
+        cover,
+    )
+}
 
+// [DEC-21]
+#[allow(clippy::too_many_arguments)]
+fn finish_track(
+    path: &Path,
+    samples: Vec<f32>,
+    source_rate: u32,
+    target_rate: u32,
+    format_info: AudioFormat,
+    title: Option<String>,
+    artist: Option<String>,
+    cover: Option<Cover>,
+) -> Result<Track, DecodeError> {
+    let cover = cover.or_else(|| folder_cover(path)).map(Arc::new);
     let samples = if source_rate != target_rate {
         resample::resample_stereo(&samples, source_rate, target_rate)
             .map_err(DecodeError::Resample)?
     } else {
         samples
     };
-
+    let cue_out = Some(crate::stream::audible_end(&samples));
     Ok(Track {
         source: path.to_path_buf(),
         samples,
@@ -461,5 +545,70 @@ pub fn decode_file(path: &Path, target_rate: u32) -> Result<Track, DecodeError> 
         artist,
         format: Some(format_info),
         cover,
+        cue_out,
+        stream: None,
+    })
+}
+
+// [DEC-22]
+pub fn load_track(
+    path: &Path,
+    target_rate: u32,
+    normalize: Option<f32>,
+) -> Result<Track, DecodeError> {
+    let long =
+        crate::stream::estimate_secs(path).is_some_and(|s| s >= crate::stream::STREAM_MIN_SECS);
+    if !long {
+        let mut t = decode_file(path, target_rate)?;
+        if let Some(target) = normalize {
+            crate::dsp::normalize_track(&mut t.samples, target_rate as f32, target);
+        }
+        return Ok(t);
+    }
+    let mut probed = open(path)?;
+    let Tags {
+        title,
+        artist,
+        cover,
+        ..
+    } = collect_tags(&mut probed);
+    let params = probed
+        .format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .ok_or(DecodeError::NoAudioTrack)?
+        .codec_params
+        .clone();
+    drop(probed);
+    let s = crate::stream::open_stream(path, target_rate, normalize)?;
+    let codec = codec_label(&params);
+    let secs = s.owner.pcm.frames() as f64 / f64::from(target_rate);
+    let kbps = std::fs::metadata(path)
+        .ok()
+        .filter(|_| secs > 0.1)
+        .map(|m| {
+            let embedded = cover.as_ref().map_or(0, |c| c.data.len() as u64);
+            (m.len().saturating_sub(embedded) as f64 * 8.0 / secs / 1000.0).round() as u32
+        });
+    let lossless = matches!(codec.as_str(), "PCM" | "FLAC" | "ALAC" | "WAVPACK");
+    let format_info = AudioFormat {
+        codec,
+        sample_rate: s.source_rate,
+        channels: params.channels.map_or(2, |c| c.count() as u16),
+        bits: params.bits_per_sample.filter(|_| lossless),
+        kbps,
+    };
+    Ok(Track {
+        source: path.to_path_buf(),
+        samples: Vec::new(),
+        sample_rate: target_rate,
+        source_rate: s.source_rate,
+        title,
+        artist,
+        format: Some(format_info),
+        cover: cover.or_else(|| folder_cover(path)).map(Arc::new),
+        cue_out: None,
+        stream: Some(s.owner),
     })
 }

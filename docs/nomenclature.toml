@@ -8,6 +8,7 @@ CAST = "Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast)"
 PROT = "Protocoles Icecast / Shoutcast et statistiques (blast-cast)"
 SSH = "Administration d'un Icecast distant par le client OpenSSH du système"
 MID = "Contrôleurs MIDI : entrée, voyants"
+STR = "Lecture en flux des titres longs, analyse et Opus (blast-core)"
 OGG = "Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast)"
 RDS = "Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast)"
 AURA = "Pilotage d'OBS par obs-websocket (blast-aura)"
@@ -43,7 +44,7 @@ definition = "Calcule les gains des platines A et B selon la position du crossfa
 
 [codes.DEC-01]
 titre = "Titre décodé"
-definition = "Échantillons stéréo entrelacés en f32 à la fréquence du moteur, avec titre et artiste lus dans les tags."
+definition = "Titre prêt à jouer : échantillons stéréo f32 en mémoire, ou lecture en flux pour un titre long, à la fréquence du moteur, avec titre, artiste, format, pochette et fin audible."
 
 [codes.DEC-02]
 titre = "Erreurs de décodage"
@@ -59,7 +60,7 @@ definition = "Récupère titre, artiste, album, genre et année dans les métado
 
 [codes.DEC-05]
 titre = "Extensions audio reconnues"
-definition = "Extensions acceptées dans la playlist, sur les platines et sur les pads."
+definition = "Extensions acceptées dans la playlist, sur les platines et sur les pads (Opus compris)."
 
 [codes.DEC-06]
 titre = "Filtre des fichiers audio"
@@ -79,11 +80,11 @@ definition = "Fusionne les tags du conteneur et ceux du flux, ces derniers étan
 
 [codes.DEC-10]
 titre = "Sonde rapide"
-definition = "Lit les tags et la durée d'un fichier sans le décoder entièrement."
+definition = "Lit les tags et la durée d'un fichier sans le décoder entièrement (Opus compris)."
 
 [codes.DEC-11]
 titre = "Décodage complet"
-definition = "Décode un fichier entier en stéréo f32 puis le rééchantillonne à la fréquence du moteur."
+definition = "Décode un fichier entier en stéréo f32 (Opus par libopus) puis le rééchantillonne à la fréquence du moteur."
 
 [codes.DEC-12]
 titre = "Rééchantillonnage"
@@ -3342,7 +3343,7 @@ definition = "Frames de sortie restantes, vitesse comprise ; sert au déclenchem
 
 [codes.MIX-20]
 titre = "Lecture à vitesse variable"
-definition = "Interpolation linéaire entre deux échantillons et avance fractionnaire de la tête de lecture."
+definition = "Interpolation linéaire entre deux images lues sur le titre (en mémoire ou en flux) et avance fractionnaire de la tête de lecture."
 
 [codes.CTL-191]
 titre = "Pitch d'une platine"
@@ -4379,3 +4380,107 @@ definition = "Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie."
 [codes.UI-217]
 titre = "Débits du format"
 definition = "Propose les débits du format choisi en gardant le plus proche de l'ancien ; Opus et Vorbis grisés hors Icecast."
+
+[codes.DEC-19]
+titre = "Image d'un titre"
+definition = "Image stéréo à une position, lue en mémoire ou dans le flux ; silence si elle n'est pas encore décodée."
+
+[codes.DEC-20]
+titre = "Fin audible"
+definition = "Dernière image au-dessus de −50 dBFS, ou la fin du fichier tant qu'elle n'est pas connue."
+
+[codes.DEC-21]
+titre = "Finition d'un titre décodé"
+definition = "Rééchantillonne, cherche la pochette du dossier si besoin et mesure la fin audible."
+
+[codes.DEC-22]
+titre = "Chargement d'un titre"
+definition = "Titre de 10 minutes ou plus : lecture en flux (tags, format, pochette lus tout de suite) ; sinon décodage complet en mémoire, égalisé au niveau visé."
+
+[codes.MIX-31]
+titre = "Reste audible"
+definition = "Images restantes jusqu'à la fin audible, à la vitesse de la platine : l'auto-mix y cale son fondu pour ne pas enchaîner sur un blanc."
+
+[codes.DSP-35]
+titre = "Mesure du volume perçu"
+definition = "Mesure EBU R128 alimentée par blocs successifs, sans garder le titre en mémoire, avec la crête."
+
+[codes.DSP-36]
+titre = "Correction d'égalisation"
+definition = "Écart au niveau visé, borné à ±12 dB et limité par la marge de crête."
+
+[codes.STR-01]
+titre = "Réglages du flux"
+definition = "Seuil de 10 minutes, fenêtre de 48 blocs d'une demi-seconde (24 s), blocs de 1024 images pour le rééchantillonnage, silence sous −50 dBFS."
+
+[codes.STR-02]
+titre = "Bloc de la fenêtre"
+definition = "Étiquette (numéro du bloc présent, vide ou en écriture) et échantillons rangés en atomiques, sans verrou ni code unsafe."
+
+[codes.STR-03]
+titre = "Titre en flux"
+definition = "Fenêtre de blocs, durée (estimée puis exacte), fin de fichier, position de lecture, gain d'égalisation, fin audible et arrêt."
+
+[codes.STR-04]
+titre = "Lecture d'une image"
+definition = "Côté fil audio : publie la position, lit l'image si son bloc est présent et n'a pas changé pendant la lecture (verrou de séquence), sinon rend la main sans attendre."
+
+[codes.STR-05]
+titre = "Écriture d'un bloc"
+definition = "Marque le bloc en écriture, copie les échantillons, puis publie son numéro."
+
+[codes.STR-06]
+titre = "Propriétaire du flux"
+definition = "Arrête les fils de décodage et d'analyse quand le dernier titre qui l'utilise disparaît."
+
+[codes.STR-07]
+titre = "Source décodée"
+definition = "Lecteur de conteneur, décodeur et piste suivie."
+
+[codes.STR-08]
+titre = "Décodeur Opus"
+definition = "Paquets Opus décodés par libopus à 48 kHz, pré-saut retiré en début de fichier."
+
+[codes.STR-09]
+titre = "Ouverture d'un fichier"
+definition = "Reconnaissance du conteneur d'après le contenu et l'extension."
+
+[codes.STR-10]
+titre = "Paquet suivant"
+definition = "Décode le paquet suivant de la piste en stéréo entrelacé (mono dupliqué)."
+
+[codes.STR-11]
+titre = "Décodeur vide"
+definition = "Remplaçant du décodeur Symphonia pour Opus, décodé à part."
+
+[codes.STR-12]
+titre = "Rééchantillonnage en continu"
+definition = "Rééchantillonneur sinc par blocs, latence retirée, remis à zéro à chaque saut."
+
+[codes.STR-13]
+titre = "Flux ouvert"
+definition = "Propriétaire du flux et fréquence d'origine."
+
+[codes.STR-14]
+titre = "Durée estimée"
+definition = "Durée annoncée par le conteneur, pour choisir entre mémoire et flux."
+
+[codes.STR-15]
+titre = "Ouverture en flux"
+definition = "Prépare la fenêtre et lance le fil de décodage et le fil d'analyse ; refuse un fichier sans durée connue."
+
+[codes.STR-16]
+titre = "Fil de décodage"
+definition = "Remplit la fenêtre en avance sur la lecture, se place ailleurs dans le fichier quand la platine saute, attend quand la fenêtre est pleine, fixe la durée exacte en fin de fichier."
+
+[codes.STR-17]
+titre = "Fil d'analyse"
+definition = "Relit le titre en entier à part pour mesurer sa fin audible et son volume perçu, puis règle le gain d'égalisation."
+
+[codes.STR-18]
+titre = "Fin audible en mémoire"
+definition = "Dernière image au-dessus de −50 dBFS d'un titre en mémoire."
+
+[codes.STR-19]
+titre = "Décodage complet par la source"
+definition = "Décode tout un fichier par la source (Opus compris), pour un titre court."

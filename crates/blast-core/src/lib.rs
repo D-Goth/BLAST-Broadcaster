@@ -2,13 +2,14 @@ pub mod decode;
 pub mod dsp;
 pub mod mixer;
 pub mod resample;
+pub mod stream;
 
 #[cfg(feature = "output")]
 pub mod engine;
 
 pub use decode::{
-    decode_file, folder_cover, is_audio_path, probe_file, AudioFormat, Cover, DecodeError, Track,
-    TrackInfo,
+    decode_file, folder_cover, is_audio_path, load_track, probe_file, AudioFormat, Cover,
+    DecodeError, Track, TrackInfo,
 };
 pub use dsp::{
     integrated_lufs, master_preset, normalize_track, voice_dynamics, voice_preset, MasterParams,

@@ -23,14 +23,15 @@ ne pas le modifier à la main.
 | Préfixe | Périmètre | Codes |
 |---|---|---|
 | [`CORE`](#core) | Types communs du moteur audio (blast-core) | 3 |
-| [`DEC`](#dec) | Décodage, tags et rééchantillonnage (blast-core) | 18 |
-| [`DSP`](#dsp) | Traitement du signal : filtres, dynamique, chaîne antenne, effets de voix (blast-core) | 34 |
-| [`MIX`](#mix) | Mixeur temps réel (blast-core) | 23 |
+| [`DEC`](#dec) | Décodage, tags et rééchantillonnage (blast-core) | 22 |
+| [`DSP`](#dsp) | Traitement du signal : filtres, dynamique, chaîne antenne, effets de voix (blast-core) | 36 |
+| [`MIX`](#mix) | Mixeur temps réel (blast-core) | 24 |
 | [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 24 |
 | [`CAST`](#cast) | Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast) | 20 |
 | [`PROT`](#prot) | Protocoles Icecast / Shoutcast et statistiques (blast-cast) | 23 |
 | [`SSH`](#ssh) | Administration d'un Icecast distant par le client OpenSSH du système | 15 |
 | [`MID`](#mid) | Contrôleurs MIDI : entrée, voyants | 12 |
+| [`STR`](#str) | Lecture en flux des titres longs, analyse et Opus (blast-core) | 19 |
 | [`OGG`](#ogg) | Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast) | 9 |
 | [`RDS`](#rds) | Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast) | 21 |
 | [`AURA`](#aura) | Pilotage d'OBS par obs-websocket (blast-aura) | 24 |
@@ -60,7 +61,7 @@ Types communs du moteur audio (blast-core)
 
 Désigne la platine A ou B ; donne son index, la platine opposée et le côté du crossfader qui la met à l'antenne.
 
-`crates/blast-core/src/lib.rs` ligne 19
+`crates/blast-core/src/lib.rs` ligne 20
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -74,7 +75,7 @@ pub enum DeckId {
 
 Vide, chargée, en lecture, en pause ou terminée.
 
-`crates/blast-core/src/lib.rs` ligne 68
+`crates/blast-core/src/lib.rs` ligne 69
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +92,7 @@ pub enum DeckState {
 
 Calcule les gains des platines A et B selon la position du crossfader (loi cosinus / sinus) pour garder un volume perçu stable pendant le fondu.
 
-`crates/blast-core/src/lib.rs` ligne 78
+`crates/blast-core/src/lib.rs` ligne 79
 
 ```rust
 pub fn crossfade_gains(position: f32) -> (f32, f32) {
@@ -107,7 +108,7 @@ Décodage, tags et rééchantillonnage (blast-core)
 
 ### [DEC-01] Titre décodé
 
-Échantillons stéréo entrelacés en f32 à la fréquence du moteur, avec titre et artiste lus dans les tags.
+Titre prêt à jouer : échantillons stéréo f32 en mémoire, ou lecture en flux pour un titre long, à la fréquence du moteur, avec titre, artiste, format, pochette et fin audible.
 
 `crates/blast-core/src/decode.rs` ligne 16
 
@@ -122,14 +123,16 @@ pub struct Track {
     pub artist: Option<String>,
     pub format: Option<AudioFormat>,
     pub cover: Option<Arc<Cover>>,
-}
+    pub cue_out: Option<usize>,
+    pub stream: Option<Arc<crate::stream::StreamOwner>>,
+…
 ```
 
 ### [DEC-02] Erreurs de décodage
 
 Fichier illisible, format non pris en charge, absence de piste audio ou erreur du décodeur.
 
-`crates/blast-core/src/decode.rs` ligne 68
+`crates/blast-core/src/decode.rs` ligne 100
 
 ```rust
 #[derive(Debug)]
@@ -146,7 +149,7 @@ pub enum DecodeError {
 
 Extrait une année sur quatre chiffres d'un champ de date libre.
 
-`crates/blast-core/src/decode.rs` ligne 119
+`crates/blast-core/src/decode.rs` ligne 151
 
 ```rust
 fn parse_year(v: &str) -> Option<i32> {
@@ -163,7 +166,7 @@ fn parse_year(v: &str) -> Option<i32> {
 
 Récupère titre, artiste, album, genre et année dans les métadonnées lues par Symphonia.
 
-`crates/blast-core/src/decode.rs` ligne 140
+`crates/blast-core/src/decode.rs` ligne 172
 
 ```rust
 fn read_tags(rev: &MetadataRevision, t: &mut Tags) {
@@ -183,14 +186,14 @@ fn read_tags(rev: &MetadataRevision, t: &mut Tags) {
 
 ### [DEC-05] Extensions audio reconnues
 
-Extensions acceptées dans la playlist, sur les platines et sur les pads.
+Extensions acceptées dans la playlist, sur les platines et sur les pads (Opus compris).
 
-`crates/blast-core/src/decode.rs` ligne 242
+`crates/blast-core/src/decode.rs` ligne 277
 
 ```rust
 pub const AUDIO_EXTENSIONS: &[&str] = &[
-    "mp3", "mp2", "m4a", "mp4", "aac", "alac", "flac", "ogg", "oga", "wav", "aif", "aiff", "aifc",
-    "caf", "mka", "mkv", "webm",
+    "mp3", "mp2", "m4a", "mp4", "aac", "alac", "flac", "ogg", "oga", "opus", "wav", "aif", "aiff",
+    "aifc", "caf", "mka", "mkv", "webm",
 ];
 ```
 
@@ -198,7 +201,7 @@ pub const AUDIO_EXTENSIONS: &[&str] = &[
 
 Indique si un chemin porte une extension audio reconnue.
 
-`crates/blast-core/src/decode.rs` ligne 248
+`crates/blast-core/src/decode.rs` ligne 283
 
 ```rust
 pub fn is_audio_path(path: &Path) -> bool {
@@ -213,7 +216,7 @@ pub fn is_audio_path(path: &Path) -> bool {
 
 Métadonnées et durée lues sans décoder l'audio, pour la playlist et la bibliothèque.
 
-`crates/blast-core/src/decode.rs` ligne 256
+`crates/blast-core/src/decode.rs` ligne 291
 
 ```rust
 #[derive(Debug, Clone)]
@@ -234,7 +237,7 @@ pub struct TrackInfo {
 
 Sonde le conteneur et retient la première piste audio décodable.
 
-`crates/blast-core/src/decode.rs` ligne 281
+`crates/blast-core/src/decode.rs` ligne 316
 
 ```rust
 fn open(path: &Path) -> Result<symphonia::core::probe::ProbeResult, DecodeError> {
@@ -256,7 +259,7 @@ fn open(path: &Path) -> Result<symphonia::core::probe::ProbeResult, DecodeError>
 
 Fusionne les tags du conteneur et ceux du flux, ces derniers étant prioritaires.
 
-`crates/blast-core/src/decode.rs` ligne 297
+`crates/blast-core/src/decode.rs` ligne 332
 
 ```rust
 fn collect_tags(probed: &mut symphonia::core::probe::ProbeResult) -> Tags {
@@ -275,9 +278,9 @@ fn collect_tags(probed: &mut symphonia::core::probe::ProbeResult) -> Tags {
 
 ### [DEC-10] Sonde rapide
 
-Lit les tags et la durée d'un fichier sans le décoder entièrement.
+Lit les tags et la durée d'un fichier sans le décoder entièrement (Opus compris).
 
-`crates/blast-core/src/decode.rs` ligne 311
+`crates/blast-core/src/decode.rs` ligne 346
 
 ```rust
 pub fn probe_file(path: &Path) -> Result<TrackInfo, DecodeError> {
@@ -290,16 +293,16 @@ pub fn probe_file(path: &Path) -> Result<TrackInfo, DecodeError> {
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
         .ok_or(DecodeError::NoAudioTrack)?;
     let params = &track.codec_params;
-    symphonia::default::get_codecs().make(params, &DecoderOptions::default())?;
-    let duration_secs = match (params.n_frames, params.sample_rate) {
+    if params.codec != symphonia::core::codecs::CODEC_TYPE_OPUS {
+        symphonia::default::get_codecs().make(params, &DecoderOptions::default())?;
 …
 ```
 
 ### [DEC-11] Décodage complet
 
-Décode un fichier entier en stéréo f32 puis le rééchantillonne à la fréquence du moteur.
+Décode un fichier entier en stéréo f32 (Opus par libopus) puis le rééchantillonne à la fréquence du moteur.
 
-`crates/blast-core/src/decode.rs` ligne 340
+`crates/blast-core/src/decode.rs` ligne 377
 
 ```rust
 pub fn decode_file(path: &Path, target_rate: u32) -> Result<Track, DecodeError> {
@@ -343,7 +346,7 @@ pub fn resample_stereo(interleaved: &[f32], from: u32, to: u32) -> Result<Vec<f3
 
 Lit un tempo entre 20 et 400 BPM dans le champ BPM des tags.
 
-`crates/blast-core/src/decode.rs` ligne 129
+`crates/blast-core/src/decode.rs` ligne 161
 
 ```rust
 fn parse_bpm(v: &str) -> Option<f32> {
@@ -361,7 +364,7 @@ fn parse_bpm(v: &str) -> Option<f32> {
 
 Codec, fréquence d'origine, nombre de canaux, résolution (formats sans perte) et débit moyen calculé depuis la taille du fichier, pochette intégrée déduite.
 
-`crates/blast-core/src/decode.rs` ligne 29
+`crates/blast-core/src/decode.rs` ligne 31
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -378,7 +381,7 @@ pub struct AudioFormat {
 
 Image (type MIME + octets) intégrée au fichier ou trouvée dans son dossier.
 
-`crates/blast-core/src/decode.rs` ligne 39
+`crates/blast-core/src/decode.rs` ligne 41
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -392,7 +395,7 @@ pub struct Cover {
 
 Taille maximale acceptée (8 Mo) et noms de fichiers reconnus comme pochette de dossier, par ordre de préférence.
 
-`crates/blast-core/src/decode.rs` ligne 179
+`crates/blast-core/src/decode.rs` ligne 211
 
 ```rust
 const COVER_MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -402,7 +405,7 @@ const COVER_MAX_BYTES: usize = 8 * 1024 * 1024;
 
 Cherche cover/folder/front/album/albumart en .jpg, .jpeg, .png ou .webp à côté du titre, sans tenir compte de la casse.
 
-`crates/blast-core/src/decode.rs` ligne 183
+`crates/blast-core/src/decode.rs` ligne 215
 
 ```rust
 pub fn folder_cover(path: &Path) -> Option<Cover> {
@@ -424,10 +427,13 @@ pub fn folder_cover(path: &Path) -> Option<Cover> {
 
 Nom court lisible du codec (MP3, FLAC, AAC, Vorbis, Opus ; PCM pour tous les WAV/AIFF non compressés).
 
-`crates/blast-core/src/decode.rs` ligne 225
+`crates/blast-core/src/decode.rs` ligne 257
 
 ```rust
 fn codec_label(params: &symphonia::core::codecs::CodecParameters) -> String {
+    if params.codec == symphonia::core::codecs::CODEC_TYPE_OPUS {
+        return "Opus".into();
+    }
     let name = symphonia::default::get_codecs()
         .get_codec(params.codec)
         .map(|d| d.short_name)
@@ -436,9 +442,87 @@ fn codec_label(params: &symphonia::core::codecs::CodecParameters) -> String {
         "PCM".into()
     } else {
         match name {
-            "vorbis" => "Vorbis".into(),
-            "opus" => "Opus".into(),
-            other => other.to_ascii_uppercase(),
+…
+```
+
+### [DEC-19] Image d'un titre
+
+Image stéréo à une position, lue en mémoire ou dans le flux ; silence si elle n'est pas encore décodée.
+
+`crates/blast-core/src/decode.rs` ligne 56
+
+```rust
+#[inline]
+pub fn frame(&self, pos: usize) -> (f32, f32) {
+    match &self.stream {
+        Some(s) => s.pcm.frame(pos).unwrap_or((0.0, 0.0)),
+        None => match self.samples.get(2 * pos..2 * pos + 2) {
+            Some(f) => (f[0], f[1]),
+            None => (0.0, 0.0),
+        },
+    }
+}
+```
+
+### [DEC-20] Fin audible
+
+Dernière image au-dessus de −50 dBFS, ou la fin du fichier tant qu'elle n'est pas connue.
+
+`crates/blast-core/src/decode.rs` ligne 68
+
+```rust
+pub fn audible_end(&self) -> usize {
+    let end = match &self.stream {
+        Some(s) => s.pcm.audible_end(),
+        None => self.cue_out,
+    };
+    end.filter(|&e| e > 0)
+        .unwrap_or_else(|| self.frames())
+        .min(self.frames())
+}
+```
+
+### [DEC-21] Finition d'un titre décodé
+
+Rééchantillonne, cherche la pochette du dossier si besoin et mesure la fin audible.
+
+`crates/blast-core/src/decode.rs` ligne 519
+
+```rust
+#[allow(clippy::too_many_arguments)]
+fn finish_track(
+    path: &Path,
+    samples: Vec<f32>,
+    source_rate: u32,
+    target_rate: u32,
+    format_info: AudioFormat,
+    title: Option<String>,
+    artist: Option<String>,
+    cover: Option<Cover>,
+) -> Result<Track, DecodeError> {
+    let cover = cover.or_else(|| folder_cover(path)).map(Arc::new);
+…
+```
+
+### [DEC-22] Chargement d'un titre
+
+Titre de 10 minutes ou plus : lecture en flux (tags, format, pochette lus tout de suite) ; sinon décodage complet en mémoire, égalisé au niveau visé.
+
+`crates/blast-core/src/decode.rs` ligne 553
+
+```rust
+pub fn load_track(
+    path: &Path,
+    target_rate: u32,
+    normalize: Option<f32>,
+) -> Result<Track, DecodeError> {
+    let long =
+        crate::stream::estimate_secs(path).is_some_and(|s| s >= crate::stream::STREAM_MIN_SECS);
+    if !long {
+        let mut t = decode_file(path, target_rate)?;
+        if let Some(target) = normalize {
+            crate::dsp::normalize_track(&mut t.samples, target_rate as f32, target);
+        }
 …
 ```
 
@@ -686,7 +770,7 @@ pub fn master_preset(id: &str) -> MasterParams {
 
 AGC, compresseur large bande ou trois bandes, puis limiteur sur le mélange stéréo, avec la réduction mesurée pour le vumètre RÉD.
 
-`crates/blast-core/src/dsp.rs` ligne 660
+`crates/blast-core/src/dsp.rs` ligne 702
 
 ```rust
 pub struct MasterChain {
@@ -704,7 +788,7 @@ pub struct MasterChain {
 
 Porte de bruit, filtres, saturation, compresseur, de-esser, souffle, craquements et réverbération.
 
-`crates/blast-core/src/dsp.rs` ligne 749
+`crates/blast-core/src/dsp.rs` ligne 791
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -726,7 +810,7 @@ pub struct VoiceParams {
 
 Identifiants et libellés des effets de voix proposés dans Voice FX.
 
-`crates/blast-core/src/dsp.rs` ligne 800
+`crates/blast-core/src/dsp.rs` ligne 842
 
 ```rust
 pub const VOICE_PRESETS: &[(&str, &str)] = &[
@@ -746,7 +830,7 @@ pub const VOICE_PRESETS: &[(&str, &str)] = &[
 
 Construit des réglages de compresseur pour les préréglages de voix.
 
-`crates/blast-core/src/dsp.rs` ligne 813
+`crates/blast-core/src/dsp.rs` ligne 855
 
 ```rust
 fn comp(
@@ -768,7 +852,7 @@ fn comp(
 
 Naturel, podcast, radio FM, ASMR, TSF 1930, téléphone, mégaphone et cathédrale.
 
-`crates/blast-core/src/dsp.rs` ligne 831
+`crates/blast-core/src/dsp.rs` ligne 873
 
 ```rust
 pub fn voice_preset(id: &str) -> VoiceParams {
@@ -790,7 +874,7 @@ pub fn voice_preset(id: &str) -> VoiceParams {
 
 Traite le micro : porte, filtres, saturation tanh ou lampe, compression, de-esser large bande, souffle et craquements simulés, réverbération.
 
-`crates/blast-core/src/dsp.rs` ligne 1062
+`crates/blast-core/src/dsp.rs` ligne 1104
 
 ```rust
 pub struct VoiceFx {
@@ -812,7 +896,7 @@ pub struct VoiceFx {
 
 Seuil sous lequel la porte de la voix est considérée comme désactivée (−79,5 dB).
 
-`crates/blast-core/src/dsp.rs` ligne 922
+`crates/blast-core/src/dsp.rs` ligne 964
 
 ```rust
 pub const GATE_OFF_DB: f32 = -79.5;
@@ -822,7 +906,7 @@ pub const GATE_OFF_DB: f32 = -79.5;
 
 Remplace la porte et le compresseur d'un preset de voix par un seuil de porte et une dose de compression de 0 à 100 %.
 
-`crates/blast-core/src/dsp.rs` ligne 925
+`crates/blast-core/src/dsp.rs` ligne 967
 
 ```rust
 pub fn voice_dynamics(p: &mut VoiceParams, gate_db: f32, comp_amount: f32) {
@@ -918,29 +1002,21 @@ pub struct Multiband {
 
 Mesure EBU R128 / BS.1770 d'un titre stéréo : pondération K, blocs de 400 ms recouvrants, portes absolue (−70 LUFS) et relative (−10 LU).
 
-`crates/blast-core/src/dsp.rs` ligne 602
+`crates/blast-core/src/dsp.rs` ligne 671
 
 ```rust
 pub fn integrated_lufs(samples: &[f32], rate: f32) -> Option<f32> {
-    let mut k = [[
-        Biquad::high_shelf(1681.0, 4.0, rate),
-        Biquad::highpass(38.0, 0.5, rate),
-    ]; 2];
-    let block = (rate * 0.4) as usize;
-    let hop = block / 4;
-    if block == 0 || samples.len() / 2 < block {
-        return None;
-    }
-    let mut energy = Vec::with_capacity(samples.len() / 2 / hop + 1);
-    let mut acc = 0.0f64;
-…
+    let mut m = LoudnessMeter::new(rate);
+    m.push(samples);
+    m.lufs()
+}
 ```
 
 ### [DSP-29] Correction maximale
 
 Correction de volume plafonnée à ±12 dB.
 
-`crates/blast-core/src/dsp.rs` ligne 641
+`crates/blast-core/src/dsp.rs` ligne 686
 
 ```rust
 pub const NORMALIZE_MAX_DB: f32 = 12.0;
@@ -950,29 +1026,27 @@ pub const NORMALIZE_MAX_DB: f32 = 12.0;
 
 Applique au titre décodé le gain qui l'amène au niveau visé, sans dépasser ±12 dB ni faire passer la crête au-dessus de 0 dBFS.
 
-`crates/blast-core/src/dsp.rs` ligne 644
+`crates/blast-core/src/dsp.rs` ligne 689
 
 ```rust
 pub fn normalize_track(samples: &mut [f32], rate: f32, target_lufs: f32) -> Option<f32> {
     let measured = integrated_lufs(samples, rate)?;
     let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-    let headroom = if peak > 0.0 { -gain_to_db(peak) } else { 0.0 };
-    let db = (target_lufs - measured)
-        .clamp(-NORMALIZE_MAX_DB, NORMALIZE_MAX_DB)
-        .min(headroom.max(0.0));
+    let db = normalization_db(measured, peak, target_lufs);
     if db.abs() < 0.1 {
         return Some(0.0);
     }
     let g = db_to_gain(db);
     samples.iter_mut().for_each(|s| *s *= g);
-…
+    Some(db)
+}
 ```
 
 ### [DSP-31] Réglages de réverbération
 
 Durée (réinjection), amortissement des aigus, part d'effet et de son direct, pré-délai, coupe-bas de l'effet.
 
-`crates/blast-core/src/dsp.rs` ligne 768
+`crates/blast-core/src/dsp.rs` ligne 810
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -990,7 +1064,7 @@ pub struct ReverbParams {
 
 Longueurs des 8 filtres en peigne et des 4 passe-tout (accord Freeverb à 44,1 kHz, mis à l'échelle), pré-délai de 120 ms au plus.
 
-`crates/blast-core/src/dsp.rs` ligne 936
+`crates/blast-core/src/dsp.rs` ligne 978
 
 ```rust
 const COMB_TUNING: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
@@ -1000,7 +1074,7 @@ const COMB_TUNING: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617]
 
 Tampon circulaire alloué une fois à la création, jamais dans le fil audio.
 
-`crates/blast-core/src/dsp.rs` ligne 941
+`crates/blast-core/src/dsp.rs` ligne 983
 
 ```rust
 struct Line {
@@ -1013,7 +1087,7 @@ struct Line {
 
 Réverbération de Schroeder (Freeverb) en mono : pré-délai, coupe-bas, 8 peignes amortis en parallèle puis 4 passe-tout en série ; repart d'un tampon vide quand on la rallume.
 
-`crates/blast-core/src/dsp.rs` ligne 971
+`crates/blast-core/src/dsp.rs` ligne 1013
 
 ```rust
 pub struct Reverb {
@@ -1024,6 +1098,39 @@ pub struct Reverb {
     tone: Biquad,
     p: ReverbParams,
     rate: f32,
+}
+```
+
+### [DSP-35] Mesure du volume perçu
+
+Mesure EBU R128 alimentée par blocs successifs, sans garder le titre en mémoire, avec la crête.
+
+`crates/blast-core/src/dsp.rs` ligne 602
+
+```rust
+pub struct LoudnessMeter {
+    k: [[Biquad; 2]; 2],
+    block: usize,
+    hop: usize,
+    n: usize,
+    acc: f64,
+    energy: Vec<f64>,
+    peak: f32,
+}
+```
+
+### [DSP-36] Correction d'égalisation
+
+Écart au niveau visé, borné à ±12 dB et limité par la marge de crête.
+
+`crates/blast-core/src/dsp.rs` ligne 678
+
+```rust
+pub fn normalization_db(measured: f32, peak: f32, target_lufs: f32) -> f32 {
+    let headroom = if peak > 0.0 { -gain_to_db(peak) } else { 0.0 };
+    (target_lufs - measured)
+        .clamp(-NORMALIZE_MAX_DB, NORMALIZE_MAX_DB)
+        .min(headroom.max(0.0))
 }
 ```
 
@@ -1181,7 +1288,7 @@ struct Slot {
 
 Positions de départ et d'arrivée du crossfader et durée du fondu.
 
-`crates/blast-core/src/mixer.rs` ligne 175
+`crates/blast-core/src/mixer.rs` ligne 181
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -1198,7 +1305,7 @@ struct Fade {
 
 Mélange les deux platines, les sons de pads et le micro, sans aucune allocation dans le fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 185
+`crates/blast-core/src/mixer.rs` ligne 191
 
 ```rust
 pub struct Mixer {
@@ -1220,7 +1327,7 @@ pub struct Mixer {
 
 Exécute une commande de l'interface ; les titres remplacés partent dans une corbeille vidée hors du fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 327
+`crates/blast-core/src/mixer.rs` ligne 333
 
 ```rust
 pub fn apply(&mut self, cmd: Command) -> Option<Arc<Track>> {
@@ -1242,7 +1349,7 @@ pub fn apply(&mut self, cmd: Command) -> Option<Arc<Track>> {
 
 Produit un bloc de mélange sans séparer antenne et écoute locale.
 
-`crates/blast-core/src/mixer.rs` ligne 616
+`crates/blast-core/src/mixer.rs` ligne 621
 
 ```rust
 pub fn render<F: FnMut(Event)>(&mut self, out: &mut [f32], emit: F) {
@@ -1254,7 +1361,7 @@ pub fn render<F: FnMut(Event)>(&mut self, out: &mut [f32], emit: F) {
 
 Produit le mélange antenne (avec micro) et le mélange local (micro seulement si le retour est activé), applique ducking, auto-mix et traitement antenne.
 
-`crates/blast-core/src/mixer.rs` ligne 621
+`crates/blast-core/src/mixer.rs` ligne 626
 
 ```rust
 pub fn render_split<F: FnMut(Event)>(
@@ -1276,7 +1383,7 @@ pub fn render_split<F: FnMut(Event)>(
 
 Lit le micro dans sa file, limite le retard, filtre et applique les effets de voix.
 
-`crates/blast-core/src/mixer.rs` ligne 750
+`crates/blast-core/src/mixer.rs` ligne 755
 
 ```rust
 impl MicChain {
@@ -1305,7 +1412,7 @@ pub const CART_BASE: u16 = 1000;
 
 Variation de gain par échantillon pour que la musique parcoure toute la profondeur du ducking dans le temps réglé (descente ou remontée).
 
-`crates/blast-core/src/mixer.rs` ligne 762
+`crates/blast-core/src/mixer.rs` ligne 767
 
 ```rust
 fn duck_step(depth: f32, secs: f32, sample_rate: u32) -> f32 {
@@ -1337,9 +1444,9 @@ fn remaining_out(&self) -> usize {
 
 ### [MIX-20] Lecture à vitesse variable
 
-Interpolation linéaire entre deux échantillons et avance fractionnaire de la tête de lecture.
+Interpolation linéaire entre deux images lues sur le titre (en mémoire ou en flux) et avance fractionnaire de la tête de lecture.
 
-`crates/blast-core/src/mixer.rs` ligne 546
+`crates/blast-core/src/mixer.rs` ligne 553
 
 ```rust
 let n = (slot.pos + 1).min(frames - 1);
@@ -1349,7 +1456,7 @@ let n = (slot.pos + 1).min(frames - 1);
 
 Branche la file vers la 2e sortie audio : la pré-écoute n'est plus mélangée à la sortie locale.
 
-`crates/blast-core/src/mixer.rs` ligne 272
+`crates/blast-core/src/mixer.rs` ligne 278
 
 ```rust
 pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
@@ -1361,7 +1468,7 @@ pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
 
 Somme des platines en CUE, après leur volume et avant le crossfader. Avec une sortie dédiée : CUE, ou le programme si aucun CUE. Sans : sortie locale en antenne à gauche et CUE à droite. Le flux diffusé n'est jamais touché.
 
-`crates/blast-core/src/mixer.rs` ligne 695
+`crates/blast-core/src/mixer.rs` ligne 700
 
 ```rust
 let cue = self
@@ -1379,11 +1486,24 @@ let cue = self
 
 Reçoit une copie du son antenne traité (après le limiteur, micro compris, sans pré-écoute ni retour) ; file pleine : le surplus est jeté sans bloquer le fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 277
+`crates/blast-core/src/mixer.rs` ligne 283
 
 ```rust
 pub fn attach_transmitter(&mut self, producer: rtrb::Producer<f32>) {
     self.transmitter_out = Some(producer);
+}
+```
+
+### [MIX-31] Reste audible
+
+Images restantes jusqu'à la fin audible, à la vitesse de la platine : l'auto-mix y cale son fondu pour ne pas enchaîner sur un blanc.
+
+`crates/blast-core/src/mixer.rs` ligne 159
+
+```rust
+fn audible_remaining_out(&self) -> usize {
+    let end = self.track.as_ref().map_or(0, |t| t.audible_end());
+    (end.saturating_sub(self.pos) as f64 / self.rate) as usize
 }
 ```
 
@@ -3033,6 +3153,332 @@ fn connect_output(name: &str) -> Result<MidiOutputConnection, String> {
     output
         .connect(&port, "blast-voyants")
         .map_err(|e| format!("ouverture de « {name} » : {e}"))
+}
+```
+
+
+## STR
+
+Lecture en flux des titres longs, analyse et Opus (blast-core)
+
+### [STR-01] Réglages du flux
+
+Seuil de 10 minutes, fenêtre de 48 blocs d'une demi-seconde (24 s), blocs de 1024 images pour le rééchantillonnage, silence sous −50 dBFS.
+
+`crates/blast-core/src/stream.rs` ligne 23
+
+```rust
+pub const STREAM_MIN_SECS: f64 = 600.0;
+```
+
+### [STR-02] Bloc de la fenêtre
+
+Étiquette (numéro du bloc présent, vide ou en écriture) et échantillons rangés en atomiques, sans verrou ni code unsafe.
+
+`crates/blast-core/src/stream.rs` ligne 31
+
+```rust
+struct Slot {
+    tag: AtomicUsize,
+    data: Box<[AtomicU32]>,
+}
+```
+
+### [STR-03] Titre en flux
+
+Fenêtre de blocs, durée (estimée puis exacte), fin de fichier, position de lecture, gain d'égalisation, fin audible et arrêt.
+
+`crates/blast-core/src/stream.rs` ligne 37
+
+```rust
+pub struct StreamPcm {
+    chunk_frames: usize,
+    slots: Box<[Slot]>,
+    total: AtomicUsize,
+    eof: AtomicBool,
+    play_pos: AtomicUsize,
+    gain: AtomicU32,
+    audible_end: AtomicUsize,
+    stop: AtomicBool,
+}
+```
+
+### [STR-04] Lecture d'une image
+
+Côté fil audio : publie la position, lit l'image si son bloc est présent et n'a pas changé pendant la lecture (verrou de séquence), sinon rend la main sans attendre.
+
+`crates/blast-core/src/stream.rs` ligne 85
+
+```rust
+#[inline]
+pub fn frame(&self, pos: usize) -> Option<(f32, f32)> {
+    self.play_pos.store(pos, Ordering::Relaxed);
+    let chunk = pos / self.chunk_frames;
+    let off = (pos % self.chunk_frames) * 2;
+    let slot = &self.slots[chunk % SLOTS];
+    let t1 = slot.tag.load(Ordering::Acquire);
+    if t1 != chunk + 1 {
+        return None;
+    }
+    let l = f32::from_bits(slot.data[off].load(Ordering::Relaxed));
+    let r = f32::from_bits(slot.data[off + 1].load(Ordering::Relaxed));
+…
+```
+
+### [STR-05] Écriture d'un bloc
+
+Marque le bloc en écriture, copie les échantillons, puis publie son numéro.
+
+`crates/blast-core/src/stream.rs` ligne 110
+
+```rust
+fn commit(&self, chunk: usize, data: &[f32]) {
+    let slot = &self.slots[chunk % SLOTS];
+    slot.tag.store(WRITING, Ordering::Relaxed);
+    fence(Ordering::Release);
+    for (i, cell) in slot.data.iter().enumerate() {
+        cell.store(
+            data.get(i).copied().unwrap_or(0.0).to_bits(),
+            Ordering::Relaxed,
+        );
+    }
+    slot.tag.store(chunk + 1, Ordering::Release);
+}
+```
+
+### [STR-06] Propriétaire du flux
+
+Arrête les fils de décodage et d'analyse quand le dernier titre qui l'utilise disparaît.
+
+`crates/blast-core/src/stream.rs` ligne 133
+
+```rust
+pub struct StreamOwner {
+    pub pcm: Arc<StreamPcm>,
+}
+```
+
+### [STR-07] Source décodée
+
+Lecteur de conteneur, décodeur et piste suivie.
+
+`crates/blast-core/src/stream.rs` ligne 150
+
+```rust
+struct Source {
+    format: Box<dyn FormatReader>,
+    decoder: Box<dyn Decoder>,
+    track_id: u32,
+    opus: Option<OpusSource>,
+    buf: Option<SampleBuffer<f32>>,
+}
+```
+
+### [STR-08] Décodeur Opus
+
+Paquets Opus décodés par libopus à 48 kHz, pré-saut retiré en début de fichier.
+
+`crates/blast-core/src/stream.rs` ligne 159
+
+```rust
+struct OpusSource {
+    dec: opus::Decoder,
+    channels: usize,
+    pre_skip: usize,
+    skip: usize,
+    pcm: Vec<f32>,
+}
+```
+
+### [STR-09] Ouverture d'un fichier
+
+Reconnaissance du conteneur d'après le contenu et l'extension.
+
+`crates/blast-core/src/stream.rs` ligne 210
+
+```rust
+pub fn open_format(path: &Path) -> Result<symphonia::core::probe::ProbeResult, DecodeError> {
+    let file = File::open(path)?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    Ok(symphonia::default::get_probe().format(
+        &hint,
+        mss,
+        &FormatOptions::default(),
+        &MetadataOptions::default(),
+…
+```
+
+### [STR-10] Paquet suivant
+
+Décode le paquet suivant de la piste en stéréo entrelacé (mono dupliqué).
+
+`crates/blast-core/src/stream.rs` ligne 273
+
+```rust
+fn next(&mut self, out: &mut Vec<f32>) -> Result<bool, DecodeError> {
+    loop {
+        let packet = match self.format.next_packet() {
+            Ok(p) => p,
+            Err(SymError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                return Ok(false)
+            }
+            Err(SymError::ResetRequired) => return Ok(false),
+            Err(e) => return Err(e.into()),
+        };
+        if packet.track_id() != self.track_id {
+            continue;
+…
+```
+
+### [STR-11] Décodeur vide
+
+Remplaçant du décodeur Symphonia pour Opus, décodé à part.
+
+`crates/blast-core/src/stream.rs` ligne 346
+
+```rust
+struct NullDecoder(symphonia::core::codecs::CodecParameters);
+```
+
+### [STR-12] Rééchantillonnage en continu
+
+Rééchantillonneur sinc par blocs, latence retirée, remis à zéro à chaque saut.
+
+`crates/blast-core/src/stream.rs` ligne 385
+
+```rust
+struct StreamResampler {
+    rs: Option<SincFixedIn<f32>>,
+    delay: usize,
+    trim: usize,
+    fifo: [Vec<f32>; 2],
+}
+```
+
+### [STR-13] Flux ouvert
+
+Propriétaire du flux et fréquence d'origine.
+
+`crates/blast-core/src/stream.rs` ligne 473
+
+```rust
+pub struct StreamOpen {
+    pub owner: Arc<StreamOwner>,
+    pub source_rate: u32,
+}
+```
+
+### [STR-14] Durée estimée
+
+Durée annoncée par le conteneur, pour choisir entre mémoire et flux.
+
+`crates/blast-core/src/stream.rs` ligne 479
+
+```rust
+pub fn estimate_secs(path: &Path) -> Option<f64> {
+    let (_, rate, n) = Source::open(path).ok()?;
+    n.map(|n| n as f64 / f64::from(rate))
+}
+```
+
+### [STR-15] Ouverture en flux
+
+Prépare la fenêtre et lance le fil de décodage et le fil d'analyse ; refuse un fichier sans durée connue.
+
+`crates/blast-core/src/stream.rs` ligne 485
+
+```rust
+pub fn open_stream(
+    path: &Path,
+    target_rate: u32,
+    normalize: Option<f32>,
+) -> Result<StreamOpen, DecodeError> {
+    let (source, source_rate, n_frames) = Source::open(path)?;
+    let n = n_frames.ok_or(DecodeError::Format("durée inconnue".into()))?;
+    let estimate = (n as f64 * f64::from(target_rate) / f64::from(source_rate)).round() as usize;
+    let pcm = Arc::new(StreamPcm::new(target_rate, estimate));
+    let resampler = StreamResampler::new(source_rate, target_rate)?;
+    let reader = pcm.clone();
+    let p = path.to_path_buf();
+…
+```
+
+### [STR-16] Fil de décodage
+
+Remplit la fenêtre en avance sur la lecture, se place ailleurs dans le fichier quand la platine saute, attend quand la fenêtre est pleine, fixe la durée exacte en fin de fichier.
+
+`crates/blast-core/src/stream.rs` ligne 513
+
+```rust
+fn feed(pcm: Arc<StreamPcm>, mut src: Source, mut rs: StreamResampler, target_rate: u32) {
+    let cf = pcm.chunk_frames;
+    let mut next_chunk = 0usize;
+    let mut chunk: Vec<f32> = Vec::with_capacity(cf * 2);
+    let mut decoded = Vec::new();
+    let mut produced = Vec::new();
+    let mut at_eof = false;
+    while !pcm.stopped() {
+        let want = pcm.play_chunk();
+        let stale = !pcm.has(want) && want != next_chunk;
+        if stale || want > next_chunk {
+            next_chunk = want;
+…
+```
+
+### [STR-17] Fil d'analyse
+
+Relit le titre en entier à part pour mesurer sa fin audible et son volume perçu, puis règle le gain d'égalisation.
+
+`crates/blast-core/src/stream.rs` ligne 566
+
+```rust
+fn analyse(pcm: Arc<StreamPcm>, path: PathBuf, target_rate: u32, normalize: Option<f32>) {
+    let Ok((mut src, rate, _)) = Source::open(&path) else {
+        return;
+    };
+    let mut meter = LoudnessMeter::new(rate as f32);
+    let threshold = db_to_gain(SILENCE_DB);
+    let mut frames = 0usize;
+    let mut last_loud = 0usize;
+    let mut buf = Vec::new();
+    while !pcm.stopped() {
+        buf.clear();
+        match src.next(&mut buf) {
+…
+```
+
+### [STR-18] Fin audible en mémoire
+
+Dernière image au-dessus de −50 dBFS d'un titre en mémoire.
+
+`crates/blast-core/src/stream.rs` ligne 612
+
+```rust
+pub fn audible_end(samples: &[f32]) -> usize {
+    let threshold = db_to_gain(SILENCE_DB);
+    samples
+        .chunks_exact(2)
+        .rposition(|f| f[0].abs() > threshold || f[1].abs() > threshold)
+        .map_or(0, |i| i + 1)
+}
+```
+
+### [STR-19] Décodage complet par la source
+
+Décode tout un fichier par la source (Opus compris), pour un titre court.
+
+`crates/blast-core/src/stream.rs` ligne 604
+
+```rust
+pub(crate) fn decode_all(path: &Path) -> Result<(Vec<f32>, u32), DecodeError> {
+    let (mut src, rate, n) = Source::open(path)?;
+    let mut out = Vec::with_capacity(n.unwrap_or(0) as usize * 2);
+    while src.next(&mut out)? {}
+    Ok((out, rate))
 }
 ```
 
@@ -11000,7 +11446,7 @@ pub struct HistoryView {
 
 État publié d'une platine sans titre.
 
-`app/src-tauri/src/controller/decks.rs` ligne 15
+`app/src-tauri/src/controller/decks.rs` ligne 13
 
 ```rust
 pub const EMPTY_STATUS: DeckStatus = DeckStatus {
@@ -11014,7 +11460,7 @@ pub const EMPTY_STATUS: DeckStatus = DeckStatus {
 
 Titre, artiste, fichier, chargement en cours et fin de lecture.
 
-`app/src-tauri/src/controller/decks.rs` ligne 22
+`app/src-tauri/src/controller/decks.rs` ligne 20
 
 ```rust
 #[derive(Debug, Default, Clone)]
@@ -11034,7 +11480,7 @@ pub struct DeckMeta {
 
 Titre et dernier état publié par le mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 35
+`app/src-tauri/src/controller/decks.rs` ligne 33
 
 ```rust
 #[derive(Debug, Clone)]
@@ -11048,7 +11494,7 @@ pub struct DeckSide {
 
 En lecture, prête, active (chargement, lecture ou en attente), libellé et remise à zéro.
 
-`app/src-tauri/src/controller/decks.rs` ligne 51
+`app/src-tauri/src/controller/decks.rs` ligne 49
 
 ```rust
 impl DeckSide {
@@ -11070,7 +11516,7 @@ impl DeckSide {
 
 Décode un titre en arrière-plan ; seul le dernier chargement demandé est retenu.
 
-`app/src-tauri/src/controller/decks.rs` ligne 92
+`app/src-tauri/src/controller/decks.rs` ligne 90
 
 ```rust
 pub(super) fn request_load(&mut self, deck: Deck, entry: Entry, play: bool) {
@@ -11092,7 +11538,7 @@ pub(super) fn request_load(&mut self, deck: Deck, entry: Entry, play: bool) {
 
 Charge le titre dans le mixeur, le lance si demandé, déclenche un fondu en attente ou signale l'erreur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 123
+`app/src-tauri/src/controller/decks.rs` ligne 118
 
 ```rust
 pub(super) fn on_decoded(
@@ -11114,7 +11560,7 @@ pub(super) fn on_decoded(
 
 Marque la platine comme terminée.
 
-`app/src-tauri/src/controller/decks.rs` ligne 181
+`app/src-tauri/src/controller/decks.rs` ligne 176
 
 ```rust
 pub(super) fn on_ended(&mut self, i: usize) {
@@ -11129,7 +11575,7 @@ pub(super) fn on_ended(&mut self, i: usize) {
 
 Remet au début une platine terminée avant de la relancer.
 
-`app/src-tauri/src/controller/decks.rs` ligne 189
+`app/src-tauri/src/controller/decks.rs` ligne 184
 
 ```rust
 fn rewind_if_finished(&mut self, deck: Deck) {
@@ -11145,7 +11591,7 @@ fn rewind_if_finished(&mut self, deck: Deck) {
 
 Lance la platine cible et le fondu du crossfader vers elle.
 
-`app/src-tauri/src/controller/decks.rs` ligne 198
+`app/src-tauri/src/controller/decks.rs` ligne 193
 
 ```rust
 pub(super) fn crossfade_to(&mut self, to: Deck) {
@@ -11165,7 +11611,7 @@ pub(super) fn crossfade_to(&mut self, to: Deck) {
 
 Fait le fondu si la platine cible a un titre, sinon charge le suivant de la playlist puis fait le fondu.
 
-`app/src-tauri/src/controller/decks.rs` ligne 211
+`app/src-tauri/src/controller/decks.rs` ligne 206
 
 ```rust
 pub(super) fn fade_or_fetch(&mut self, to: Deck) {
@@ -11187,7 +11633,7 @@ pub(super) fn fade_or_fetch(&mut self, to: Deck) {
 
 Sur une platine en lecture : fondu vers l'autre. Sur une platine arrêtée : charge le titre suivant.
 
-`app/src-tauri/src/controller/decks.rs` ligne 227
+`app/src-tauri/src/controller/decks.rs` ligne 222
 
 ```rust
 pub(super) fn next(&mut self, deck: Deck) {
@@ -11209,7 +11655,7 @@ pub(super) fn next(&mut self, deck: Deck) {
 
 Remet en tête de la file À suivre un titre chargé mais jamais lu qu'on remplace.
 
-`app/src-tauri/src/controller/decks.rs` ligne 243
+`app/src-tauri/src/controller/decks.rs` ligne 238
 
 ```rust
 pub(super) fn return_cued(&mut self, deck: Deck) {
@@ -11228,7 +11674,7 @@ pub(super) fn return_cued(&mut self, deck: Deck) {
 
 Garde les deux platines garnies : démarre la première, prépare la suivante.
 
-`app/src-tauri/src/controller/decks.rs` ligne 255
+`app/src-tauri/src/controller/decks.rs` ligne 250
 
 ```rust
 pub(super) fn fill_automix(&mut self) {
@@ -11250,7 +11696,7 @@ pub(super) fn fill_automix(&mut self) {
 
 Charge une entrée sur une platine, sauf si celle-ci est à l'antenne ou le fichier illisible.
 
-`app/src-tauri/src/controller/decks.rs` ligne 282
+`app/src-tauri/src/controller/decks.rs` ligne 277
 
 ```rust
 pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
@@ -11272,7 +11718,7 @@ pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
 
 Lance une platine prête.
 
-`app/src-tauri/src/controller/decks.rs` ligne 307
+`app/src-tauri/src/controller/decks.rs` ligne 302
 
 ```rust
 pub(super) fn play(&mut self, deck: Deck) {
@@ -11287,7 +11733,7 @@ pub(super) fn play(&mut self, deck: Deck) {
 
 Arrête une platine et la remet au début.
 
-`app/src-tauri/src/controller/decks.rs` ligne 315
+`app/src-tauri/src/controller/decks.rs` ligne 310
 
 ```rust
 pub(super) fn stop(&mut self, deck: Deck) {
@@ -11300,7 +11746,7 @@ pub(super) fn stop(&mut self, deck: Deck) {
 
 Vide une platine qui n'est pas en lecture.
 
-`app/src-tauri/src/controller/decks.rs` ligne 321
+`app/src-tauri/src/controller/decks.rs` ligne 316
 
 ```rust
 pub(super) fn eject(&mut self, deck: Deck) {
@@ -11316,7 +11762,7 @@ pub(super) fn eject(&mut self, deck: Deck) {
 
 Place la lecture à une fraction du titre.
 
-`app/src-tauri/src/controller/decks.rs` ligne 330
+`app/src-tauri/src/controller/decks.rs` ligne 325
 
 ```rust
 pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
@@ -11338,7 +11784,7 @@ pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
 
 Transmet l'activation et la durée de fondu au mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 345
+`app/src-tauri/src/controller/decks.rs` ligne 340
 
 ```rust
 pub(super) fn send_automix(&self) {
@@ -11353,7 +11799,7 @@ pub(super) fn send_automix(&self) {
 
 Convertit trames en secondes pour l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 353
+`app/src-tauri/src/controller/decks.rs` ligne 348
 
 ```rust
 fn deck_view(&self, i: usize) -> DeckView {
@@ -11375,7 +11821,7 @@ fn deck_view(&self, i: usize) -> DeckView {
 
 Envoie la vue d'état à l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 369
+`app/src-tauri/src/controller/decks.rs` ligne 364
 
 ```rust
 pub(super) fn emit_state(&self) {
@@ -13614,7 +14060,7 @@ const DECK_GAIN_MIN_DB: f32 = -60.0;
 
 Texte affiché sous la platine : codec · bits · kHz · kbps · mono/stéréo.
 
-`app/src-tauri/src/controller/decks.rs` ligne 412
+`app/src-tauri/src/controller/decks.rs` ligne 407
 
 ```rust
 pub fn format_label(f: &AudioFormat) -> String {

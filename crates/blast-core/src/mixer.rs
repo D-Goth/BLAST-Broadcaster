@@ -156,6 +156,12 @@ impl Slot {
         (self.remaining() as f64 / self.rate) as usize
     }
 
+    // [MIX-31]
+    fn audible_remaining_out(&self) -> usize {
+        let end = self.track.as_ref().map_or(0, |t| t.audible_end());
+        (end.saturating_sub(self.pos) as f64 / self.rate) as usize
+    }
+
     fn status(&self) -> DeckStatus {
         let state = match (&self.track, self.playing) {
             (None, _) => DeckState::Empty,
@@ -479,6 +485,7 @@ impl Mixer {
             });
             return;
         }
+        let remaining = self.decks[cur].audible_remaining_out().min(remaining);
         if !self.decks[cur].playing || remaining > self.automix_frames {
             return;
         }
@@ -539,18 +546,15 @@ impl Mixer {
             return (0.0, 0.0);
         }
         let (l, r) = if slot.rate == 1.0 && slot.frac == 0.0 {
-            let lr = (track.samples[2 * slot.pos], track.samples[2 * slot.pos + 1]);
+            let lr = track.frame(slot.pos);
             slot.pos += 1;
             lr
         } else {
             // [MIX-20]
             let n = (slot.pos + 1).min(frames - 1);
             let t = slot.frac as f32;
-            let s = &track.samples;
-            let lr = (
-                s[2 * slot.pos] + (s[2 * n] - s[2 * slot.pos]) * t,
-                s[2 * slot.pos + 1] + (s[2 * n + 1] - s[2 * slot.pos + 1]) * t,
-            );
+            let (a, b) = (track.frame(slot.pos), track.frame(n));
+            let lr = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
             slot.frac += slot.rate;
             let step = slot.frac.floor();
             slot.frac -= step;
@@ -605,8 +609,9 @@ impl Mixer {
             } else {
                 self.sfx_gain
             };
-            l += v.track.samples[2 * v.pos] * g;
-            r += v.track.samples[2 * v.pos + 1] * g;
+            let (fl, fr) = v.track.frame(v.pos);
+            l += fl * g;
+            r += fr * g;
             v.pos += 1;
             i += 1;
         }
@@ -779,6 +784,8 @@ mod tests {
             artist: None,
             format: None,
             cover: None,
+            cue_out: None,
+            stream: None,
         })
     }
 
@@ -830,6 +837,39 @@ mod tests {
         assert_eq!(last_sound, 179);
         let ended_a = ev.iter().filter(|e| **e == Event::Ended(DeckId::A)).count();
         assert_eq!(ended_a, 1);
+    }
+
+    #[test]
+    fn automix_fades_before_the_trailing_silence() {
+        let mut m = Mixer::new(1000);
+        let mut a = (*tone(100, 0.4)).clone();
+        a.samples[120..].iter_mut().for_each(|s| *s = 0.0);
+        a.cue_out = Some(60);
+        m.apply(Command::Load(DeckId::A, Arc::new(a)));
+        m.apply(Command::Load(DeckId::B, tone(100, 0.4)));
+        m.apply(Command::SetAutoMix {
+            enabled: true,
+            fade_frames: 20,
+        });
+        m.apply(Command::Play(DeckId::A));
+        let mut at = None;
+        for f in 0..100 {
+            let (_, ev) = run(&mut m, 1);
+            if ev.iter().any(|e| matches!(e, Event::AutoTransition { .. })) {
+                at = Some(f);
+                break;
+            }
+        }
+        assert_eq!(
+            at,
+            Some(40),
+            "fondu lancé 20 images avant la fin audible (60)"
+        );
+        run(&mut m, 25);
+        assert!(
+            (m.crossfader() - 1.0).abs() < 1e-6,
+            "B à l'antenne à la fin audible de A"
+        );
     }
 
     #[test]
@@ -1068,6 +1108,8 @@ mod tests {
             artist: None,
             format: None,
             cover: None,
+            cue_out: None,
+            stream: None,
         })
     }
 
