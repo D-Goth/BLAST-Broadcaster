@@ -45,7 +45,6 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 - ✅ Gestion de son propre serveur Icecast : lancement, configuration sans éditer le XML, surveillance
 - ✅ Icecast sur un VPS par SSH : configuration, démarrage et arrêt, journaux
 - ✅ Formats Opus (16 à 256 kb/s) et Ogg Vorbis (48 à 320 kb/s) vers Icecast, titres envoyés dans le flux
-- ⏳ Format AAC
 
 **Live**
 - ✅ Pilotage d'OBS Studio ou de Black-Lab LENS via obs-websocket (module Aura), titre en cours vers une source texte
