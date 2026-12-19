@@ -599,43 +599,88 @@ impl Multiband {
     }
 }
 
+// [DSP-35]
+pub struct LoudnessMeter {
+    k: [[Biquad; 2]; 2],
+    block: usize,
+    hop: usize,
+    n: usize,
+    acc: f64,
+    energy: Vec<f64>,
+    peak: f32,
+}
+
+impl LoudnessMeter {
+    pub fn new(rate: f32) -> Self {
+        let block = (rate * 0.4) as usize;
+        Self {
+            k: [[
+                Biquad::high_shelf(1681.0, 4.0, rate),
+                Biquad::highpass(38.0, 0.5, rate),
+            ]; 2],
+            block,
+            hop: (block / 4).max(1),
+            n: 0,
+            acc: 0.0,
+            energy: Vec::new(),
+            peak: 0.0,
+        }
+    }
+
+    pub fn push(&mut self, interleaved: &[f32]) {
+        for f in interleaved.chunks_exact(2) {
+            for (k, &x) in self.k.iter_mut().zip(f) {
+                self.peak = self.peak.max(x.abs());
+                let shelved = k[0].process(x);
+                let y = k[1].process(shelved);
+                self.acc += f64::from(y * y);
+            }
+            self.n += 1;
+            if self.n.is_multiple_of(self.hop) {
+                self.energy.push(self.acc);
+                self.acc = 0.0;
+            }
+        }
+    }
+
+    pub fn peak(&self) -> f32 {
+        self.peak
+    }
+
+    pub fn lufs(&self) -> Option<f32> {
+        if self.block == 0 || self.n < self.block {
+            return None;
+        }
+        let blocks: Vec<f64> = self
+            .energy
+            .windows(4)
+            .map(|w| w.iter().sum::<f64>() / self.block as f64)
+            .collect();
+        let lufs = |z: f64| -0.691 + 10.0 * z.max(1e-12).log10();
+        let mean = |v: &mut dyn Iterator<Item = f64>| {
+            let (s, n) = v.fold((0.0, 0usize), |(s, n), z| (s + z, n + 1));
+            (n > 0).then(|| s / n as f64)
+        };
+        let abs = mean(&mut blocks.iter().copied().filter(|&z| lufs(z) > -70.0))?;
+        let gate = lufs(abs) - 10.0;
+        let rel = mean(&mut blocks.iter().copied().filter(|&z| lufs(z) > gate))?;
+        Some(lufs(rel) as f32)
+    }
+}
+
 // [DSP-28]
 pub fn integrated_lufs(samples: &[f32], rate: f32) -> Option<f32> {
-    let mut k = [[
-        Biquad::high_shelf(1681.0, 4.0, rate),
-        Biquad::highpass(38.0, 0.5, rate),
-    ]; 2];
-    let block = (rate * 0.4) as usize;
-    let hop = block / 4;
-    if block == 0 || samples.len() / 2 < block {
-        return None;
-    }
-    let mut energy = Vec::with_capacity(samples.len() / 2 / hop + 1);
-    let mut acc = 0.0f64;
-    for (n, f) in samples.chunks_exact(2).enumerate() {
-        for c in 0..2 {
-            let shelved = k[c][0].process(f[c]);
-            let y = k[c][1].process(shelved);
-            acc += f64::from(y * y);
-        }
-        if (n + 1) % hop == 0 {
-            energy.push(acc);
-            acc = 0.0;
-        }
-    }
-    let blocks: Vec<f64> = energy
-        .windows(4)
-        .map(|w| w.iter().sum::<f64>() / block as f64)
-        .collect();
-    let lufs = |z: f64| -0.691 + 10.0 * z.max(1e-12).log10();
-    let mean = |v: &mut dyn Iterator<Item = f64>| {
-        let (s, n) = v.fold((0.0, 0usize), |(s, n), z| (s + z, n + 1));
-        (n > 0).then(|| s / n as f64)
-    };
-    let abs = mean(&mut blocks.iter().copied().filter(|&z| lufs(z) > -70.0))?;
-    let gate = lufs(abs) - 10.0;
-    let rel = mean(&mut blocks.iter().copied().filter(|&z| lufs(z) > gate))?;
-    Some(lufs(rel) as f32)
+    let mut m = LoudnessMeter::new(rate);
+    m.push(samples);
+    m.lufs()
+}
+
+// [DSP-36]
+pub fn normalization_db(measured: f32, peak: f32, target_lufs: f32) -> f32 {
+    let headroom = if peak > 0.0 { -gain_to_db(peak) } else { 0.0 };
+    (target_lufs - measured)
+        .clamp(-NORMALIZE_MAX_DB, NORMALIZE_MAX_DB)
+        .min(headroom.max(0.0))
 }
 
 // [DSP-29]
@@ -645,10 +690,7 @@ pub const NORMALIZE_MAX_DB: f32 = 12.0;
 pub fn normalize_track(samples: &mut [f32], rate: f32, target_lufs: f32) -> Option<f32> {
     let measured = integrated_lufs(samples, rate)?;
     let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-    let headroom = if peak > 0.0 { -gain_to_db(peak) } else { 0.0 };
-    let db = (target_lufs - measured)
-        .clamp(-NORMALIZE_MAX_DB, NORMALIZE_MAX_DB)
-        .min(headroom.max(0.0));
+    let db = normalization_db(measured, peak, target_lufs);
     if db.abs() < 0.1 {
         return Some(0.0);
     }

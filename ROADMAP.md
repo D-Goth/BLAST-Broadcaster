@@ -7,7 +7,7 @@ L'interface (M3a) a été avancée avant la diffusion (M2) pour que la suite s'a
 |---|---|---|
 | **M0** | Squelette du dépôt, modules, licences, thèmes | Le workspace compile, les tests passent ✅ |
 | **M1** | Moteur audio : décodage (symphonia), 2 platines, crossfade, sortie locale (cpal) | Enchaîner deux morceaux en fondu sur les enceintes ✅ |
-| **M1.5** | Décodage en flux (au lieu de tout charger en mémoire), lecture Opus, détection des silences de fin | Pistes longues (mixes d'une heure) sans surconsommation mémoire |
+| **M1.5** | Décodage en flux (au lieu de tout charger en mémoire) ✅, lecture Opus ✅, détection des silences de fin ✅ | Pistes longues (mixes d'une heure) sans surconsommation mémoire ✅ |
 | **M3a** | Interface Tauri v1 : platines, crossfader, auto-mix, VU-mètres, thèmes, playlist, glisser-déposer et sélecteur de fichiers, icône et lanceur | Piloter le moteur à la souris ✅ |
 | **M2** | Cast : encodage MP3 (LAME), Icecast, Shoutcast v1/v2, titre en cours, reconnexion automatique, panneau Réglages (Diffusion, Aura, Audio), mots de passe dans le trousseau | Une webradio écoutable dans un navigateur ✅ |
 | **M2b** | Compteurs façon SAM dans la barre du haut : auditeurs en cours, pic d'auditeurs (max peak), durée de diffusion (timer du stream), par sortie et au total | Suivre son audience en direct ✅ |

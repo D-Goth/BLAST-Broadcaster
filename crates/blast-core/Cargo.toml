@@ -13,7 +13,11 @@ output = ["dep:cpal"]
 [dependencies]
 symphonia = { version = "0.5", features = ["all"] }
 rubato = "0.15"
+opus = "0.3"
 crossbeam-channel = "0.5"
 rtrb = "0.3"
 cpal = { version = "0.15", optional = true }
 
+
+[dev-dependencies]
+hound = "3"

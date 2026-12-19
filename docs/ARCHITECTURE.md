@@ -53,8 +53,27 @@ l'autre démarre et le crossfader glisse vers elle. Si la platine suivante est c
 **Mémoire** : le thread audio ne libère jamais une piste. Une piste remplacée est renvoyée par une file
 « poubelle », vidée par `Engine::collect_garbage()` côté application.
 
-**Limites actuelles** : chaque piste est décodée entièrement en mémoire (environ 23 Mo par minute à 48 kHz),
-le master est simplement écrêté à ±1 (le limiteur arrive en M6), et symphonia 0.5 ne décode pas l'Opus.
+**Mémoire des titres** : un titre court est décodé en mémoire (environ 23 Mo par minute à 48 kHz) ; à partir de
+10 minutes, il est lu en flux (voir ci-dessous). Le master passe par la chaîne antenne (AGC, compresseur, limiteur).
+
+### Lecture en flux et fin audible (M1.5)
+
+`load_track` décide au chargement : un titre de moins de 10 minutes est décodé entièrement en mémoire, comme avant
+(réactivité des pads, sauts instantanés). Un titre plus long (mix, émission enregistrée) est lu en flux (`stream.rs`) :
+
+- un **fil de décodage** remplit une fenêtre de 48 blocs d'une demi-seconde (24 s) en avance sur la lecture, avec un
+  rééchantillonneur sinc en continu. Quand la platine saute ailleurs (clic sur la barre, point de repère), le fil
+  voit la nouvelle position, se place dans le fichier et reprend ; la platine joue un court silence le temps du
+  premier bloc ;
+- les blocs sont des tableaux d'atomiques protégés par un verrou de séquence : le fil audio ne prend aucun verrou,
+  n'alloue rien et ne contient aucun code `unsafe`. Une image absente est rendue silencieuse, jamais attendue ;
+- un **fil d'analyse** relit le titre à part pour mesurer sa fin audible et son volume perçu (EBU R128 par blocs,
+  sans garder le titre en mémoire), puis règle le gain d'égalisation du flux ;
+- les deux fils s'arrêtent quand plus aucune platine ne garde le titre.
+
+Un mix d'une heure occupe environ 9 Mo au lieu de 1,3 Go. La **fin audible** (dernière image au-dessus de
+−50 dBFS) est mesurée pour tous les titres ; l'auto-mix cale son fondu dessus, pour ne pas jouer un blanc de fin.
+Opus est décodé par libopus (pré-saut retiré), Symphonia ne fournissant que le conteneur Ogg.
 
 ## Application de bureau (M3a)
 
