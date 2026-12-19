@@ -477,6 +477,10 @@ impl Controller {
                 let cover = self.decks[deck.index()].meta.cover.as_ref();
                 let _ = reply.send(cover.map(|(_, c)| c.clone()));
             }
+            UiCommand::Wave { deck, reply } => {
+                let track = self.decks[deck.index()].meta.track.as_ref();
+                let _ = reply.send(track.map(|(_, t)| t.clone()));
+            }
             UiCommand::Shutdown { done } => {
                 self.flush_queue();
                 let _ = done.send(());

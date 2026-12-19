@@ -73,6 +73,13 @@ l'autre démarre et le crossfader glisse vers elle. Si la platine suivante est c
 
 Un mix d'une heure occupe environ 9 Mo au lieu de 1,3 Go. La **fin audible** (dernière image au-dessus de
 −50 dBFS) est mesurée pour tous les titres ; l'auto-mix cale son fondu dessus, pour ne pas jouer un blanc de fin.
+
+**Forme d'onde (M3b)** : chaque titre porte 800 crêtes sur un octet (`Track::waveform`). Un titre décodé
+entièrement les calcule au décodage ; un titre lu en flux les reçoit du fil d'analyse, qui les publie avec la fin
+audible. La vue de platine annonce une onde prête (`wave`, clé du chargement) et la fin audible (`end`, fraction du
+titre) ; l'interface demande alors les crêtes en binaire (`deck_wave`) une seule fois par titre et les dessine dans
+un canevas, partie jouée à la couleur de la platine. La zone de fondu de l'auto-mix se termine sur la fin audible,
+marquée d'un trait pointillé.
 Opus est décodé par libopus (pré-saut retiré), Symphonia ne fournissant que le conteneur Ogg.
 
 ## Application de bureau (M3a)

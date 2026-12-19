@@ -28,6 +28,7 @@ pub struct DeckMeta {
     pub kind: Kind,
     pub format: Option<AudioFormat>,
     pub cover: Option<(u64, Arc<Cover>)>,
+    pub track: Option<(u64, Arc<Track>)>,
 }
 
 // [CTL-42]
@@ -100,6 +101,7 @@ impl Controller {
             kind: entry.kind,
             format: None,
             cover: None,
+            track: None,
         };
         let tx = self.work_tx.clone();
         let rate = self.sample_rate;
@@ -144,7 +146,9 @@ impl Controller {
                     position: 0,
                     frames: (track.frames() as f64 / rate) as usize,
                 };
-                self.send(Command::Load(deck.id(), Arc::new(track)));
+                let track = Arc::new(track);
+                side.meta.track = Some((job, track.clone()));
+                self.send(Command::Load(deck.id(), track));
                 if play {
                     self.crossfader = deck.id().crossfader_side();
                     self.send(Command::SetCrossfader(self.crossfader));
@@ -358,6 +362,18 @@ impl Controller {
             path: side.meta.path.clone(),
             format: side.meta.format.as_ref().map(format_label),
             cover: side.meta.cover.as_ref().map(|(id, _)| *id),
+            wave: side
+                .meta
+                .track
+                .as_ref()
+                .filter(|(_, t)| t.has_waveform())
+                .map(|(id, _)| *id),
+            end: side
+                .meta
+                .track
+                .as_ref()
+                .filter(|(_, t)| t.frames() > 0)
+                .map(|(_, t)| t.audible_end() as f64 / t.frames() as f64),
         }
     }
 

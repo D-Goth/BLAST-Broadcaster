@@ -4508,3 +4508,43 @@ definition = "Dernier état reçu (scènes, stream, enregistrement), pour les ra
 [codes.UI-220]
 titre = "Sortie OBS / LENS"
 definition = "Remplit la liste des sorties (hors principale et casque) et affiche l'état de la sortie ouverte."
+
+[codes.DEC-23]
+titre = "Résolution de l'onde"
+definition = "Nombre de colonnes de crêtes calculées pour l'onde affichée sur les platines (800)."
+
+[codes.DEC-24]
+titre = "Crêtes de l'onde"
+definition = "Découpe le PCM stéréo en colonnes et garde la crête de chaque colonne sur 0..255 ; utilisé pour les titres décodés entièrement."
+
+[codes.DEC-25]
+titre = "Onde d'un titre"
+definition = "Rend les crêtes du titre : calculées au décodage, ou par le fil d'analyse pour un titre lu en flux (vide tant que l'analyse n'est pas finie)."
+
+[codes.APP-61]
+titre = "Commande deck_wave"
+definition = "Renvoie à l'interface les crêtes de l'onde du titre chargé sur une platine, en binaire brut."
+
+[codes.HTM-69]
+titre = "Onde platine A"
+definition = "Barre de progression de la platine A : canevas de l'onde, zone de fondu, remplissage de repli et repère de fin audible."
+
+[codes.HTM-70]
+titre = "Onde platine B"
+definition = "Même barre que HTM-69 pour la platine B."
+
+[codes.STY-33]
+titre = "Style de l'onde"
+definition = "Canevas plein cadre, repli sur le remplissage sans onde, repère de fin audible en pointillé, bord pointillé de la zone de fondu."
+
+[codes.UI-221]
+titre = "Onde en cache"
+definition = "Crêtes déjà reçues par platine, avec la clé du chargement pour ne les redemander qu'au changement de titre."
+
+[codes.UI-222]
+titre = "Chargement de l'onde"
+definition = "Demande les crêtes quand la vue annonce une onde prête ; si la réponse est vide, la redemande au rendu suivant."
+
+[codes.UI-223]
+titre = "Dessin de l'onde"
+definition = "Dessine les crêtes en barres symétriques, partie jouée à la couleur de la platine, reste estompé, à la densité de l'écran."

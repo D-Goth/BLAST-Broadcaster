@@ -308,6 +308,28 @@ pub async fn deck_cover(
     ))
 }
 
+// [APP-61]
+#[tauri::command]
+pub async fn deck_wave(
+    state: tauri::State<'_, App>,
+    deck: crate::controller::Deck,
+) -> Result<tauri::ipc::Response, String> {
+    let (reply, rx) = crossbeam_channel::bounded(1);
+    state
+        .tx
+        .send(UiCommand::Wave { deck, reply })
+        .map_err(|e| e.to_string())?;
+    let peaks = tauri::async_runtime::spawn_blocking(move || {
+        rx.recv_timeout(std::time::Duration::from_secs(2))
+            .ok()
+            .flatten()
+            .and_then(|t| t.waveform())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(peaks.unwrap_or_default()))
+}
+
 // [APP-15]
 #[tauri::command]
 pub async fn test_aura(

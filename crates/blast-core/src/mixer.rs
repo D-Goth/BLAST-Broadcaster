@@ -786,6 +786,7 @@ mod tests {
             cover: None,
             cue_out: None,
             stream: None,
+            peaks: Vec::new(),
         })
     }
 
@@ -1110,6 +1111,7 @@ mod tests {
             cover: None,
             cue_out: None,
             stream: None,
+            peaks: Vec::new(),
         })
     }
 

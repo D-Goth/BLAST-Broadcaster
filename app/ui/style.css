@@ -279,7 +279,8 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
 @keyframes blink { 50% { opacity: .35; } }
 .progress {
   position: relative;
-  height: 14px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 7px;
   background: var(--panel-alt);
   border: 1px solid var(--border);
@@ -299,6 +300,18 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
   width: 0;
   background: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--text-muted) 35%, transparent) 4px 8px);
 }
+/* [STY-33] */
+.progress .wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+.progress.has-wave .fill { display: none; }
+.progress .end-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px dashed var(--accent);
+  display: none;
+}
+.progress .fade-zone.on { border-left: 1px dashed color-mix(in srgb, var(--text-muted) 70%, transparent); }
 .deck-controls { display: flex; gap: 8px; }
 /* [STY-21] */
 .deck-level { display: grid; grid-template-columns: auto minmax(60px, 1fr) 62px minmax(80px, 1.2fr); align-items: center; gap: 8px; margin-top: 10px; }

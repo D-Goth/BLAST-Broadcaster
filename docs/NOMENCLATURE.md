@@ -23,7 +23,7 @@ ne pas le modifier à la main.
 | Préfixe | Périmètre | Codes |
 |---|---|---|
 | [`CORE`](#core) | Types communs du moteur audio (blast-core) | 3 |
-| [`DEC`](#dec) | Décodage, tags et rééchantillonnage (blast-core) | 22 |
+| [`DEC`](#dec) | Décodage, tags et rééchantillonnage (blast-core) | 25 |
 | [`DSP`](#dsp) | Traitement du signal : filtres, dynamique, chaîne antenne, effets de voix (blast-core) | 36 |
 | [`MIX`](#mix) | Mixeur temps réel (blast-core) | 24 |
 | [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 25 |
@@ -39,7 +39,7 @@ ne pas le modifier à la main.
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 60 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 61 |
 | [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 40 |
 | [`SEC`](#sec) | Mots de passe dans le trousseau du système | 9 |
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 32 |
@@ -49,9 +49,9 @@ ne pas le modifier à la main.
 | [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 201 |
-| [`UI`](#ui) | Interface : modules JavaScript | 219 |
-| [`STY`](#sty) | Interface : feuille de style | 32 |
-| [`HTM`](#htm) | Interface : structure de la page | 68 |
+| [`UI`](#ui) | Interface : modules JavaScript | 222 |
+| [`STY`](#sty) | Interface : feuille de style | 33 |
+| [`HTM`](#htm) | Interface : structure de la page | 70 |
 
 ## CORE
 
@@ -132,7 +132,7 @@ pub struct Track {
 
 Fichier illisible, format non pris en charge, absence de piste audio ou erreur du décodeur.
 
-`crates/blast-core/src/decode.rs` ligne 100
+`crates/blast-core/src/decode.rs` ligne 136
 
 ```rust
 #[derive(Debug)]
@@ -149,7 +149,7 @@ pub enum DecodeError {
 
 Extrait une année sur quatre chiffres d'un champ de date libre.
 
-`crates/blast-core/src/decode.rs` ligne 151
+`crates/blast-core/src/decode.rs` ligne 187
 
 ```rust
 fn parse_year(v: &str) -> Option<i32> {
@@ -166,7 +166,7 @@ fn parse_year(v: &str) -> Option<i32> {
 
 Récupère titre, artiste, album, genre et année dans les métadonnées lues par Symphonia.
 
-`crates/blast-core/src/decode.rs` ligne 172
+`crates/blast-core/src/decode.rs` ligne 208
 
 ```rust
 fn read_tags(rev: &MetadataRevision, t: &mut Tags) {
@@ -188,7 +188,7 @@ fn read_tags(rev: &MetadataRevision, t: &mut Tags) {
 
 Extensions acceptées dans la playlist, sur les platines et sur les pads (Opus compris).
 
-`crates/blast-core/src/decode.rs` ligne 277
+`crates/blast-core/src/decode.rs` ligne 313
 
 ```rust
 pub const AUDIO_EXTENSIONS: &[&str] = &[
@@ -201,7 +201,7 @@ pub const AUDIO_EXTENSIONS: &[&str] = &[
 
 Indique si un chemin porte une extension audio reconnue.
 
-`crates/blast-core/src/decode.rs` ligne 283
+`crates/blast-core/src/decode.rs` ligne 319
 
 ```rust
 pub fn is_audio_path(path: &Path) -> bool {
@@ -216,7 +216,7 @@ pub fn is_audio_path(path: &Path) -> bool {
 
 Métadonnées et durée lues sans décoder l'audio, pour la playlist et la bibliothèque.
 
-`crates/blast-core/src/decode.rs` ligne 291
+`crates/blast-core/src/decode.rs` ligne 327
 
 ```rust
 #[derive(Debug, Clone)]
@@ -237,7 +237,7 @@ pub struct TrackInfo {
 
 Sonde le conteneur et retient la première piste audio décodable.
 
-`crates/blast-core/src/decode.rs` ligne 316
+`crates/blast-core/src/decode.rs` ligne 352
 
 ```rust
 fn open(path: &Path) -> Result<symphonia::core::probe::ProbeResult, DecodeError> {
@@ -259,7 +259,7 @@ fn open(path: &Path) -> Result<symphonia::core::probe::ProbeResult, DecodeError>
 
 Fusionne les tags du conteneur et ceux du flux, ces derniers étant prioritaires.
 
-`crates/blast-core/src/decode.rs` ligne 332
+`crates/blast-core/src/decode.rs` ligne 368
 
 ```rust
 fn collect_tags(probed: &mut symphonia::core::probe::ProbeResult) -> Tags {
@@ -280,7 +280,7 @@ fn collect_tags(probed: &mut symphonia::core::probe::ProbeResult) -> Tags {
 
 Lit les tags et la durée d'un fichier sans le décoder entièrement (Opus compris).
 
-`crates/blast-core/src/decode.rs` ligne 346
+`crates/blast-core/src/decode.rs` ligne 382
 
 ```rust
 pub fn probe_file(path: &Path) -> Result<TrackInfo, DecodeError> {
@@ -302,7 +302,7 @@ pub fn probe_file(path: &Path) -> Result<TrackInfo, DecodeError> {
 
 Décode un fichier entier en stéréo f32 (Opus par libopus) puis le rééchantillonne à la fréquence du moteur.
 
-`crates/blast-core/src/decode.rs` ligne 377
+`crates/blast-core/src/decode.rs` ligne 413
 
 ```rust
 pub fn decode_file(path: &Path, target_rate: u32) -> Result<Track, DecodeError> {
@@ -346,7 +346,7 @@ pub fn resample_stereo(interleaved: &[f32], from: u32, to: u32) -> Result<Vec<f3
 
 Lit un tempo entre 20 et 400 BPM dans le champ BPM des tags.
 
-`crates/blast-core/src/decode.rs` ligne 161
+`crates/blast-core/src/decode.rs` ligne 197
 
 ```rust
 fn parse_bpm(v: &str) -> Option<f32> {
@@ -364,7 +364,7 @@ fn parse_bpm(v: &str) -> Option<f32> {
 
 Codec, fréquence d'origine, nombre de canaux, résolution (formats sans perte) et débit moyen calculé depuis la taille du fichier, pochette intégrée déduite.
 
-`crates/blast-core/src/decode.rs` ligne 31
+`crates/blast-core/src/decode.rs` ligne 52
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -381,7 +381,7 @@ pub struct AudioFormat {
 
 Image (type MIME + octets) intégrée au fichier ou trouvée dans son dossier.
 
-`crates/blast-core/src/decode.rs` ligne 41
+`crates/blast-core/src/decode.rs` ligne 62
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -395,7 +395,7 @@ pub struct Cover {
 
 Taille maximale acceptée (8 Mo) et noms de fichiers reconnus comme pochette de dossier, par ordre de préférence.
 
-`crates/blast-core/src/decode.rs` ligne 211
+`crates/blast-core/src/decode.rs` ligne 247
 
 ```rust
 const COVER_MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -405,7 +405,7 @@ const COVER_MAX_BYTES: usize = 8 * 1024 * 1024;
 
 Cherche cover/folder/front/album/albumart en .jpg, .jpeg, .png ou .webp à côté du titre, sans tenir compte de la casse.
 
-`crates/blast-core/src/decode.rs` ligne 215
+`crates/blast-core/src/decode.rs` ligne 251
 
 ```rust
 pub fn folder_cover(path: &Path) -> Option<Cover> {
@@ -427,7 +427,7 @@ pub fn folder_cover(path: &Path) -> Option<Cover> {
 
 Nom court lisible du codec (MP3, FLAC, AAC, Vorbis, Opus ; PCM pour tous les WAV/AIFF non compressés).
 
-`crates/blast-core/src/decode.rs` ligne 257
+`crates/blast-core/src/decode.rs` ligne 293
 
 ```rust
 fn codec_label(params: &symphonia::core::codecs::CodecParameters) -> String {
@@ -449,7 +449,7 @@ fn codec_label(params: &symphonia::core::codecs::CodecParameters) -> String {
 
 Image stéréo à une position, lue en mémoire ou dans le flux ; silence si elle n'est pas encore décodée.
 
-`crates/blast-core/src/decode.rs` ligne 56
+`crates/blast-core/src/decode.rs` ligne 77
 
 ```rust
 #[inline]
@@ -468,7 +468,7 @@ pub fn frame(&self, pos: usize) -> (f32, f32) {
 
 Dernière image au-dessus de −50 dBFS, ou la fin du fichier tant qu'elle n'est pas connue.
 
-`crates/blast-core/src/decode.rs` ligne 68
+`crates/blast-core/src/decode.rs` ligne 89
 
 ```rust
 pub fn audible_end(&self) -> usize {
@@ -486,7 +486,7 @@ pub fn audible_end(&self) -> usize {
 
 Rééchantillonne, cherche la pochette du dossier si besoin et mesure la fin audible.
 
-`crates/blast-core/src/decode.rs` ligne 519
+`crates/blast-core/src/decode.rs` ligne 555
 
 ```rust
 #[allow(clippy::too_many_arguments)]
@@ -508,7 +508,7 @@ fn finish_track(
 
 Titre de 10 minutes ou plus : lecture en flux (tags, format, pochette lus tout de suite) ; sinon décodage complet en mémoire, égalisé au niveau visé.
 
-`crates/blast-core/src/decode.rs` ligne 553
+`crates/blast-core/src/decode.rs` ligne 591
 
 ```rust
 pub fn load_track(
@@ -524,6 +524,53 @@ pub fn load_track(
             crate::dsp::normalize_track(&mut t.samples, target_rate as f32, target);
         }
 …
+```
+
+### [DEC-23] Résolution de l'onde
+
+Nombre de colonnes de crêtes calculées pour l'onde affichée sur les platines (800).
+
+`crates/blast-core/src/decode.rs` ligne 32
+
+```rust
+pub const WAVE_BINS: usize = 800;
+```
+
+### [DEC-24] Crêtes de l'onde
+
+Découpe le PCM stéréo en colonnes et garde la crête de chaque colonne sur 0..255 ; utilisé pour les titres décodés entièrement.
+
+`crates/blast-core/src/decode.rs` ligne 35
+
+```rust
+pub fn peaks(samples: &[f32], bins: usize) -> Vec<u8> {
+    let frames = samples.len() / 2;
+    if frames == 0 || bins == 0 {
+        return Vec::new();
+    }
+    let mut out = vec![0u8; bins];
+    for (i, f) in samples.chunks_exact(2).enumerate() {
+        let b = i * bins / frames;
+        let v = (f[0].abs().max(f[1].abs()).min(1.0) * 255.0) as u8;
+        if v > out[b] {
+            out[b] = v;
+        }
+…
+```
+
+### [DEC-25] Onde d'un titre
+
+Rend les crêtes du titre : calculées au décodage, ou par le fil d'analyse pour un titre lu en flux (vide tant que l'analyse n'est pas finie).
+
+`crates/blast-core/src/decode.rs` ligne 111
+
+```rust
+pub fn waveform(&self) -> Option<Vec<u8>> {
+    match &self.stream {
+        Some(s) => s.pcm.peaks(),
+        None => (!self.peaks.is_empty()).then(|| self.peaks.clone()),
+    }
+}
 ```
 
 
@@ -3218,6 +3265,8 @@ pub struct StreamPcm {
     gain: AtomicU32,
     audible_end: AtomicUsize,
     stop: AtomicBool,
+    peaks: Box<[AtomicU8]>,
+    analysed: AtomicBool,
 }
 ```
 
@@ -3225,7 +3274,7 @@ pub struct StreamPcm {
 
 Côté fil audio : publie la position, lit l'image si son bloc est présent et n'a pas changé pendant la lecture (verrou de séquence), sinon rend la main sans attendre.
 
-`crates/blast-core/src/stream.rs` ligne 85
+`crates/blast-core/src/stream.rs` ligne 102
 
 ```rust
 #[inline]
@@ -3247,7 +3296,7 @@ pub fn frame(&self, pos: usize) -> Option<(f32, f32)> {
 
 Marque le bloc en écriture, copie les échantillons, puis publie son numéro.
 
-`crates/blast-core/src/stream.rs` ligne 110
+`crates/blast-core/src/stream.rs` ligne 127
 
 ```rust
 fn commit(&self, chunk: usize, data: &[f32]) {
@@ -3268,7 +3317,7 @@ fn commit(&self, chunk: usize, data: &[f32]) {
 
 Arrête les fils de décodage et d'analyse quand le dernier titre qui l'utilise disparaît.
 
-`crates/blast-core/src/stream.rs` ligne 133
+`crates/blast-core/src/stream.rs` ligne 150
 
 ```rust
 pub struct StreamOwner {
@@ -3280,7 +3329,7 @@ pub struct StreamOwner {
 
 Lecteur de conteneur, décodeur et piste suivie.
 
-`crates/blast-core/src/stream.rs` ligne 150
+`crates/blast-core/src/stream.rs` ligne 167
 
 ```rust
 struct Source {
@@ -3296,7 +3345,7 @@ struct Source {
 
 Paquets Opus décodés par libopus à 48 kHz, pré-saut retiré en début de fichier.
 
-`crates/blast-core/src/stream.rs` ligne 159
+`crates/blast-core/src/stream.rs` ligne 176
 
 ```rust
 struct OpusSource {
@@ -3312,7 +3361,7 @@ struct OpusSource {
 
 Reconnaissance du conteneur d'après le contenu et l'extension.
 
-`crates/blast-core/src/stream.rs` ligne 210
+`crates/blast-core/src/stream.rs` ligne 227
 
 ```rust
 pub fn open_format(path: &Path) -> Result<symphonia::core::probe::ProbeResult, DecodeError> {
@@ -3334,7 +3383,7 @@ pub fn open_format(path: &Path) -> Result<symphonia::core::probe::ProbeResult, D
 
 Décode le paquet suivant de la piste en stéréo entrelacé (mono dupliqué).
 
-`crates/blast-core/src/stream.rs` ligne 273
+`crates/blast-core/src/stream.rs` ligne 290
 
 ```rust
 fn next(&mut self, out: &mut Vec<f32>) -> Result<bool, DecodeError> {
@@ -3356,7 +3405,7 @@ fn next(&mut self, out: &mut Vec<f32>) -> Result<bool, DecodeError> {
 
 Remplaçant du décodeur Symphonia pour Opus, décodé à part.
 
-`crates/blast-core/src/stream.rs` ligne 346
+`crates/blast-core/src/stream.rs` ligne 363
 
 ```rust
 struct NullDecoder(symphonia::core::codecs::CodecParameters);
@@ -3366,7 +3415,7 @@ struct NullDecoder(symphonia::core::codecs::CodecParameters);
 
 Rééchantillonneur sinc par blocs, latence retirée, remis à zéro à chaque saut.
 
-`crates/blast-core/src/stream.rs` ligne 385
+`crates/blast-core/src/stream.rs` ligne 402
 
 ```rust
 struct StreamResampler {
@@ -3381,7 +3430,7 @@ struct StreamResampler {
 
 Propriétaire du flux et fréquence d'origine.
 
-`crates/blast-core/src/stream.rs` ligne 473
+`crates/blast-core/src/stream.rs` ligne 490
 
 ```rust
 pub struct StreamOpen {
@@ -3394,7 +3443,7 @@ pub struct StreamOpen {
 
 Durée annoncée par le conteneur, pour choisir entre mémoire et flux.
 
-`crates/blast-core/src/stream.rs` ligne 479
+`crates/blast-core/src/stream.rs` ligne 496
 
 ```rust
 pub fn estimate_secs(path: &Path) -> Option<f64> {
@@ -3407,7 +3456,7 @@ pub fn estimate_secs(path: &Path) -> Option<f64> {
 
 Prépare la fenêtre et lance le fil de décodage et le fil d'analyse ; refuse un fichier sans durée connue.
 
-`crates/blast-core/src/stream.rs` ligne 485
+`crates/blast-core/src/stream.rs` ligne 502
 
 ```rust
 pub fn open_stream(
@@ -3429,7 +3478,7 @@ pub fn open_stream(
 
 Remplit la fenêtre en avance sur la lecture, se place ailleurs dans le fichier quand la platine saute, attend quand la fenêtre est pleine, fixe la durée exacte en fin de fichier.
 
-`crates/blast-core/src/stream.rs` ligne 513
+`crates/blast-core/src/stream.rs` ligne 530
 
 ```rust
 fn feed(pcm: Arc<StreamPcm>, mut src: Source, mut rs: StreamResampler, target_rate: u32) {
@@ -3451,21 +3500,21 @@ fn feed(pcm: Arc<StreamPcm>, mut src: Source, mut rs: StreamResampler, target_ra
 
 Relit le titre en entier à part pour mesurer sa fin audible et son volume perçu, puis règle le gain d'égalisation.
 
-`crates/blast-core/src/stream.rs` ligne 566
+`crates/blast-core/src/stream.rs` ligne 583
 
 ```rust
 fn analyse(pcm: Arc<StreamPcm>, path: PathBuf, target_rate: u32, normalize: Option<f32>) {
-    let Ok((mut src, rate, _)) = Source::open(&path) else {
+    let Ok((mut src, rate, n_src)) = Source::open(&path) else {
         return;
     };
+    let n_src = n_src.unwrap_or(1).max(1) as usize;
+    let mut bins = vec![0u8; WAVE_BINS];
     let mut meter = LoudnessMeter::new(rate as f32);
     let threshold = db_to_gain(SILENCE_DB);
     let mut frames = 0usize;
     let mut last_loud = 0usize;
     let mut buf = Vec::new();
     while !pcm.stopped() {
-        buf.clear();
-        match src.next(&mut buf) {
 …
 ```
 
@@ -3473,7 +3522,7 @@ fn analyse(pcm: Arc<StreamPcm>, path: PathBuf, target_rate: u32, normalize: Opti
 
 Dernière image au-dessus de −50 dBFS d'un titre en mémoire.
 
-`crates/blast-core/src/stream.rs` ligne 612
+`crates/blast-core/src/stream.rs` ligne 641
 
 ```rust
 pub fn audible_end(samples: &[f32]) -> usize {
@@ -3489,7 +3538,7 @@ pub fn audible_end(samples: &[f32]) -> usize {
 
 Décode tout un fichier par la source (Opus compris), pour un titre court.
 
-`crates/blast-core/src/stream.rs` ligne 604
+`crates/blast-core/src/stream.rs` ligne 633
 
 ```rust
 pub(crate) fn decode_all(path: &Path) -> Result<(Vec<f32>, u32), DecodeError> {
@@ -7512,7 +7561,7 @@ pub fn save_aura(
 
 Teste la connexion à OBS.
 
-`app/src-tauri/src/api.rs` ligne 311
+`app/src-tauri/src/api.rs` ligne 333
 
 ```rust
 #[tauri::command]
@@ -7534,7 +7583,7 @@ pub async fn test_aura(
 
 Enregistre la sortie audio, prise en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 342
+`app/src-tauri/src/api.rs` ligne 364
 
 ```rust
 #[tauri::command]
@@ -7556,7 +7605,7 @@ pub fn save_audio(
 
 Enregistre les réglages de Voice FX en conservant le choix du micro.
 
-`app/src-tauri/src/api.rs` ligne 380
+`app/src-tauri/src/api.rs` ligne 402
 
 ```rust
 #[tauri::command]
@@ -7578,7 +7627,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
 
 Enregistre le micro et son activation, pris en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 398
+`app/src-tauri/src/api.rs` ligne 420
 
 ```rust
 #[tauri::command]
@@ -7600,7 +7649,7 @@ pub fn save_input(
 
 Affecte un son à un pad.
 
-`app/src-tauri/src/api.rs` ligne 415
+`app/src-tauri/src/api.rs` ligne 437
 
 ```rust
 #[tauri::command]
@@ -7622,7 +7671,7 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
 
 Vide un pad.
 
-`app/src-tauri/src/api.rs` ligne 467
+`app/src-tauri/src/api.rs` ligne 489
 
 ```rust
 #[tauri::command]
@@ -7635,7 +7684,7 @@ pub fn clear_pad(state: tauri::State<'_, App>, index: u16) -> Result<(), String>
 
 Enregistre le volume de la Sound FX.
 
-`app/src-tauri/src/api.rs` ligne 473
+`app/src-tauri/src/api.rs` ligne 495
 
 ```rust
 #[tauri::command]
@@ -7648,7 +7697,7 @@ pub fn save_sfx_volume(state: tauri::State<'_, App>, volume_db: f32) -> Result<(
 
 Choisit le préréglage du traitement antenne.
 
-`app/src-tauri/src/api.rs` ligne 479
+`app/src-tauri/src/api.rs` ligne 501
 
 ```rust
 #[tauri::command]
@@ -7667,7 +7716,7 @@ pub fn save_master_preset(state: tauri::State<'_, App>, preset: String) -> Resul
 
 Enregistre les règles de séparation et la durée de conservation.
 
-`app/src-tauri/src/api.rs` ligne 491
+`app/src-tauri/src/api.rs` ligne 513
 
 ```rust
 #[tauri::command]
@@ -7689,7 +7738,7 @@ pub fn save_automation(
 
 Exporte en CSV l'historique complet de la base, filtré par catégorie et par période.
 
-`app/src-tauri/src/api.rs` ligne 548
+`app/src-tauri/src/api.rs` ligne 570
 
 ```rust
 #[tauri::command]
@@ -7711,7 +7760,7 @@ pub fn export_history(
 
 Version, dépôt, journal, dossier de réglages et préférences de mise à jour.
 
-`app/src-tauri/src/api.rs` ligne 582
+`app/src-tauri/src/api.rs` ligne 604
 
 ```rust
 #[derive(Serialize)]
@@ -7731,7 +7780,7 @@ pub struct AppInfo {
 
 Renvoie les informations de l'onglet À propos.
 
-`app/src-tauri/src/api.rs` ligne 595
+`app/src-tauri/src/api.rs` ligne 617
 
 ```rust
 #[tauri::command]
@@ -7753,7 +7802,7 @@ pub fn app_info(state: tauri::State<'_, App>) -> AppInfo {
 
 Interroge GitHub ; au démarrage, ne signale que les versions plus récentes et non ignorées.
 
-`app/src-tauri/src/api.rs` ligne 615
+`app/src-tauri/src/api.rs` ligne 637
 
 ```rust
 #[tauri::command]
@@ -7775,7 +7824,7 @@ pub async fn check_update(
 
 Enregistre la vérification au démarrage et la version ignorée.
 
-`app/src-tauri/src/api.rs` ligne 765
+`app/src-tauri/src/api.rs` ligne 787
 
 ```rust
 #[tauri::command]
@@ -7797,7 +7846,7 @@ pub fn save_updates(
 
 Ouvre dans le navigateur un lien du dépôt GitHub, et seulement celui-ci.
 
-`app/src-tauri/src/api.rs` ligne 782
+`app/src-tauri/src/api.rs` ligne 804
 
 ```rust
 #[tauri::command]
@@ -7814,7 +7863,7 @@ pub fn open_link(url: String) -> Result<(), String> {
 
 Ouvre le dossier du journal ou des réglages.
 
-`app/src-tauri/src/api.rs` ligne 792
+`app/src-tauri/src/api.rs` ligne 814
 
 ```rust
 #[tauri::command]
@@ -7834,7 +7883,7 @@ pub fn open_folder(state: tauri::State<'_, App>, which: String) -> Result<(), St
 
 Enregistre les mots-clés de dossier des jingles et des pubs ; la playlist est reclassée aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 506
+`app/src-tauri/src/api.rs` ligne 528
 
 ```rust
 #[tauri::command]
@@ -7856,7 +7905,7 @@ pub fn save_categories(
 
 Enregistre le dossier des jingles (vérifié) et leur volume.
 
-`app/src-tauri/src/api.rs` ligne 526
+`app/src-tauri/src/api.rs` ligne 548
 
 ```rust
 #[tauri::command]
@@ -7878,7 +7927,7 @@ pub fn save_jingles(
 
 JPEG, PNG, WebP et AVIF.
 
-`app/src-tauri/src/api.rs` ligne 805
+`app/src-tauri/src/api.rs` ligne 827
 
 ```rust
 const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
@@ -7888,7 +7937,7 @@ const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 40 Mo.
 
-`app/src-tauri/src/api.rs` ligne 807
+`app/src-tauri/src/api.rs` ligne 829
 
 ```rust
 const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
@@ -7898,7 +7947,7 @@ const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
 
 Réglages du verre dépoli et chemin de l'image de fond copiée.
 
-`app/src-tauri/src/api.rs` ligne 810
+`app/src-tauri/src/api.rs` ligne 832
 
 ```rust
 #[derive(Serialize)]
@@ -7912,7 +7961,7 @@ pub struct AppearanceView {
 
 Lit les réglages et vérifie que l'image de fond existe encore ; gère le dossier de BLAST où l'image est copiée et le ménage des anciennes images.
 
-`app/src-tauri/src/api.rs` ligne 825
+`app/src-tauri/src/api.rs` ligne 847
 
 ```rust
 fn appearance_view(&self) -> AppearanceView {
@@ -7934,7 +7983,7 @@ fn appearance_view(&self) -> AppearanceView {
 
 Renvoie l'apparence au démarrage de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 854
+`app/src-tauri/src/api.rs` ligne 876
 
 ```rust
 #[tauri::command]
@@ -7947,7 +7996,7 @@ pub fn get_appearance(state: tauri::State<'_, App>) -> AppearanceView {
 
 Enregistre activation, flou, opacité et assombrissement, bornés à des valeurs sûres.
 
-`app/src-tauri/src/api.rs` ligne 860
+`app/src-tauri/src/api.rs` ligne 882
 
 ```rust
 #[tauri::command]
@@ -7969,7 +8018,7 @@ pub fn save_appearance(
 
 Copie l'image choisie dans le dossier de BLAST sous un nom unique, active le verre et supprime l'image précédente.
 
-`app/src-tauri/src/api.rs` ligne 876
+`app/src-tauri/src/api.rs` ligne 898
 
 ```rust
 #[tauri::command]
@@ -7991,7 +8040,7 @@ pub fn set_background(
 
 Retire l'image de fond ; le verre s'affiche alors sur un dégradé du thème.
 
-`app/src-tauri/src/api.rs` ligne 904
+`app/src-tauri/src/api.rs` ligne 926
 
 ```rust
 #[tauri::command]
@@ -8006,7 +8055,7 @@ pub fn clear_background(state: tauri::State<'_, App>) -> Result<AppearanceView, 
 
 Enregistre les dossiers de la bibliothèque (vérifiés) ; le contrôleur les relit aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 912
+`app/src-tauri/src/api.rs` ligne 934
 
 ```rust
 #[tauri::command]
@@ -8026,7 +8075,7 @@ pub fn save_library_dirs(
 
 Valide puis enregistre catégories, grilles, planning et grille hors planning.
 
-`app/src-tauri/src/api.rs` ligne 925
+`app/src-tauri/src/api.rs` ligne 947
 
 ```rust
 #[tauri::command]
@@ -8048,7 +8097,7 @@ pub fn save_rotation(
 
 Compte les titres de la bibliothèque qui correspondent à des règles de catégorie, pour l'aperçu en direct.
 
-`app/src-tauri/src/api.rs` ligne 940
+`app/src-tauri/src/api.rs` ligne 962
 
 ```rust
 #[tauri::command]
@@ -8070,7 +8119,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 181
+`app/src-tauri/src/main.rs` ligne 182
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -8141,7 +8190,7 @@ pub async fn deck_cover(
 
 Refuse pendant la diffusion, micro ouvert ou platine en lecture ; télécharge le paquet signé, vérifie la signature, prépare l'arrêt, installe puis redémarre BLAST.
 
-`app/src-tauri/src/api.rs` ligne 698
+`app/src-tauri/src/api.rs` ligne 720
 
 ```rust
 #[tauri::command]
@@ -8163,7 +8212,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 188
+`app/src-tauri/src/main.rs` ligne 189
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -8185,7 +8234,7 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
 
 Évènement envoyé environ tous les 256 Ko : octets reçus et taille totale.
 
-`app/src-tauri/src/api.rs` ligne 762
+`app/src-tauri/src/api.rs` ligne 784
 
 ```rust
 pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
@@ -8195,7 +8244,7 @@ pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
 
 Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification.
 
-`app/src-tauri/src/api.rs` ligne 650
+`app/src-tauri/src/api.rs` ligne 672
 
 ```rust
 #[tauri::command]
@@ -8211,7 +8260,7 @@ pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), S
 
 Raccourcis en vigueur, raccourcis globaux refusés et session Wayland.
 
-`app/src-tauri/src/api.rs` ligne 659
+`app/src-tauri/src/api.rs` ligne 681
 
 ```rust
 #[derive(Serialize)]
@@ -8226,7 +8275,7 @@ pub struct HotkeyStatus {
 
 Vérifie la liste, réenregistre les raccourcis globaux et la garde dans les réglages ; sans liste, revient aux raccourcis d'origine.
 
-`app/src-tauri/src/api.rs` ligne 667
+`app/src-tauri/src/api.rs` ligne 689
 
 ```rust
 #[tauri::command]
@@ -8248,7 +8297,7 @@ pub fn save_shortcuts(
 
 Raccourcis en vigueur et problèmes éventuels des raccourcis globaux.
 
-`app/src-tauri/src/api.rs` ligne 688
+`app/src-tauri/src/api.rs` ligne 710
 
 ```rust
 #[tauri::command]
@@ -8265,7 +8314,7 @@ pub fn hotkey_status(app: tauri::AppHandle, state: tauri::State<'_, App>) -> Hot
 
 Mode et couleur d'un pad, contrôlés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 447
+`app/src-tauri/src/api.rs` ligne 469
 
 ```rust
 #[tauri::command]
@@ -8287,7 +8336,7 @@ pub fn save_pad_style(
 
 Réglages contrôlés et nettoyés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 971
+`app/src-tauri/src/api.rs` ligne 993
 
 ```rust
 #[tauri::command]
@@ -8306,7 +8355,7 @@ pub fn save_antenna(
 
 Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 983
+`app/src-tauri/src/api.rs` ligne 1005
 
 ```rust
 #[tauri::command]
@@ -8328,7 +8377,7 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
 
 Appareils MIDI disponibles et ouverts.
 
-`app/src-tauri/src/api.rs` ligne 1007
+`app/src-tauri/src/api.rs` ligne 1029
 
 ```rust
 #[tauri::command]
@@ -8341,7 +8390,7 @@ pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::Mid
 
 Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 1013
+`app/src-tauri/src/api.rs` ligne 1035
 
 ```rust
 #[tauri::command]
@@ -8363,7 +8412,7 @@ pub fn save_midi(
 
 Envoie au plus 256 messages aux voyants.
 
-`app/src-tauri/src/api.rs` ligne 1030
+`app/src-tauri/src/api.rs` ligne 1052
 
 ```rust
 #[tauri::command]
@@ -8376,6 +8425,28 @@ pub fn midi_send(
     }
     midi.send(&msgs)
 }
+```
+
+### [APP-61] Commande deck_wave
+
+Renvoie à l'interface les crêtes de l'onde du titre chargé sur une platine, en binaire brut.
+
+`app/src-tauri/src/api.rs` ligne 311
+
+```rust
+#[tauri::command]
+pub async fn deck_wave(
+    state: tauri::State<'_, App>,
+    deck: crate::controller::Deck,
+) -> Result<tauri::ipc::Response, String> {
+    let (reply, rx) = crossbeam_channel::bounded(1);
+    state
+        .tx
+        .send(UiCommand::Wave { deck, reply })
+        .map_err(|e| e.to_string())?;
+    let peaks = tauri::async_runtime::spawn_blocking(move || {
+        rx.recv_timeout(std::time::Duration::from_secs(2))
+…
 ```
 
 
@@ -11079,8 +11150,8 @@ fn handle(&mut self, cmd: UiCommand) {
             let cover = self.decks[deck.index()].meta.cover.as_ref();
             let _ = reply.send(cover.map(|(_, c)| c.clone()));
         }
-        UiCommand::Shutdown { done } => {
-            self.flush_queue();
+        UiCommand::Wave { deck, reply } => {
+            let track = self.decks[deck.index()].meta.track.as_ref();
 …
 ```
 
@@ -11088,7 +11159,7 @@ fn handle(&mut self, cmd: UiCommand) {
 
 Republie toutes les vues et l'avertissement de démarrage éventuel.
 
-`app/src-tauri/src/controller/mod.rs` ligne 627
+`app/src-tauri/src/controller/mod.rs` ligne 631
 
 ```rust
 fn refresh(&mut self) {
@@ -11110,7 +11181,7 @@ fn refresh(&mut self) {
 
 Applique traitement antenne, automation, OBS, voix, pads et sorties modifiés.
 
-`app/src-tauri/src/controller/mod.rs` ligne 644
+`app/src-tauri/src/controller/mod.rs` ligne 648
 
 ```rust
 fn apply_config(&mut self, cfg: AppConfig) {
@@ -11132,7 +11203,7 @@ fn apply_config(&mut self, cfg: AppConfig) {
 
 Dirige chaque résultat de fond vers son traitement.
 
-`app/src-tauri/src/controller/mod.rs` ligne 669
+`app/src-tauri/src/controller/mod.rs` ligne 673
 
 ```rust
 fn on_work(&mut self, w: Work) {
@@ -11154,7 +11225,7 @@ fn on_work(&mut self, w: Work) {
 
 Met à jour platines, vumètres et micro à chaque tick ; gère fin de titre, fondus et fin des sons de pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 709
+`app/src-tauri/src/controller/mod.rs` ligne 713
 
 ```rust
 fn on_event(&mut self, e: Event) {
@@ -11176,7 +11247,7 @@ fn on_event(&mut self, e: Event) {
 
 Platine désignée par la position du crossfader.
 
-`app/src-tauri/src/controller/mod.rs` ligne 757
+`app/src-tauri/src/controller/mod.rs` ligne 761
 
 ```rust
 fn on_air_side(&self) -> usize {
@@ -11375,14 +11446,16 @@ pub struct DeckView {
     pub path: Option<PathBuf>,
     pub format: Option<String>,
     pub cover: Option<u64>,
-}
+    pub wave: Option<u64>,
+    pub end: Option<f64>,
+…
 ```
 
 ### [CTL-35] Vue d'état
 
 Platines, crossfader, vumètres, auto-mix, platine à l'antenne, sortie audio, micro, pads en cours, ducking et réduction.
 
-`app/src-tauri/src/controller/views.rs` ligne 129
+`app/src-tauri/src/controller/views.rs` ligne 131
 
 ```rust
 
@@ -11392,7 +11465,7 @@ Platines, crossfader, vumètres, auto-mix, platine à l'antenne, sortie audio, m
 
 Entrées avec motif d'attente et durée totale.
 
-`app/src-tauri/src/controller/views.rs` ligne 177
+`app/src-tauri/src/controller/views.rs` ligne 179
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11406,7 +11479,7 @@ pub struct PlaylistView<'a> {
 
 État, cible, auditeurs, pic et heure de passage en direct.
 
-`app/src-tauri/src/controller/views.rs` ligne 184
+`app/src-tauri/src/controller/views.rs` ligne 186
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11427,7 +11500,7 @@ pub struct CastOutputView {
 
 Diffusion en cours, titre, sorties, auditeurs, pic de session et début.
 
-`app/src-tauri/src/controller/views.rs` ligne 198
+`app/src-tauri/src/controller/views.rs` ligne 200
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11445,7 +11518,7 @@ pub struct CastView {
 
 Tampons mémoire envoyés à l'interface : flux global, morceaux, jingles et pubs, avec statistiques, passage en cours et taille des tampons.
 
-`app/src-tauri/src/controller/views.rs` ligne 209
+`app/src-tauri/src/controller/views.rs` ligne 211
 
 ```rust
 #[derive(Serialize, Clone, Default)]
@@ -11492,6 +11565,7 @@ pub struct DeckMeta {
     pub kind: Kind,
     pub format: Option<AudioFormat>,
     pub cover: Option<(u64, Arc<Cover>)>,
+    pub track: Option<(u64, Arc<Track>)>,
 }
 ```
 
@@ -11499,7 +11573,7 @@ pub struct DeckMeta {
 
 Titre et dernier état publié par le mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 33
+`app/src-tauri/src/controller/decks.rs` ligne 34
 
 ```rust
 #[derive(Debug, Clone)]
@@ -11513,7 +11587,7 @@ pub struct DeckSide {
 
 En lecture, prête, active (chargement, lecture ou en attente), libellé et remise à zéro.
 
-`app/src-tauri/src/controller/decks.rs` ligne 49
+`app/src-tauri/src/controller/decks.rs` ligne 50
 
 ```rust
 impl DeckSide {
@@ -11535,7 +11609,7 @@ impl DeckSide {
 
 Décode un titre en arrière-plan ; seul le dernier chargement demandé est retenu.
 
-`app/src-tauri/src/controller/decks.rs` ligne 90
+`app/src-tauri/src/controller/decks.rs` ligne 91
 
 ```rust
 pub(super) fn request_load(&mut self, deck: Deck, entry: Entry, play: bool) {
@@ -11557,7 +11631,7 @@ pub(super) fn request_load(&mut self, deck: Deck, entry: Entry, play: bool) {
 
 Charge le titre dans le mixeur, le lance si demandé, déclenche un fondu en attente ou signale l'erreur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 118
+`app/src-tauri/src/controller/decks.rs` ligne 120
 
 ```rust
 pub(super) fn on_decoded(
@@ -11579,7 +11653,7 @@ pub(super) fn on_decoded(
 
 Marque la platine comme terminée.
 
-`app/src-tauri/src/controller/decks.rs` ligne 176
+`app/src-tauri/src/controller/decks.rs` ligne 180
 
 ```rust
 pub(super) fn on_ended(&mut self, i: usize) {
@@ -11594,7 +11668,7 @@ pub(super) fn on_ended(&mut self, i: usize) {
 
 Remet au début une platine terminée avant de la relancer.
 
-`app/src-tauri/src/controller/decks.rs` ligne 184
+`app/src-tauri/src/controller/decks.rs` ligne 188
 
 ```rust
 fn rewind_if_finished(&mut self, deck: Deck) {
@@ -11610,7 +11684,7 @@ fn rewind_if_finished(&mut self, deck: Deck) {
 
 Lance la platine cible et le fondu du crossfader vers elle.
 
-`app/src-tauri/src/controller/decks.rs` ligne 193
+`app/src-tauri/src/controller/decks.rs` ligne 197
 
 ```rust
 pub(super) fn crossfade_to(&mut self, to: Deck) {
@@ -11630,7 +11704,7 @@ pub(super) fn crossfade_to(&mut self, to: Deck) {
 
 Fait le fondu si la platine cible a un titre, sinon charge le suivant de la playlist puis fait le fondu.
 
-`app/src-tauri/src/controller/decks.rs` ligne 206
+`app/src-tauri/src/controller/decks.rs` ligne 210
 
 ```rust
 pub(super) fn fade_or_fetch(&mut self, to: Deck) {
@@ -11652,7 +11726,7 @@ pub(super) fn fade_or_fetch(&mut self, to: Deck) {
 
 Sur une platine en lecture : fondu vers l'autre. Sur une platine arrêtée : charge le titre suivant.
 
-`app/src-tauri/src/controller/decks.rs` ligne 222
+`app/src-tauri/src/controller/decks.rs` ligne 226
 
 ```rust
 pub(super) fn next(&mut self, deck: Deck) {
@@ -11674,7 +11748,7 @@ pub(super) fn next(&mut self, deck: Deck) {
 
 Remet en tête de la file À suivre un titre chargé mais jamais lu qu'on remplace.
 
-`app/src-tauri/src/controller/decks.rs` ligne 238
+`app/src-tauri/src/controller/decks.rs` ligne 242
 
 ```rust
 pub(super) fn return_cued(&mut self, deck: Deck) {
@@ -11693,7 +11767,7 @@ pub(super) fn return_cued(&mut self, deck: Deck) {
 
 Garde les deux platines garnies : démarre la première, prépare la suivante.
 
-`app/src-tauri/src/controller/decks.rs` ligne 250
+`app/src-tauri/src/controller/decks.rs` ligne 254
 
 ```rust
 pub(super) fn fill_automix(&mut self) {
@@ -11715,7 +11789,7 @@ pub(super) fn fill_automix(&mut self) {
 
 Charge une entrée sur une platine, sauf si celle-ci est à l'antenne ou le fichier illisible.
 
-`app/src-tauri/src/controller/decks.rs` ligne 277
+`app/src-tauri/src/controller/decks.rs` ligne 281
 
 ```rust
 pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
@@ -11737,7 +11811,7 @@ pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
 
 Lance une platine prête.
 
-`app/src-tauri/src/controller/decks.rs` ligne 302
+`app/src-tauri/src/controller/decks.rs` ligne 306
 
 ```rust
 pub(super) fn play(&mut self, deck: Deck) {
@@ -11752,7 +11826,7 @@ pub(super) fn play(&mut self, deck: Deck) {
 
 Arrête une platine et la remet au début.
 
-`app/src-tauri/src/controller/decks.rs` ligne 310
+`app/src-tauri/src/controller/decks.rs` ligne 314
 
 ```rust
 pub(super) fn stop(&mut self, deck: Deck) {
@@ -11765,7 +11839,7 @@ pub(super) fn stop(&mut self, deck: Deck) {
 
 Vide une platine qui n'est pas en lecture.
 
-`app/src-tauri/src/controller/decks.rs` ligne 316
+`app/src-tauri/src/controller/decks.rs` ligne 320
 
 ```rust
 pub(super) fn eject(&mut self, deck: Deck) {
@@ -11781,7 +11855,7 @@ pub(super) fn eject(&mut self, deck: Deck) {
 
 Place la lecture à une fraction du titre.
 
-`app/src-tauri/src/controller/decks.rs` ligne 325
+`app/src-tauri/src/controller/decks.rs` ligne 329
 
 ```rust
 pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
@@ -11803,7 +11877,7 @@ pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
 
 Transmet l'activation et la durée de fondu au mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 340
+`app/src-tauri/src/controller/decks.rs` ligne 344
 
 ```rust
 pub(super) fn send_automix(&self) {
@@ -11818,7 +11892,7 @@ pub(super) fn send_automix(&self) {
 
 Convertit trames en secondes pour l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 348
+`app/src-tauri/src/controller/decks.rs` ligne 352
 
 ```rust
 fn deck_view(&self, i: usize) -> DeckView {
@@ -11840,7 +11914,7 @@ fn deck_view(&self, i: usize) -> DeckView {
 
 Envoie la vue d'état à l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 364
+`app/src-tauri/src/controller/decks.rs` ligne 380
 
 ```rust
 pub(super) fn emit_state(&self) {
@@ -12844,7 +12918,7 @@ pub(super) fn finish_play(&mut self, id: i64, duration: f64) {
 
 Nom, fichier, durée, prêt, en erreur ou en cours de lecture.
 
-`app/src-tauri/src/controller/views.rs` ligne 222
+`app/src-tauri/src/controller/views.rs` ligne 224
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -12863,7 +12937,7 @@ pub struct JingleView {
 
 Jingles du dossier, dossier choisi et lecture en cours du dossier.
 
-`app/src-tauri/src/controller/views.rs` ligne 234
+`app/src-tauri/src/controller/views.rs` ligne 236
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -13286,7 +13360,7 @@ pub(super) fn emit_library(&self) {
 
 Identifiant, nom, couleur de la grille ou de l'émission de l'heure, et s'il s'agit d'une émission.
 
-`app/src-tauri/src/controller/views.rs` ligne 136
+`app/src-tauri/src/controller/views.rs` ligne 138
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -13302,7 +13376,7 @@ pub struct ClockView {
 
 Dossiers, nombre de titres, scan en cours et titres lus.
 
-`app/src-tauri/src/controller/views.rs` ligne 145
+`app/src-tauri/src/controller/views.rs` ligne 147
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -13378,7 +13452,7 @@ pub(super) fn dedupe(&mut self) {
 
 Liste compacte (id, motif) des entrées bloquées par les règles de rotation.
 
-`app/src-tauri/src/controller/views.rs` ligne 130
+`app/src-tauri/src/controller/views.rs` ligne 132
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -14047,7 +14121,7 @@ pub(super) fn chat_broadcast(&mut self, text: &str) {
 
 Applique le volume de chaque platine en dB (de -60, coupé, à +6) quand il change, à la reprise des réglages comme pendant un glissement du curseur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 573
+`app/src-tauri/src/controller/mod.rs` ligne 577
 
 ```rust
 fn apply_deck_gains(&mut self, gains: [f32; 2]) {
@@ -14079,7 +14153,7 @@ const DECK_GAIN_MIN_DB: f32 = -60.0;
 
 Texte affiché sous la platine : codec · bits · kHz · kbps · mono/stéréo.
 
-`app/src-tauri/src/controller/decks.rs` ligne 418
+`app/src-tauri/src/controller/decks.rs` ligne 434
 
 ```rust
 pub fn format_label(f: &AudioFormat) -> String {
@@ -14101,7 +14175,7 @@ pub fn format_label(f: &AudioFormat) -> String {
 
 Borne le pitch à ±16 %, l'arrondit au dixième et envoie la vitesse au mixeur s'il a changé.
 
-`app/src-tauri/src/controller/mod.rs` ligne 603
+`app/src-tauri/src/controller/mod.rs` ligne 607
 
 ```rust
 fn set_pitch(&mut self, deck: Deck, percent: f32) {
@@ -14149,7 +14223,7 @@ fn cue_device(config: &AppConfig) -> Option<String> {
 
 Platines en CUE, sortie casque ouverte et erreur éventuelle.
 
-`app/src-tauri/src/controller/views.rs` ligne 114
+`app/src-tauri/src/controller/views.rs` ligne 116
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -14164,7 +14238,7 @@ pub struct CueView {
 
 Diffusion en cours, micro ouvert ou platine en lecture ; aucune sinon.
 
-`app/src-tauri/src/controller/mod.rs` ligne 590
+`app/src-tauri/src/controller/mod.rs` ligne 594
 
 ```rust
 pub(super) fn busy_reason(&self) -> Option<String> {
@@ -14449,7 +14523,7 @@ pub const AIR_TRANSMITTER: &str = "émetteur";
 
 Sortie ouverte ou erreur, pour les réglages.
 
-`app/src-tauri/src/controller/views.rs` ligne 122
+`app/src-tauri/src/controller/views.rs` ligne 124
 
 ```rust
 #[derive(Debug, Clone, Serialize, Default)]
@@ -14822,7 +14896,7 @@ const STATE_LABEL = {
 
 Titre, temps, progression, zone de fondu et boutons disponibles.
 
-`app/ui/js/decks.js` ligne 120
+`app/ui/js/decks.js` ligne 178
 
 ```js
 function renderDeck(id, d) {
@@ -14844,7 +14918,7 @@ function renderDeck(id, d) {
 
 Vumètres L/R avec retombée, réduction du traitement et témoin CLIP.
 
-`app/ui/js/decks.js` ligne 155
+`app/ui/js/decks.js` ligne 222
 
 ```js
 function renderMeters(st) {
@@ -14865,7 +14939,7 @@ function renderMeters(st) {
 
 Platines, ON AIR, crossfader, auto-mix, vumètres, sortie audio, micro et pads.
 
-`app/ui/js/decks.js` ligne 169
+`app/ui/js/decks.js` ligne 236
 
 ```js
 
@@ -14875,7 +14949,7 @@ Platines, ON AIR, crossfader, auto-mix, vumètres, sortie audio, micro et pads.
 
 Platine à utiliser pour un double-clic dans la playlist.
 
-`app/ui/js/decks.js` ligne 208
+`app/ui/js/decks.js` ligne 275
 
 ```js
 export function freeDeck() {
@@ -16231,7 +16305,7 @@ async function save() {
 
 Affiche le nom et la couleur de la grille ou de l'émission (précédée de ▶) de l'heure à côté du titre MIX.
 
-`app/ui/js/decks.js` ligne 170
+`app/ui/js/decks.js` ligne 237
 
 ```js
 function renderClock(clock) {
@@ -17044,7 +17118,7 @@ function saveDeckGains() {
 
 Identifiant de pochette affiché et URL blob en cours, par platine.
 
-`app/ui/js/decks.js` ligne 67
+`app/ui/js/decks.js` ligne 125
 
 ```js
 const coverShown = { A: undefined, B: undefined };
@@ -17054,7 +17128,7 @@ const coverShown = { A: undefined, B: undefined };
 
 Ne redemande la pochette que si son identifiant change ; libère l'ancienne URL blob.
 
-`app/ui/js/decks.js` ligne 71
+`app/ui/js/decks.js` ligne 129
 
 ```js
 function renderCover(id, el, d) {
@@ -17076,7 +17150,7 @@ function renderCover(id, el, d) {
 
 Clic sur la vignette : pochette en grand ; clic ou Échap pour fermer.
 
-`app/ui/js/decks.js` ligne 97
+`app/ui/js/decks.js` ligne 155
 
 ```js
 function zoomCover(id) {
@@ -17124,7 +17198,7 @@ function renderPitch(id, el, st) {
 
 Glisser envoie le pitch ; double-clic sur le curseur ou clic sur la valeur le remet à 0 %.
 
-`app/ui/js/decks.js` ligne 246
+`app/ui/js/decks.js` ligne 313
 
 ```js
 const pitch = $(".pitch", el);
@@ -18383,6 +18457,60 @@ Remplit la liste des sorties (hors principale et casque) et affiche l'état de l
 const af2 = $("#audio-form").elements;
 ```
 
+### [UI-221] Onde en cache
+
+Crêtes déjà reçues par platine, avec la clé du chargement pour ne les redemander qu'au changement de titre.
+
+`app/ui/js/decks.js` ligne 67
+
+```js
+const wave = { A: { key: undefined, peaks: null, tries: 0 }, B: { key: undefined, peaks: null, tries: 0 } };
+```
+
+### [UI-222] Chargement de l'onde
+
+Demande les crêtes quand la vue annonce une onde prête ; si la réponse est vide, la redemande au rendu suivant.
+
+`app/ui/js/decks.js` ligne 70
+
+```js
+function loadWave(id, el, d) {
+  const w = wave[id];
+  const key = d.wave ?? null;
+  if (w.key === key) return;
+  w.key = key;
+  w.peaks = null;
+  $(".progress", el).classList.remove("has-wave");
+  if (key === null) return;
+  invoke("deck_wave", { deck: id })
+    .then((buf) => {
+      if (w.key !== key) return;
+      const peaks = new Uint8Array(buf);
+…
+```
+
+### [UI-223] Dessin de l'onde
+
+Dessine les crêtes en barres symétriques, partie jouée à la couleur de la platine, reste estompé, à la densité de l'écran.
+
+`app/ui/js/decks.js` ligne 94
+
+```js
+function drawWave(id, el, ratio) {
+  const peaks = wave[id].peaks;
+  if (!peaks) return;
+  const cv = $(".wave", el);
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+  const h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w) cv.width = w;
+  if (cv.height !== h) cv.height = h;
+  const ctx = cv.getContext("2d");
+  const css = getComputedStyle(el);
+  const played = css.getPropertyValue("--deck-color").trim() || "#888";
+…
+```
+
 
 ## STY
 
@@ -18483,7 +18611,7 @@ Cadres, effet Rainbow, temps, barre de progression et zone de fondu.
 
 Crossfader, fondu, préréglage antenne, vumètres et témoin CLIP.
 
-`app/ui/style.css` ligne 326
+`app/ui/style.css` ligne 339
 
 ```css
 .mixer {
@@ -18501,7 +18629,7 @@ Crossfader, fondu, préréglage antenne, vumètres et témoin CLIP.
 
 Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique.
 
-`app/ui/style.css` ligne 378
+`app/ui/style.css` ligne 391
 
 ```css
 .panel.drop-target { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -18511,7 +18639,7 @@ Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique
 
 Étiquette qui suit le pointeur et curseur pendant le glisser.
 
-`app/ui/style.css` ligne 488
+`app/ui/style.css` ligne 501
 
 ```css
 .drag-ghost {
@@ -18533,7 +18661,7 @@ Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique
 
 Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
-`app/ui/style.css` ligne 507
+`app/ui/style.css` ligne 520
 
 ```css
 .fx { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -18543,7 +18671,7 @@ Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
 VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
-`app/ui/style.css` ligne 525
+`app/ui/style.css` ligne 538
 
 ```css
 .vfx-main { display: grid; grid-template-columns: 78px 1fr 60px; gap: 8px; height: 48px; }
@@ -18553,7 +18681,7 @@ VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
 Grille de pads, état de lecture et menu de pad.
 
-`app/ui/style.css` ligne 564
+`app/ui/style.css` ligne 577
 
 ```css
 .soundfx { flex: 1 0 196px; min-height: 196px; overflow: hidden; }
@@ -18563,7 +18691,7 @@ Grille de pads, état de lecture et menu de pad.
 
 Boutons matériels, scènes et sources audio.
 
-`app/ui/style.css` ligne 606
+`app/ui/style.css` ligne 619
 
 ```css
 .obs-status { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -18573,7 +18701,7 @@ Boutons matériels, scènes et sources audio.
 
 Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À propos.
 
-`app/ui/style.css` ligne 634
+`app/ui/style.css` ligne 647
 
 ```css
 .about-head { display: flex; flex-direction: column; gap: 4px; }
@@ -18583,7 +18711,7 @@ Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À pro
 
 Pile des notifications et notification de mise à jour.
 
-`app/ui/style.css` ligne 830
+`app/ui/style.css` ligne 843
 
 ```css
 .toasts { position: fixed; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -18593,7 +18721,7 @@ Pile des notifications et notification de mise à jour.
 
 Sortie audio et résumé de la diffusion.
 
-`app/ui/style.css` ligne 849
+`app/ui/style.css` ligne 862
 
 ```css
 .statusbar {
@@ -18611,7 +18739,7 @@ Sortie audio et résumé de la diffusion.
 
 Masque un élément quel que soit son style.
 
-`app/ui/style.css` ligne 886
+`app/ui/style.css` ligne 899
 
 ```css
 .hidden { display: none !important; }
@@ -18621,7 +18749,7 @@ Masque un élément quel que soit son style.
 
 Image de fond assombrie sous la page ; barre du haut, platines, mix, groupes de panneaux et menus translucides qui floutent ce qui est derrière eux (backdrop-filter).
 
-`app/ui/style.css` ligne 860
+`app/ui/style.css` ligne 873
 
 ```css
 html.glass body {
@@ -18635,7 +18763,7 @@ html.glass body {
 
 Mise en page de l'onglet dans les Réglages : liste des serveurs, en-tête, tuiles, graphique, tableaux, formulaires, journal et barre d'enregistrement.
 
-`app/ui/style.css` ligne 739
+`app/ui/style.css` ligne 752
 
 ```css
 .tab-page.ice-tab { padding: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); overflow: hidden; }
@@ -18655,7 +18783,7 @@ Bouton « + » accolé à DIFFUSER et panneau de détail des sorties.
 
 Pastille de messages non lus, état, messages, plateformes, badges, dons, annonces, champ d'envoi et cartes de demandes.
 
-`app/ui/style.css` ligne 393
+`app/ui/style.css` ligne 406
 
 ```css
 .tab-badge { margin-left: 6px; min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0; line-height: 16px; display: inline-block; text-align: center; }
@@ -18665,7 +18793,7 @@ Pastille de messages non lus, état, messages, plateformes, badges, dons, annonc
 
 Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, valeur et VU-mètre fin.
 
-`app/ui/style.css` ligne 303
+`app/ui/style.css` ligne 316
 
 ```css
 .deck-level { display: grid; grid-template-columns: auto minmax(60px, 1fr) 62px minmax(80px, 1.2fr); align-items: center; gap: 8px; margin-top: 10px; }
@@ -18675,7 +18803,7 @@ Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, 
 
 Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrandissement plein écran.
 
-`app/ui/style.css` ligne 889
+`app/ui/style.css` ligne 902
 
 ```css
 .deck-id { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -18685,7 +18813,7 @@ Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrand
 
 Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitch n'est pas à 0 %.
 
-`app/ui/style.css` ligne 928
+`app/ui/style.css` ligne 941
 
 ```css
 .deck-pitch { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 210px; }
@@ -18695,7 +18823,7 @@ Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitc
 
 Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
-`app/ui/style.css` ligne 946
+`app/ui/style.css` ligne 959
 
 ```css
 .deck-head .cue-btn {
@@ -18717,7 +18845,7 @@ Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
 Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et menu de disposition.
 
-`app/ui/style.css` ligne 967
+`app/ui/style.css` ligne 980
 
 ```css
 .dock { display: flex; min-height: 0; min-width: 0; }
@@ -18727,7 +18855,7 @@ Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et
 
 Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
-`app/ui/style.css` ligne 1008
+`app/ui/style.css` ligne 1021
 
 ```css
 .pg-body > .panel { container-type: inline-size; }
@@ -18737,7 +18865,7 @@ Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
 Repère du premier titre de la file À suivre.
 
-`app/ui/style.css` ligne 1027
+`app/ui/style.css` ligne 1040
 
 ```css
 #qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
@@ -18747,7 +18875,7 @@ Repère du premier titre de la file À suivre.
 
 Sections, lignes action / touche / global / effacer, touche en cours de capture, encadré d'avertissement.
 
-`app/ui/style.css` ligne 1033
+`app/ui/style.css` ligne 1046
 
 ```css
 .sc-list { display: flex; flex-direction: column; gap: 4px; }
@@ -18757,7 +18885,7 @@ Sections, lignes action / touche / global / effacer, touche en cours de capture,
 
 Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et maintenu sur les pads, curseurs désactivés.
 
-`app/ui/style.css` ligne 1045
+`app/ui/style.css` ligne 1058
 
 ```css
 .vfx-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -18767,7 +18895,7 @@ Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et 
 
 Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, survol, groupes, verre dépoli en mode glassmorphisme.
 
-`app/ui/style.css` ligne 1063
+`app/ui/style.css` ligne 1076
 
 ```css
 .select-menu { position: fixed; z-index: 300; max-width: min(420px, 90vw); overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); outline: none; }
@@ -18777,7 +18905,7 @@ Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, su
 
 Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne ou erreur.
 
-`app/ui/style.css` ligne 1073
+`app/ui/style.css` ligne 1086
 
 ```css
 .antenna-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
@@ -18787,10 +18915,20 @@ Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne o
 
 Colonnes de la liste des liaisons MIDI.
 
-`app/ui/style.css` ligne 1081
+`app/ui/style.css` ligne 1094
 
 ```css
 .midi-row { grid-template-columns: minmax(0, 1fr) 170px 96px 34px; }
+```
+
+### [STY-33] Style de l'onde
+
+Canevas plein cadre, repli sur le remplissage sans onde, repère de fin audible en pointillé, bord pointillé de la zone de fondu.
+
+`app/ui/style.css` ligne 303
+
+```css
+.progress .wave { position: absolute; inset: 0; width: 100%; height: 100%; }
 ```
 
 
@@ -18844,7 +18982,7 @@ Titre, temps, progression et commandes de la platine A.
 
 Crossfader, fondu, auto-mix, préréglage antenne et vumètres.
 
-`app/ui/index.html` ligne 125
+`app/ui/index.html` ligne 128
 
 ```html
 <section class="mixer">
@@ -18859,7 +18997,7 @@ Crossfader, fondu, auto-mix, préréglage antenne et vumètres.
 
 Titre, temps, progression et commandes de la platine B.
 
-`app/ui/index.html` ligne 151
+`app/ui/index.html` ligne 154
 
 ```html
 <article class="deck" data-deck="B">
@@ -18871,7 +19009,7 @@ Titre, temps, progression et commandes de la platine B.
 
 Outils (ajout, mélange, M3U, vider), en-tête et lignes de la playlist, aide quand elle est vide.
 
-`app/ui/index.html` ligne 210
+`app/ui/index.html` ligne 216
 
 ```html
 <section class="panel playlist" id="playlist" data-panel="playlist" data-title="Playlist">
@@ -18886,7 +19024,7 @@ Outils (ajout, mélange, M3U, vider), en-tête et lignes de la playlist, aide qu
 
 Préréglage de voix, VERROU, PARLER, ducking, curseurs et égaliseur.
 
-`app/ui/index.html` ligne 295
+`app/ui/index.html` ligne 301
 
 ```html
 <section class="panel fx voicefx" id="voicefx" data-panel="voicefx" data-title="Voice FX" data-selfhead>
@@ -18901,7 +19039,7 @@ Préréglage de voix, VERROU, PARLER, ducking, curseurs et égaliseur.
 
 Pads et panneau de pilotage d'OBS.
 
-`app/ui/index.html` ligne 348
+`app/ui/index.html` ligne 354
 
 ```html
 <section class="panel fx soundfx" id="soundfx" data-panel="soundfx" data-title="Sound FX" data-selfhead>
@@ -18916,7 +19054,7 @@ Pads et panneau de pilotage d'OBS.
 
 Renommer, choisir un son, vider.
 
-`app/ui/index.html` ligne 400
+`app/ui/index.html` ligne 406
 
 ```html
 <div id="pad-menu" class="pad-menu hidden">
@@ -18930,7 +19068,7 @@ Renommer, choisir un son, vider.
 
 Sortie audio et résumé de diffusion.
 
-`app/ui/index.html` ligne 451
+`app/ui/index.html` ligne 457
 
 ```html
 <footer class="statusbar">
@@ -18943,7 +19081,7 @@ Sortie audio et résumé de diffusion.
 
 Fenêtre des réglages et ses onglets.
 
-`app/ui/index.html` ligne 462
+`app/ui/index.html` ligne 468
 
 ```html
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true">
@@ -18958,7 +19096,7 @@ Fenêtre des réglages et ses onglets.
 
 Liste et formulaire des sorties Icecast / Shoutcast.
 
-`app/ui/index.html` ligne 484
+`app/ui/index.html` ligne 490
 
 ```html
 <section class="tab-page" data-page="cast">
@@ -18973,7 +19111,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 545
+`app/ui/index.html` ligne 551
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -18986,7 +19124,7 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 608
+`app/ui/index.html` ligne 614
 
 ```html
 <section class="tab-page hidden" data-page="automation">
@@ -19001,7 +19139,7 @@ Règles de séparation et conservation de l'historique.
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 642
+`app/ui/index.html` ligne 648
 
 ```html
 
@@ -19011,7 +19149,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 929
+`app/ui/index.html` ligne 935
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -19026,7 +19164,7 @@ Version, mises à jour et diagnostic.
 
 Dossier, relecture, volume, arrêt et grille des jingles.
 
-`app/ui/index.html` ligne 355
+`app/ui/index.html` ligne 361
 
 ```html
 <div class="fx-head" data-fxpage="jingles" hidden>
@@ -19041,7 +19179,7 @@ Dossier, relecture, volume, arrêt et grille des jingles.
 
 Tout, Morceaux, Jingles, Pubs.
 
-`app/ui/index.html` ligne 253
+`app/ui/index.html` ligne 259
 
 ```html
 <div class="hfilters">
@@ -19056,7 +19194,7 @@ Tout, Morceaux, Jingles, Pubs.
 
 Catégorie et période de l'export CSV de l'historique.
 
-`app/ui/index.html` ligne 427
+`app/ui/index.html` ligne 433
 
 ```html
 <div id="export-menu" class="pad-menu export-menu hidden">
@@ -19071,7 +19209,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 627
+`app/ui/index.html` ligne 633
 
 ```html
 <form class="form" id="categories-form">
@@ -19086,7 +19224,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 871
+`app/ui/index.html` ligne 877
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -19101,7 +19239,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 760
+`app/ui/index.html` ligne 766
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -19116,7 +19254,7 @@ Bibliothèque, catégories, grilles et planning de la semaine.
 
 Actions de mélange et de nettoyage de la playlist.
 
-`app/ui/index.html` ligne 444
+`app/ui/index.html` ligne 450
 
 ```html
 <div id="shuffle-menu" class="pad-menu shuffle-menu hidden">
@@ -19130,7 +19268,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 839
+`app/ui/index.html` ligne 845
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -19145,7 +19283,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Égaliseur micro et temps du ducking ; repliés sur une même ligne, une section ouverte prend toute la largeur.
 
-`app/ui/index.html` ligne 314
+`app/ui/index.html` ligne 320
 
 ```html
 <div class="vfx-more">
@@ -19160,7 +19298,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 958
+`app/ui/index.html` ligne 964
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -19175,7 +19313,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 966
+`app/ui/index.html` ligne 972
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -19190,7 +19328,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 979
+`app/ui/index.html` ligne 985
 
 ```html
 <header class="ice-head">
@@ -19205,7 +19343,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 1001
+`app/ui/index.html` ligne 1007
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -19220,7 +19358,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1028
+`app/ui/index.html` ligne 1034
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -19235,7 +19373,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1093
+`app/ui/index.html` ligne 1099
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -19250,7 +19388,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1144
+`app/ui/index.html` ligne 1150
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -19265,7 +19403,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1161
+`app/ui/index.html` ligne 1167
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -19280,7 +19418,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1174
+`app/ui/index.html` ligne 1180
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -19295,7 +19433,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1226
+`app/ui/index.html` ligne 1232
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -19310,7 +19448,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1254
+`app/ui/index.html` ligne 1260
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -19320,7 +19458,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1241
+`app/ui/index.html` ligne 1247
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -19335,7 +19473,7 @@ Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et bo
 
 Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'historique.
 
-`app/ui/index.html` ligne 279
+`app/ui/index.html` ligne 285
 
 ```html
 <div class="chat-page">
@@ -19350,7 +19488,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 571
+`app/ui/index.html` ligne 577
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -19365,7 +19503,7 @@ Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifi
 
 Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine A.
 
-`app/ui/index.html` ligne 112
+`app/ui/index.html` ligne 115
 
 ```html
 <div class="deck-level">
@@ -19380,7 +19518,7 @@ Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine A.
 
 Curseur VOL, valeur en dB et VU-mètre gauche/droite de la platine B.
 
-`app/ui/index.html` ligne 190
+`app/ui/index.html` ligne 196
 
 ```html
 <div class="deck-level">
@@ -19410,7 +19548,7 @@ Pochette, titre, artiste et format du titre chargé sur la platine A.
 
 Pochette, titre, artiste et format du titre chargé sur la platine B.
 
-`app/ui/index.html` ligne 159
+`app/ui/index.html` ligne 162
 
 ```html
 <div class="deck-id">
@@ -19425,7 +19563,7 @@ Pochette, titre, artiste et format du titre chargé sur la platine B.
 
 Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
-`app/ui/index.html` ligne 105
+`app/ui/index.html` ligne 108
 
 ```html
   <div class="deck-pitch" title="Pitch : accélère ou ralentit le titre (vitesse et tonalité ensemble, comme une platine vinyle). Double-clic ou clic sur la valeur : 0 %">
@@ -19440,7 +19578,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
-`app/ui/index.html` ligne 183
+`app/ui/index.html` ligne 189
 
 ```html
   <div class="deck-pitch" title="Pitch : accélère ou ralentit le titre (vitesse et tonalité ensemble, comme une platine vinyle). Double-clic ou clic sur la valeur : 0 %">
@@ -19455,7 +19593,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 729
+`app/ui/index.html` ligne 735
 
 ```html
 <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -19479,7 +19617,7 @@ Bouton de pré-écoute de la platine A.
 
 Bouton de pré-écoute de la platine B.
 
-`app/ui/index.html` ligne 155
+`app/ui/index.html` ligne 158
 
 ```html
   <button type="button" class="cue-btn" title="Pré-écoute (CUE) de la platine B : l'entendre au casque sans l'envoyer à l'antenne"><svg class="ico"><use href="#i-cue"/></svg>CUE</button>
@@ -19491,7 +19629,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 938
+`app/ui/index.html` ligne 944
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -19506,7 +19644,7 @@ Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (
 
 Partie basse de l'écran où les panneaux sont rangés en colonnes et en onglets selon le bureau.
 
-`app/ui/index.html` ligne 204
+`app/ui/index.html` ligne 210
 
 ```html
   <section class="bottom dock" id="dock"></section>
@@ -19517,7 +19655,7 @@ Partie basse de l'écran où les panneaux sont rangés en colonnes et en onglets
 
 Panneaux pas encore placés ou masqués sur le bureau en cours.
 
-`app/ui/index.html` ligne 208
+`app/ui/index.html` ligne 214
 
 ```html
 <div id="panel-park" hidden>
@@ -19527,7 +19665,7 @@ Panneaux pas encore placés ou masqués sur le bureau en cours.
 
 File des titres qui passent avant la playlist : outils, en-tête, lignes, aide quand elle est vide.
 
-`app/ui/index.html` ligne 232
+`app/ui/index.html` ligne 238
 
 ```html
 <section class="panel queue" id="queue" data-panel="queue" data-title="À suivre">
@@ -19542,7 +19680,7 @@ File des titres qui passent avant la playlist : outils, en-tête, lignes, aide q
 
 Filtres, export, effacement et lignes de l'historique de diffusion.
 
-`app/ui/index.html` ligne 249
+`app/ui/index.html` ligne 255
 
 ```html
 <section class="panel history" id="history" data-panel="history" data-title="Historique">
@@ -19554,7 +19692,7 @@ Filtres, export, effacement et lignes de l'historique de diffusion.
 
 État de la connexion, réglages, messages, saisie et demandes des viewers ; pastille des messages non lus.
 
-`app/ui/index.html` ligne 270
+`app/ui/index.html` ligne 276
 
 ```html
 <section class="panel chat" id="chat" data-panel="chat" data-title="Chat" data-badge="chat-unread">
@@ -19584,7 +19722,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1257
+`app/ui/index.html` ligne 1263
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -19599,7 +19737,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 896
+`app/ui/index.html` ligne 902
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -19614,7 +19752,7 @@ Explications, avertissements, liste des raccourcis et retour aux raccourcis d'or
 
 Repli « Porte et compresseur » des effets de voix : case réglage automatique, seuil de porte, dose de compression, enregistrement et suppression d'un preset perso.
 
-`app/ui/index.html` ligne 325
+`app/ui/index.html` ligne 331
 
 ```html
 <details class="eq">
@@ -19629,7 +19767,7 @@ Repli « Porte et compresseur » des effets de voix : case réglage automatique,
 
 Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleur.
 
-`app/ui/index.html` ligne 406
+`app/ui/index.html` ligne 412
 
 ```html
 <div class="menu-title">Lecture</div>
@@ -19644,7 +19782,7 @@ Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleu
 
 Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio.
 
-`app/ui/index.html` ligne 739
+`app/ui/index.html` ligne 745
 
 ```html
 <div class="grid2">
@@ -19659,7 +19797,7 @@ Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les régl
 
 Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
-`app/ui/index.html` ligne 550
+`app/ui/index.html` ligne 556
 
 ```html
 <label class="span2">Logiciel
@@ -19674,7 +19812,7 @@ Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
 Alarme de silence et codeur RDS dans la barre d'état.
 
-`app/ui/index.html` ligne 456
+`app/ui/index.html` ligne 462
 
 ```html
   <span id="antenna-silence" class="antenna-pill hidden"></span>
@@ -19687,7 +19825,7 @@ Alarme de silence et codeur RDS dans la barre d'état.
 
 Alarme de silence et codeur RDS dans les réglages.
 
-`app/ui/index.html` ligne 643
+`app/ui/index.html` ligne 649
 
 ```html
 <section class="tab-page hidden" data-page="antenna">
@@ -19702,7 +19840,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 908
+`app/ui/index.html` ligne 914
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -19717,7 +19855,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1189
+`app/ui/index.html` ligne 1195
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -19732,7 +19870,7 @@ Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, s
 
 Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
-`app/ui/index.html` ligne 690
+`app/ui/index.html` ligne 696
 
 ```html
 <div class="form-section">Sortie émetteur</div>
@@ -19747,7 +19885,7 @@ Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
 Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
 
-`app/ui/index.html` ligne 509
+`app/ui/index.html` ligne 515
 
 ```html
 <label>Format
@@ -19762,12 +19900,42 @@ Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
 
 Choix de la sortie dédiée à OBS ou LENS dans les réglages audio, avec son état.
 
-`app/ui/index.html` ligne 733
+`app/ui/index.html` ligne 739
 
 ```html
   <label class="span2">Son antenne vers OBS / LENS
     <select name="obs_device"></select>
   </label>
   <p class="muted span2"><span id="obs-out-status"></span> Envoie le son antenne traité (micro compris, sans pré-écoute) sur une sortie dédiée : dans OBS ou LENS, ajoutez la capture de cette sortie comme source audio, et coupez la capture du bureau pour ne pas entendre BLAST deux fois. Sous Windows, installez un câble audio virtuel (VB-CABLE par exemple) : choisissez « CABLE Input » ici et capturez « CABLE Output » dans OBS.</p>
+</div>
+```
+
+### [HTM-69] Onde platine A
+
+Barre de progression de la platine A : canevas de l'onde, zone de fondu, remplissage de repli et repère de fin audible.
+
+`app/ui/index.html` ligne 95
+
+```html
+<div class="progress" title="Cliquer pour se déplacer dans le titre">
+  <canvas class="wave"></canvas>
+  <div class="fade-zone"></div>
+  <div class="fill"></div>
+  <div class="end-mark" title="Fin audible"></div>
+</div>
+```
+
+### [HTM-70] Onde platine B
+
+Même barre que HTM-69 pour la platine B.
+
+`app/ui/index.html` ligne 176
+
+```html
+<div class="progress" title="Cliquer pour se déplacer dans le titre">
+  <canvas class="wave"></canvas>
+  <div class="fade-zone"></div>
+  <div class="fill"></div>
+  <div class="end-mark" title="Fin audible"></div>
 </div>
 ```

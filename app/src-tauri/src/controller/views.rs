@@ -109,6 +109,8 @@ pub struct DeckView {
     pub path: Option<PathBuf>,
     pub format: Option<String>,
     pub cover: Option<u64>,
+    pub wave: Option<u64>,
+    pub end: Option<f64>,
 }
 
 // [CTL-194]

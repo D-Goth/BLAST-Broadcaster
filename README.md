@@ -20,7 +20,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 ✅ disponible · ⏳ prévu
 
 **Antenne**
-- ✅ Deux platines avec pochette, format du fichier, pitch, pré-écoute (CUE), volume et VU-mètre propres, crossfade automatique ou manuel, auto-mix, bouton Suivant
+- ✅ Deux platines avec pochette, forme d'onde (partie jouée colorée, clic pour se déplacer, zone de fondu et fin audible), format du fichier, pitch, pré-écoute (CUE), volume et VU-mètre propres, crossfade automatique ou manuel, auto-mix, bouton Suivant
 - ✅ Playlist de plusieurs dizaines de milliers de titres, mélange (avec espacement des artistes), retrait des doublons, enregistrement et ouverture en M3U, reprise automatique après un plantage
 - ✅ Grilles horaires (clockwheels) : catégories, grilles, émissions M3U, planning de la semaine, tirage pondéré
 - ✅ Règles de séparation artiste / titre, historique typé (morceaux, jingles, pubs) exportable

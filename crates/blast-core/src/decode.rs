@@ -26,6 +26,27 @@ pub struct Track {
     pub cover: Option<Arc<Cover>>,
     pub cue_out: Option<usize>,
     pub stream: Option<Arc<crate::stream::StreamOwner>>,
+    pub peaks: Vec<u8>,
+}
+
+// [DEC-23]
+pub const WAVE_BINS: usize = 800;
+
+// [DEC-24]
+pub fn peaks(samples: &[f32], bins: usize) -> Vec<u8> {
+    let frames = samples.len() / 2;
+    if frames == 0 || bins == 0 {
+        return Vec::new();
+    }
+    let mut out = vec![0u8; bins];
+    for (i, f) in samples.chunks_exact(2).enumerate() {
+        let b = i * bins / frames;
+        let v = (f[0].abs().max(f[1].abs()).min(1.0) * 255.0) as u8;
+        if v > out[b] {
+            out[b] = v;
+        }
+    }
+    out
 }
 
 // [DEC-14]
@@ -78,6 +99,21 @@ impl Track {
 
     pub fn is_streamed(&self) -> bool {
         self.stream.is_some()
+    }
+
+    pub fn has_waveform(&self) -> bool {
+        match &self.stream {
+            Some(s) => s.pcm.analysed(),
+            None => !self.peaks.is_empty(),
+        }
+    }
+
+    // [DEC-25]
+    pub fn waveform(&self) -> Option<Vec<u8>> {
+        match &self.stream {
+            Some(s) => s.pcm.peaks(),
+            None => (!self.peaks.is_empty()).then(|| self.peaks.clone()),
+        }
     }
 
     pub fn duration_secs(&self) -> f64 {
@@ -536,6 +572,7 @@ fn finish_track(
         samples
     };
     let cue_out = Some(crate::stream::audible_end(&samples));
+    let peaks = peaks(&samples, WAVE_BINS);
     Ok(Track {
         source: path.to_path_buf(),
         samples,
@@ -547,6 +584,7 @@ fn finish_track(
         cover,
         cue_out,
         stream: None,
+        peaks,
     })
 }
 
@@ -610,5 +648,21 @@ pub fn load_track(
         cover: cover.or_else(|| folder_cover(path)).map(Arc::new),
         cue_out: None,
         stream: Some(s.owner),
+        peaks: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn peaks_keep_the_loudest_sample_of_each_bin() {
+        let mut s = vec![0.0f32; 400];
+        s[10] = 0.5;
+        s[399] = -1.0;
+        let p = peaks(&s, 4);
+        assert_eq!(p, vec![127, 0, 0, 255]);
+        assert!(peaks(&[], 4).is_empty());
+    }
 }

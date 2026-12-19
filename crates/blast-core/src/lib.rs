@@ -8,7 +8,7 @@ pub mod stream;
 pub mod engine;
 
 pub use decode::{
-    decode_file, folder_cover, is_audio_path, load_track, probe_file, AudioFormat, Cover,
+    decode_file, folder_cover, is_audio_path, load_track, peaks, probe_file, AudioFormat, Cover,
     DecodeError, Track, TrackInfo,
 };
 pub use dsp::{

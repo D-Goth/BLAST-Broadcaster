@@ -64,6 +64,64 @@ function saveDeckGains() {
   invoke("save_deck_gains", { gains }).catch(() => {});
 }
 
+// [UI-221]
+const wave = { A: { key: undefined, peaks: null, tries: 0 }, B: { key: undefined, peaks: null, tries: 0 } };
+
+// [UI-222]
+function loadWave(id, el, d) {
+  const w = wave[id];
+  const key = d.wave ?? null;
+  if (w.key === key) return;
+  w.key = key;
+  w.peaks = null;
+  $(".progress", el).classList.remove("has-wave");
+  if (key === null) return;
+  invoke("deck_wave", { deck: id })
+    .then((buf) => {
+      if (w.key !== key) return;
+      const peaks = new Uint8Array(buf);
+      if (!peaks.length) {
+        w.key = undefined;
+        return;
+      }
+      w.peaks = peaks;
+      $(".progress", el).classList.add("has-wave");
+      drawWave(id, el, d.duration > 0 ? d.position / d.duration : 0);
+    })
+    .catch(() => (w.key = undefined));
+}
+
+// [UI-223]
+function drawWave(id, el, ratio) {
+  const peaks = wave[id].peaks;
+  if (!peaks) return;
+  const cv = $(".wave", el);
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+  const h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w) cv.width = w;
+  if (cv.height !== h) cv.height = h;
+  const ctx = cv.getContext("2d");
+  const css = getComputedStyle(el);
+  const played = css.getPropertyValue("--deck-color").trim() || "#888";
+  const rest = css.getPropertyValue("--text-muted").trim() || "#888";
+  ctx.clearRect(0, 0, w, h);
+  const step = Math.max(1, Math.round(2 * dpr));
+  const mid = h / 2;
+  const split = ratio * w;
+  for (let x = 0; x < w; x += step) {
+    const a = x / w * peaks.length | 0;
+    const b = Math.max(a + 1, (x + step) / w * peaks.length | 0);
+    let v = 0;
+    for (let i = a; i < b && i < peaks.length; i++) v = Math.max(v, peaks[i]);
+    const y = Math.max(1, (v / 255) * (mid - 1));
+    ctx.fillStyle = x < split ? played : rest;
+    ctx.globalAlpha = x < split ? 0.95 : 0.45;
+    ctx.fillRect(x, mid - y, Math.max(1, step - dpr), y * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
 // [UI-142]
 const coverShown = { A: undefined, B: undefined };
 const coverUrl = { A: null, B: null };
@@ -142,8 +200,17 @@ function renderDeck(id, d) {
   rem.classList.toggle("warn", d.state === "playing" && remaining <= 10);
   const ratio = d.duration > 0 ? d.position / d.duration : 0;
   $(".fill", el).style.width = `${(ratio * 100).toFixed(2)}%`;
-  const zone = st.automix && d.duration > 0 ? Math.min(1, st.fade / d.duration) : 0;
-  $(".fade-zone", el).style.width = `${(zone * 100).toFixed(2)}%`;
+  const end = d.end ?? 1;
+  const zone = st.automix && d.duration > 0 ? Math.min(end, st.fade / d.duration) : 0;
+  const fz = $(".fade-zone", el);
+  fz.style.width = `${(zone * 100).toFixed(2)}%`;
+  fz.style.right = `${((1 - end) * 100).toFixed(2)}%`;
+  fz.classList.toggle("on", zone > 0);
+  const mark = $(".end-mark", el);
+  mark.style.display = d.end != null && d.end < 0.995 ? "block" : "none";
+  mark.style.left = `${(end * 100).toFixed(2)}%`;
+  loadWave(id, el, d);
+  drawWave(id, el, ratio);
   const has = d.state !== "empty" && d.state !== "loading";
   $('[data-action="play"]', el).disabled = !has || d.state === "playing";
   $('[data-action="pause"]', el).disabled = d.state !== "playing";
