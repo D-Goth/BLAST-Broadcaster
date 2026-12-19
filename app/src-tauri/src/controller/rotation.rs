@@ -406,7 +406,9 @@ impl Controller {
         let mut matching: Vec<&LibraryTrack> = tracks
             .iter()
             .filter(|t| {
-                cat.rule.matches_with(t, &self.rot.lists) && !busy.contains(Path::new(&t.path))
+                cat.rule.matches_with(t, &self.rot.lists)
+                    && cat.rule.rested(t, now)
+                    && !busy.contains(Path::new(&t.path))
             })
             .collect();
         let allowed: Vec<&LibraryTrack> = matching

@@ -66,6 +66,23 @@ function dot(color) {
   return d;
 }
 
+// [UI-224]
+function mmss(s) {
+  if (!(s > 0)) return "";
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+}
+
+// [UI-225]
+function secs(v) {
+  const t = String(v || "").trim();
+  if (!t) return null;
+  const parts = t.split(":").map(Number);
+  if (parts.some((p) => !Number.isFinite(p) || p < 0)) return null;
+  const s = parts.length === 1 ? parts[0] * 60 : parts[0] * 60 + parts[1];
+  return s > 0 ? s : null;
+}
+
 // [UI-92]
 function renderCategories() {
   const box = $("#cat-list");
@@ -96,6 +113,11 @@ function renderCategories() {
     year_max: r.year_max ?? "",
     bpm_min: r.bpm_min ?? "",
     bpm_max: r.bpm_max ?? "",
+    genres_out: (r.genres_out || []).join(", "),
+    artists_out: (r.artists_out || []).join(", "),
+    duration_min: mmss(r.duration_min),
+    duration_max: mmss(r.duration_max),
+    rest_hours: r.rest_hours ?? "",
     folders: r.folders.join("\n"),
     playlists: (r.playlists || []).join("\n"),
   });
@@ -118,6 +140,11 @@ function readCategory() {
     year_max: raw("year_max"),
     bpm_min: raw("bpm_min"),
     bpm_max: raw("bpm_max"),
+    genres_out: words(v.genres_out),
+    artists_out: words(v.artists_out),
+    duration_min: secs(v.duration_min),
+    duration_max: secs(v.duration_max),
+    rest_hours: raw("rest_hours"),
     folders: lines(v.folders),
     playlists: lines(v.playlists),
   };
@@ -135,8 +162,10 @@ function refreshCount() {
     const cat = rot.categories.find((c) => c.id === selCat);
     if (!cat) return;
     try {
-      const [n] = await invoke("rotation_counts", { rules: [cat.rule] });
-      $("#cat-count").textContent = `${n} titre${n > 1 ? "s" : ""} correspondent`;
+      const [[n, free]] = await invoke("rotation_counts", { rules: [cat.rule] });
+      let txt = `${n} titre${n > 1 ? "s" : ""} correspondent`;
+      if (cat.rule.rest_hours > 0) txt += ` · ${free} disponible${free > 1 ? "s" : ""} maintenant`;
+      $("#cat-count").textContent = txt;
     } catch (e) {
       $("#cat-count").textContent = "";
     }
@@ -347,7 +376,7 @@ export function init() {
   });
   $("#lib-rescan").addEventListener("click", () => send({ type: "library_rescan" }));
   $("#cat-add").addEventListener("click", () => {
-    const c = { id: uid("cat"), name: `Catégorie ${rot.categories.length + 1}`, color: pickColor(rot.categories), rule: { kinds: ["morceau"], genres: [], year_min: null, year_max: null, bpm_min: null, bpm_max: null, folders: [], playlists: [] } };
+    const c = { id: uid("cat"), name: `Catégorie ${rot.categories.length + 1}`, color: pickColor(rot.categories), rule: { kinds: ["morceau"], genres: [], year_min: null, year_max: null, bpm_min: null, bpm_max: null, folders: [], playlists: [], genres_out: [], artists_out: [], duration_min: null, duration_max: null, rest_hours: null } };
     rot.categories.push(c);
     selCat = c.id;
     renderCategories();

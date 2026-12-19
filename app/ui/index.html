@@ -804,11 +804,22 @@
               <label class="check"><input type="checkbox" name="k_pub"> Pubs</label>
             </div>
             <label>Genres (le genre du titre contient l'un de ces mots, séparés par des virgules)<input name="genres" placeholder="rock, metal"></label>
+            <!-- [HTM-71] -->
+            <div class="grid2">
+              <label>Genres exclus<input name="genres_out" placeholder="noël, live"></label>
+              <label>Artistes exclus<input name="artists_out" placeholder="séparés par des virgules"></label>
+            </div>
             <div class="grid4">
               <label>Année de<input type="number" name="year_min" min="1900" max="2100"></label>
               <label>à<input type="number" name="year_max" min="1900" max="2100"></label>
               <label>BPM de<input type="number" name="bpm_min" min="20" max="400"></label>
               <label>à<input type="number" name="bpm_max" min="20" max="400"></label>
+            </div>
+            <div class="grid4">
+              <label>Durée de<input name="duration_min" placeholder="2:00"></label>
+              <label>à<input name="duration_max" placeholder="7:00"></label>
+              <label>Pas rejoué avant (h)<input type="number" name="rest_hours" min="0" max="720" step="0.5"></label>
+              <span></span>
             </div>
             <label>Dossiers (un par ligne ; vide = toute la bibliothèque)<textarea name="folders" rows="3"></textarea></label>
             <label>Playlists M3U (une par ligne ; vide = pas de restriction, sinon le titre doit figurer dans l'une d'elles)<textarea name="playlists" rows="2"></textarea></label>

@@ -4548,3 +4548,23 @@ definition = "Demande les crêtes quand la vue annonce une onde prête ; si la r
 [codes.UI-223]
 titre = "Dessin de l'onde"
 definition = "Dessine les crêtes en barres symétriques, partie jouée à la couleur de la platine, reste estompé, à la densité de l'écran."
+
+[codes.LIB-63]
+titre = "Recherche de mots"
+definition = "Vrai si la valeur contient l'un des mots de la liste, sans tenir compte de la casse ; sert aux genres voulus et aux exclusions."
+
+[codes.LIB-64]
+titre = "Temps de repos"
+definition = "Vrai si le titre n'a jamais été joué ou l'a été il y a au moins le nombre d'heures de repos de la catégorie."
+
+[codes.HTM-71]
+titre = "Critères détaillés d'une catégorie"
+definition = "Genres et artistes exclus, durée minimale et maximale, temps de repos avant de rejouer un titre."
+
+[codes.UI-224]
+titre = "Durée en minutes:secondes"
+definition = "Affiche une durée en secondes sous la forme m:ss pour les champs de durée d'une catégorie."
+
+[codes.UI-225]
+titre = "Lecture d'une durée"
+definition = "Lit « 3:30 » ou « 3 » (minutes) et rend des secondes, ou rien si le champ est vide ou invalide."

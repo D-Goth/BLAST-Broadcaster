@@ -35,7 +35,7 @@ ne pas le modifier à la main.
 | [`OGG`](#ogg) | Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast) | 9 |
 | [`RDS`](#rds) | Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast) | 21 |
 | [`AURA`](#aura) | Pilotage d'OBS par obs-websocket (blast-aura) | 24 |
-| [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 60 |
+| [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 62 |
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
@@ -49,9 +49,9 @@ ne pas le modifier à la main.
 | [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 201 |
-| [`UI`](#ui) | Interface : modules JavaScript | 222 |
+| [`UI`](#ui) | Interface : modules JavaScript | 224 |
 | [`STY`](#sty) | Interface : feuille de style | 33 |
-| [`HTM`](#htm) | Interface : structure de la page | 70 |
+| [`HTM`](#htm) | Interface : structure de la page | 71 |
 
 ## CORE
 
@@ -5304,28 +5304,29 @@ pub struct CategoryRule {
     pub bpm_max: Option<f32>,
     pub folders: Vec<String>,
     pub playlists: Vec<String>,
-}
+    pub genres_out: Vec<String>,
+…
 ```
 
 ### [LIB-47] Correspondance
 
 Un titre entre dans la catégorie s'il remplit tous les critères renseignés ; sans année ou sans BPM, il ne passe pas un filtre d'année ou de BPM.
 
-`crates/blast-library/src/rotation.rs` ligne 49
+`crates/blast-library/src/rotation.rs` ligne 62
 
 ```rust
 pub fn matches(&self, t: &LibraryTrack) -> bool {
     if !self.kinds.is_empty() && !self.kinds.contains(&t.kind) {
         return false;
     }
-    if !self.genres.is_empty() {
-        let genre = t.genre.to_lowercase();
-        let hit = self
-            .genres
-            .iter()
-            .map(|g| g.trim().to_lowercase())
-            .any(|g| !g.is_empty() && genre.contains(&g));
-        if !hit {
+    if !self.genres.is_empty() && !words_hit(&self.genres, &t.genre) {
+        return false;
+    }
+    if words_hit(&self.genres_out, &t.genre) || words_hit(&self.artists_out, &t.artist) {
+        return false;
+    }
+    let secs = |v: Option<f64>| v.filter(|s| *s > 0.0);
+    if !in_range(
 …
 ```
 
@@ -5333,7 +5334,7 @@ pub fn matches(&self, t: &LibraryTrack) -> bool {
 
 Nom, couleur et règles.
 
-`crates/blast-library/src/rotation.rs` ligne 102
+`crates/blast-library/src/rotation.rs` ligne 126
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5350,7 +5351,7 @@ pub struct RotationCategory {
 
 Nom, couleur et suite ordonnée de catégories, jouée en boucle.
 
-`crates/blast-library/src/rotation.rs` ligne 112
+`crates/blast-library/src/rotation.rs` ligne 136
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5367,7 +5368,7 @@ pub struct Clock {
 
 Catégories, grilles, émissions, contenu de chaque heure de la semaine (grille ou émission) et grille hors planning.
 
-`crates/blast-library/src/rotation.rs` ligne 132
+`crates/blast-library/src/rotation.rs` ligne 156
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5385,7 +5386,7 @@ pub struct Rotation {
 
 Noms présents, identifiants uniques, aucune référence à une catégorie ou une grille supprimée.
 
-`crates/blast-library/src/rotation.rs` ligne 186
+`crates/blast-library/src/rotation.rs` ligne 210
 
 ```rust
 pub fn validate(&self) -> Result<(), String> {
@@ -5407,7 +5408,7 @@ pub fn validate(&self) -> Result<(), String> {
 
 Grille ou émission du planning pour un jour et une heure, sinon grille hors planning ; une grille sans case est ignorée.
 
-`crates/blast-library/src/rotation.rs` ligne 237
+`crates/blast-library/src/rotation.rs` ligne 261
 
 ```rust
 pub fn scheduled(rotation: &Rotation, weekday: usize, hour: usize) -> Option<Scheduled<'_>> {
@@ -5428,7 +5429,7 @@ pub fn scheduled(rotation: &Rotation, weekday: usize, hour: usize) -> Option<Sch
 
 Heures écoulées depuis le dernier passage (une semaine au plus), plus un : un titre oublié pèse beaucoup plus qu'un titre récent.
 
-`crates/blast-library/src/rotation.rs` ligne 260
+`crates/blast-library/src/rotation.rs` ligne 284
 
 ```rust
 pub fn weight(t: &LibraryTrack, now: i64) -> f64 {
@@ -5443,7 +5444,7 @@ pub fn weight(t: &LibraryTrack, now: i64) -> f64 {
 
 Choisit un titre au hasard proportionnellement à son poids.
 
-`crates/blast-library/src/rotation.rs` ligne 268
+`crates/blast-library/src/rotation.rs` ligne 292
 
 ```rust
 pub fn pick_weighted<'a>(
@@ -5465,7 +5466,7 @@ pub fn pick_weighted<'a>(
 
 Pour chaque playlist M3U (clé normalisée), l'ensemble des chemins normalisés qu'elle contient.
 
-`crates/blast-library/src/rotation.rs` ligne 26
+`crates/blast-library/src/rotation.rs` ligne 39
 
 ```rust
 pub type PlaylistSets = HashMap<String, HashSet<String>>;
@@ -5475,7 +5476,7 @@ pub type PlaylistSets = HashMap<String, HashSet<String>>;
 
 Chemin normalisé pour comparer : barres obliques, minuscules, sans barre finale.
 
-`crates/blast-library/src/rotation.rs` ligne 29
+`crates/blast-library/src/rotation.rs` ligne 42
 
 ```rust
 pub fn path_key(p: &str) -> String {
@@ -5487,7 +5488,7 @@ pub fn path_key(p: &str) -> String {
 
 Applique les règles d'une catégorie, puis exige que le titre figure dans l'une de ses playlists M3U s'il y en a.
 
-`crates/blast-library/src/rotation.rs` ligne 86
+`crates/blast-library/src/rotation.rs` ligne 110
 
 ```rust
 pub fn matches_with(&self, t: &LibraryTrack, lists: &PlaylistSets) -> bool {
@@ -5509,7 +5510,7 @@ pub fn matches_with(&self, t: &LibraryTrack, lists: &PlaylistSets) -> bool {
 
 Nom, couleur et fichier M3U d'une émission à placer dans le planning.
 
-`crates/blast-library/src/rotation.rs` ligne 122
+`crates/blast-library/src/rotation.rs` ligne 146
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5526,7 +5527,7 @@ pub struct Program {
 
 Une heure du planning contient une grille ou une émission.
 
-`crates/blast-library/src/rotation.rs` ligne 143
+`crates/blast-library/src/rotation.rs` ligne 167
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -5540,7 +5541,7 @@ pub enum Scheduled<'a> {
 
 Liste sans doublon des fichiers M3U cités par les catégories et les émissions.
 
-`crates/blast-library/src/rotation.rs` ligne 172
+`crates/blast-library/src/rotation.rs` ligne 196
 
 ```rust
 pub fn playlist_paths(&self) -> Vec<String> {
@@ -5561,7 +5562,7 @@ pub fn playlist_paths(&self) -> Vec<String> {
 
 Grille utilisée pour les heures vides du planning et après la fin d'une émission ; ignorée si elle n'a aucune case.
 
-`crates/blast-library/src/rotation.rs` ligne 251
+`crates/blast-library/src/rotation.rs` ligne 275
 
 ```rust
 pub fn default_clock(rotation: &Rotation) -> Option<&Clock> {
@@ -5570,6 +5571,36 @@ pub fn default_clock(rotation: &Rotation) -> Option<&Clock> {
         .as_deref()
         .and_then(|id| rotation.clock(id))
         .filter(|c| !c.slots.is_empty())
+}
+```
+
+### [LIB-63] Recherche de mots
+
+Vrai si la valeur contient l'un des mots de la liste, sans tenir compte de la casse ; sert aux genres voulus et aux exclusions.
+
+`crates/blast-library/src/rotation.rs` ligne 31
+
+```rust
+fn words_hit(list: &[String], value: &str) -> bool {
+    let value = value.to_lowercase();
+    list.iter()
+        .map(|w| w.trim().to_lowercase())
+        .any(|w| !w.is_empty() && value.contains(&w))
+}
+```
+
+### [LIB-64] Temps de repos
+
+Vrai si le titre n'a jamais été joué ou l'a été il y a au moins le nombre d'heures de repos de la catégorie.
+
+`crates/blast-library/src/rotation.rs` ligne 102
+
+```rust
+pub fn rested(&self, t: &LibraryTrack, now: i64) -> bool {
+    match (self.rest_hours.filter(|h| *h > 0.0), t.last_played) {
+        (Some(h), Some(at)) => (now - at) as f64 >= h * 3600.0,
+        _ => true,
+    }
 }
 ```
 
@@ -8104,7 +8135,7 @@ Compte les titres de la bibliothèque qui correspondent à des règles de catég
 pub async fn rotation_counts(
     state: tauri::State<'_, App>,
     rules: Vec<blast_library::CategoryRule>,
-) -> Result<Vec<usize>, String> {
+) -> Result<Vec<[usize; 2]>, String> {
     let db = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let tracks = blast_library::SqliteStore::open(&db)
@@ -8336,7 +8367,7 @@ pub fn save_pad_style(
 
 Réglages contrôlés et nettoyés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 993
+`app/src-tauri/src/api.rs` ligne 998
 
 ```rust
 #[tauri::command]
@@ -8355,7 +8386,7 @@ pub fn save_antenna(
 
 Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 1005
+`app/src-tauri/src/api.rs` ligne 1010
 
 ```rust
 #[tauri::command]
@@ -8377,7 +8408,7 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
 
 Appareils MIDI disponibles et ouverts.
 
-`app/src-tauri/src/api.rs` ligne 1029
+`app/src-tauri/src/api.rs` ligne 1034
 
 ```rust
 #[tauri::command]
@@ -8390,7 +8421,7 @@ pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::Mid
 
 Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 1035
+`app/src-tauri/src/api.rs` ligne 1040
 
 ```rust
 #[tauri::command]
@@ -8412,7 +8443,7 @@ pub fn save_midi(
 
 Envoie au plus 256 messages aux voyants.
 
-`app/src-tauri/src/api.rs` ligne 1052
+`app/src-tauri/src/api.rs` ligne 1057
 
 ```rust
 #[tauri::command]
@@ -13340,7 +13371,7 @@ fn pick_from(&mut self, cat: &RotationCategory, pending: &[Entry]) -> Option<Ent
 
 Envoie dossiers, nombre de titres et état du scan.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 459
+`app/src-tauri/src/controller/rotation.rs` ligne 461
 
 ```rust
 pub(super) fn emit_library(&self) {
@@ -16156,7 +16187,7 @@ export function setLibrary(v) {
 
 Catégories avec leur couleur, et formulaire de celle choisie.
 
-`app/ui/js/rotation.js` ligne 69
+`app/ui/js/rotation.js` ligne 86
 
 ```js
 function renderCategories() {
@@ -16178,7 +16209,7 @@ function renderCategories() {
 
 Lit le formulaire en règles de catégorie, à chaque frappe.
 
-`app/ui/js/rotation.js` ligne 105
+`app/ui/js/rotation.js` ligne 127
 
 ```js
 function readCategory() {
@@ -16200,7 +16231,7 @@ function readCategory() {
 
 Grilles avec leur couleur et leur nombre de cases.
 
-`app/ui/js/rotation.js` ligne 146
+`app/ui/js/rotation.js` ligne 175
 
 ```js
 function renderClocks() {
@@ -16222,7 +16253,7 @@ function renderClocks() {
 
 Catégorie de chaque case, montée, descente et retrait.
 
-`app/ui/js/rotation.js` ligne 168
+`app/ui/js/rotation.js` ligne 197
 
 ```js
 function renderSlots(clock) {
@@ -16244,7 +16275,7 @@ function renderSlots(clock) {
 
 Palette des grilles et des émissions (hachurées) et tableau des 7 jours × 24 heures, à peindre au clic ou au glisser.
 
-`app/ui/js/rotation.js` ligne 247
+`app/ui/js/rotation.js` ligne 276
 
 ```js
 function renderSchedule() {
@@ -16266,7 +16297,7 @@ function renderSchedule() {
 
 Copie de travail des grilles à l'ouverture des réglages.
 
-`app/ui/js/rotation.js` ligne 306
+`app/ui/js/rotation.js` ligne 335
 
 ```js
 export function applySettingsView(view) {
@@ -16287,7 +16318,7 @@ export function applySettingsView(view) {
 
 Envoie la copie de travail ; une erreur de validation s'affiche sans rien perdre.
 
-`app/ui/js/rotation.js` ligne 320
+`app/ui/js/rotation.js` ligne 349
 
 ```js
 async function save() {
@@ -16431,7 +16462,7 @@ async function saveM3u() {
 
 Liste des émissions et formulaire de l'émission choisie.
 
-`app/ui/js/rotation.js` ligne 209
+`app/ui/js/rotation.js` ligne 238
 
 ```js
 function renderPrograms() {
@@ -16453,7 +16484,7 @@ function renderPrograms() {
 
 Recopie le nom, la couleur et le chemin du M3U depuis le formulaire.
 
-`app/ui/js/rotation.js` ligne 229
+`app/ui/js/rotation.js` ligne 258
 
 ```js
 function readProgram() {
@@ -18511,6 +18542,37 @@ function drawWave(id, el, ratio) {
 …
 ```
 
+### [UI-224] Durée en minutes:secondes
+
+Affiche une durée en secondes sous la forme m:ss pour les champs de durée d'une catégorie.
+
+`app/ui/js/rotation.js` ligne 69
+
+```js
+function mmss(s) {
+  if (!(s > 0)) return "";
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+}
+```
+
+### [UI-225] Lecture d'une durée
+
+Lit « 3:30 » ou « 3 » (minutes) et rend des secondes, ou rien si le champ est vide ou invalide.
+
+`app/ui/js/rotation.js` ligne 76
+
+```js
+function secs(v) {
+  const t = String(v || "").trim();
+  if (!t) return null;
+  const parts = t.split(":").map(Number);
+  if (parts.some((p) => !Number.isFinite(p) || p < 0)) return null;
+  const s = parts.length === 1 ? parts[0] * 60 : parts[0] * 60 + parts[1];
+  return s > 0 ? s : null;
+}
+```
+
 
 ## STY
 
@@ -19149,7 +19211,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 935
+`app/ui/index.html` ligne 946
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -19224,7 +19286,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 877
+`app/ui/index.html` ligne 888
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -19268,7 +19330,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 845
+`app/ui/index.html` ligne 856
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -19298,7 +19360,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 964
+`app/ui/index.html` ligne 975
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -19313,7 +19375,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 972
+`app/ui/index.html` ligne 983
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -19328,7 +19390,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 985
+`app/ui/index.html` ligne 996
 
 ```html
 <header class="ice-head">
@@ -19343,7 +19405,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 1007
+`app/ui/index.html` ligne 1018
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -19358,7 +19420,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1034
+`app/ui/index.html` ligne 1045
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -19373,7 +19435,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1099
+`app/ui/index.html` ligne 1110
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -19388,7 +19450,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1150
+`app/ui/index.html` ligne 1161
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -19403,7 +19465,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1167
+`app/ui/index.html` ligne 1178
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -19418,7 +19480,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1180
+`app/ui/index.html` ligne 1191
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -19433,7 +19495,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1232
+`app/ui/index.html` ligne 1243
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -19448,7 +19510,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1260
+`app/ui/index.html` ligne 1271
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -19458,7 +19520,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1247
+`app/ui/index.html` ligne 1258
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -19629,7 +19691,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 944
+`app/ui/index.html` ligne 955
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -19722,7 +19784,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1263
+`app/ui/index.html` ligne 1274
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -19737,7 +19799,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 902
+`app/ui/index.html` ligne 913
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -19840,7 +19902,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 914
+`app/ui/index.html` ligne 925
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -19855,7 +19917,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1195
+`app/ui/index.html` ligne 1206
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -19938,4 +20000,19 @@ Même barre que HTM-69 pour la platine B.
   <div class="fill"></div>
   <div class="end-mark" title="Fin audible"></div>
 </div>
+```
+
+### [HTM-71] Critères détaillés d'une catégorie
+
+Genres et artistes exclus, durée minimale et maximale, temps de repos avant de rejouer un titre.
+
+`app/ui/index.html` ligne 807
+
+```html
+<div class="grid2">
+  <label>Genres exclus<input name="genres_out" placeholder="noël, live"></label>
+  <label>Artistes exclus<input name="artists_out" placeholder="séparés par des virgules"></label>
+</div>
+<div class="grid4">
+  <label>Année de<input type="number" name="year_min" min="1900" max="2100"></label>
 ```

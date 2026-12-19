@@ -964,7 +964,7 @@ pub fn save_rotation(
 pub async fn rotation_counts(
     state: tauri::State<'_, App>,
     rules: Vec<blast_library::CategoryRule>,
-) -> Result<Vec<usize>, String> {
+) -> Result<Vec<[usize; 2]>, String> {
     let db = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let tracks = blast_library::SqliteStore::open(&db)
@@ -981,9 +981,17 @@ pub async fn rotation_counts(
                 (blast_library::path_key(p), set)
             })
             .collect();
+        let now = chrono::Utc::now().timestamp();
         Ok(rules
             .iter()
-            .map(|r| tracks.iter().filter(|t| r.matches_with(t, &lists)).count())
+            .map(|r| {
+                let hits: Vec<_> = tracks
+                    .iter()
+                    .filter(|t| r.matches_with(t, &lists))
+                    .collect();
+                let rested = hits.iter().filter(|t| r.rested(t, now)).count();
+                [hits.len(), rested]
+            })
             .collect())
     })
     .await
