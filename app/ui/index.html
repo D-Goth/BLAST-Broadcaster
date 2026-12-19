@@ -679,6 +679,14 @@
             <label class="span2">RadioText (64 caractères envoyés)<input name="rds_rt" placeholder="{artiste} - {titre}"></label>
             <p class="muted span2">Repères : <code>{artiste}</code>, <code>{titre}</code>, <code>{morceau}</code> (« Artiste - Titre »), <code>{station}</code>. Pendant un jingle, une pub ou un blanc, le RadioText affiche le nom hors morceau (ou le PS).</p>
           </div>
+          <!-- [HTM-66] -->
+          <div class="form-section">Sortie émetteur</div>
+          <div class="grid2">
+            <label class="span2">Carte son de l'émetteur
+              <select name="transmitter_device"></select>
+            </label>
+            <p class="muted span2">Envoie le son antenne traité (micro compris, sans pré-écoute ni retour) sur une carte son dédiée, reliée à l'émetteur ou au codeur FM. Choisis une autre sortie que celle de tes enceintes et du casque. Pris en compte au redémarrage de BLAST. <span id="transmitter-status"></span></p>
+          </div>
           <div class="form-actions">
             <span class="spacer"></span>
             <span class="form-result" id="antenna-result"></span>

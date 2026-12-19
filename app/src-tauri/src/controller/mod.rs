@@ -96,28 +96,45 @@ fn cue_device(config: &AppConfig) -> Option<String> {
         .filter(|c| !c.is_empty() && Some(c) != config.audio.device.as_ref())
 }
 
+// [CTL-210]
+fn transmitter_device(config: &AppConfig) -> Option<String> {
+    config.antenna.transmitter_device.clone().filter(|t| {
+        !t.is_empty()
+            && Some(t) != config.audio.device.as_ref()
+            && Some(t) != config.audio.cue_device.as_ref()
+    })
+}
+
 // [CTL-04]
 impl Audio {
     pub fn start(config: &AppConfig) -> Self {
         let wanted = config.audio.device.clone();
         let mic = voice::mic_input(&config.voice);
         let cue = cue_device(config);
-        let (engine, error) =
-            match Engine::start_with(wanted.as_deref(), mic.clone(), cue.as_deref()) {
-                Ok(e) => (Some(e), None),
-                Err(first) => match wanted {
-                    Some(_) => match Engine::start_with(None, mic, cue.as_deref()) {
-                        Ok(e) => (
-                            Some(e),
-                            Some(format!("{first} — sortie par défaut utilisée")),
-                        ),
-                        Err(e) => (None, Some(e.to_string())),
-                    },
-                    None => (None, Some(first.to_string())),
+        let tx = transmitter_device(config);
+        let (engine, error) = match Engine::start_with(
+            wanted.as_deref(),
+            mic.clone(),
+            cue.as_deref(),
+            tx.as_deref(),
+        ) {
+            Ok(e) => (Some(e), None),
+            Err(first) => match wanted {
+                Some(_) => match Engine::start_with(None, mic, cue.as_deref(), tx.as_deref()) {
+                    Ok(e) => (
+                        Some(e),
+                        Some(format!("{first} — sortie par défaut utilisée")),
+                    ),
+                    Err(e) => (None, Some(e.to_string())),
                 },
-            };
+                None => (None, Some(first.to_string())),
+            },
+        };
         if let Some(e) = &error {
             journal::error(format!("audio : {e}"));
+        }
+        if let Some(e) = engine.as_ref().and_then(|e| e.transmitter_error()) {
+            journal::error(format!("sortie émetteur : {e}"));
         }
         Self {
             sample_rate: engine.as_ref().map_or(48_000, |e| e.sample_rate()),

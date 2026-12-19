@@ -202,6 +202,7 @@ pub struct Mixer {
     music_gain: f32,
     mic: Option<rtrb::Consumer<f32>>,
     cue_out: Option<rtrb::Producer<f32>>,
+    transmitter_out: Option<rtrb::Producer<f32>>,
     mic_open: bool,
     mic_level: f32,
     mic_gain: f32,
@@ -245,6 +246,7 @@ impl Mixer {
             music_gain: 1.0,
             mic: None,
             cue_out: None,
+            transmitter_out: None,
             mic_open: false,
             mic_level: 0.0,
             mic_gain: 1.0,
@@ -270,6 +272,11 @@ impl Mixer {
     // [MIX-21]
     pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
         self.cue_out = Some(producer);
+    }
+
+    // [MIX-30]
+    pub fn attach_transmitter(&mut self, producer: rtrb::Producer<f32>) {
+        self.transmitter_out = Some(producer);
     }
 
     pub fn has_mic(&self) -> bool {
@@ -678,6 +685,12 @@ impl Mixer {
             let r = air[1].clamp(-1.0, 1.0);
             out[2 * f] = l;
             out[2 * f + 1] = r;
+            if let Some(tx) = self.transmitter_out.as_mut() {
+                if tx.slots() >= 2 {
+                    let _ = tx.push(l);
+                    let _ = tx.push(r);
+                }
+            }
             let loc = [loc[0].clamp(-1.0, 1.0), loc[1].clamp(-1.0, 1.0)];
             // [MIX-22]
             let cue = self
@@ -1112,6 +1125,26 @@ mod tests {
         assert!((rx.pop().unwrap() - 0.2).abs() < 1e-5);
         render_local(&mut m, 100);
         assert_eq!(rx.slots(), 63, "file pleine : le surplus est jeté");
+    }
+
+    #[test]
+    fn transmitter_gets_the_air_mix_not_the_monitor() {
+        let mut m = Mixer::new(1000);
+        let (tx, mut rx) = rtrb::RingBuffer::<f32>::new(64);
+        m.attach_transmitter(tx);
+        m.apply(Command::Load(DeckId::A, tone(100, 0.4)));
+        m.apply(Command::Play(DeckId::A));
+        m.apply(Command::SetCue(DeckId::A, true));
+        let (out, _) = render_local(&mut m, 4);
+        let sent: Vec<f32> = std::iter::from_fn(|| rx.pop().ok()).collect();
+        assert_eq!(sent.len(), 8);
+        assert_eq!(&sent[..], &out[..8]);
+        render_local(&mut m, 100);
+        assert_eq!(
+            rx.slots(),
+            64,
+            "file pleine : le surplus est jeté sans bloquer"
+        );
     }
 
     #[test]

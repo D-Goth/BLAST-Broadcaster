@@ -64,6 +64,8 @@ pub struct AntennaView {
     pub rds: &'static str,
     pub rds_detail: String,
     pub rds_text: String,
+    pub transmitter: Option<String>,
+    pub transmitter_error: Option<String>,
 }
 
 // [CTL-202]
@@ -257,7 +259,12 @@ impl Controller {
 
     // [CTL-209]
     pub(super) fn emit_antenna(&self) {
-        self.emit(EV_ANTENNA, &self.antenna.view);
+        let mut v = self.antenna.view.clone();
+        if let Some(e) = self.engine.as_ref() {
+            v.transmitter = e.transmitter_name().map(String::from);
+            v.transmitter_error = e.transmitter_error().map(String::from);
+        }
+        self.emit(EV_ANTENNA, &v);
     }
 }
 

@@ -262,6 +262,12 @@ Texte simple : lignes `PS=` / `RT=` en ASCII. UECP (EBU SPB 490) : messages 0x02
 basculé à chaque nouveau texte), trames avec CRC-CCITT et bourrage des octets FD/FE/FF, lettres accentuées dans la
 table RDS. Les caractères de contrôle sont retirés : un titre ne peut pas injecter de commande au codeur.
 
+**Sortie émetteur** : le mixeur pousse une copie du son antenne (après le limiteur, celui qui part aussi vers les
+encodeurs) dans une file sans verrou vers une troisième sortie cpal, ouverte comme la sortie casque
+(`open_secondary`) : rééchantillonnage linéaire vers la fréquence de la carte, retard rattrapé au-delà de 150 ms.
+La pré-écoute et le retour micro restent sur la sortie locale. Une carte absente n'empêche pas le démarrage ; l'erreur
+s'affiche dans l'onglet Antenne FM.
+
 ## Contrôleurs MIDI (M12)
 
 `midi.rs` ouvre l'entrée et la sortie choisies avec `midir` (ALSA sous Linux, WinMM sous Windows) et relaie à

@@ -495,6 +495,7 @@ pub struct AntennaSettings {
     pub rds_ps: String,
     pub rds_rt: String,
     pub rds_station: String,
+    pub transmitter_device: Option<String>,
 }
 
 impl Default for AntennaSettings {
@@ -516,6 +517,7 @@ impl Default for AntennaSettings {
             rds_ps: "BLAST".into(),
             rds_rt: "{artiste} - {titre}".into(),
             rds_station: String::new(),
+            transmitter_device: None,
         }
     }
 }
@@ -558,6 +560,16 @@ impl AntennaSettings {
         clip(&mut self.rds_ps, blast_cast::rds::PS_LEN);
         clip(&mut self.rds_rt, 128);
         clip(&mut self.rds_station, 64);
+        self.transmitter_device = self
+            .transmitter_device
+            .take()
+            .map(|d| {
+                d.chars()
+                    .filter(|c| !c.is_control())
+                    .take(200)
+                    .collect::<String>()
+            })
+            .filter(|d| !d.trim().is_empty());
         if self.rds_enabled {
             match self.rds_link.as_str() {
                 "serial" if self.rds_serial.is_empty() => {

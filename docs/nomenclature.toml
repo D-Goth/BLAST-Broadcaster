@@ -270,7 +270,7 @@ definition = "Ouvre la sortie et le micro, fait tourner le mixeur dans le rappel
 
 [codes.ENG-11]
 titre = "Démarrage du moteur"
-definition = "Ouvre la sortie demandée ou celle par défaut, et le micro choisi ; un micro absent n'empêche pas le démarrage."
+definition = "Ouvre la sortie demandée ou celle par défaut, le micro choisi, la sortie casque et la sortie émetteur ; un micro, un casque ou un émetteur absent n'empêche pas le démarrage."
 
 [codes.ENG-12]
 titre = "Lecture des événements"
@@ -3388,16 +3388,16 @@ titre = "Latence de la pré-écoute"
 definition = "Au-delà de 150 ms d'avance, la sortie casque saute pour revenir à 40 ms."
 
 [codes.ENG-21]
-titre = "Flux de pré-écoute"
-definition = "Flux audio du casque, nom de la sortie et file d'envoi."
+titre = "Flux secondaire"
+definition = "Flux audio d'une sortie secondaire (casque ou émetteur), nom de la sortie et file d'envoi."
 
 [codes.ENG-22]
-titre = "Ouverture de la sortie casque"
-definition = "Ouvre la sortie de pré-écoute par son nom et prépare son format."
+titre = "Ouverture d'une sortie secondaire"
+definition = "Ouvre une sortie secondaire (casque ou émetteur) par son nom et prépare son format."
 
 [codes.ENG-23]
-titre = "Lecture de la sortie casque"
-definition = "Rééchantillonne la file de pré-écoute à la fréquence du casque (interpolation linéaire) ; silence progressif si la file est vide."
+titre = "Lecture d'une sortie secondaire"
+definition = "Rééchantillonne la file à la fréquence de la sortie (interpolation linéaire), rattrape un retard de plus de 150 ms ; silence progressif si la file est vide."
 
 [codes.CTL-193]
 titre = "Sortie de pré-écoute à ouvrir"
@@ -4005,7 +4005,7 @@ definition = "Ouvre la liaison et envoie une fois PS et RadioText (bouton Tester
 
 [codes.CFG-33]
 titre = "Réglages Antenne FM"
-definition = "Alarme de silence (seuil, délai, action, secours, seulement en diffusion) et codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau)."
+definition = "Alarme de silence (seuil, délai, action, secours, seulement en diffusion), codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau) et carte son de l'émetteur."
 
 [codes.CFG-34]
 titre = "Valeurs permises"
@@ -4013,7 +4013,7 @@ definition = "Actions en cas de silence (alerte, titre suivant, secours) et vite
 
 [codes.CFG-35]
 titre = "Nettoyage Antenne FM"
-definition = "Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, refuse un réglage incomplet."
+definition = "Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, vide une sortie émetteur sans nom, refuse un réglage incomplet."
 
 [codes.CFG-36]
 titre = "Cible RDS"
@@ -4029,7 +4029,7 @@ definition = "Mesure depuis quand le niveau reste sous le seuil ; déclenche une
 
 [codes.CTL-201]
 titre = "Vue Antenne FM"
-definition = "État de l'alarme de silence et du codeur RDS, dernier RadioText."
+definition = "État de l'alarme de silence et du codeur RDS, dernier RadioText, sortie émetteur ouverte ou son erreur."
 
 [codes.CTL-202]
 titre = "État Antenne FM"
@@ -4306,3 +4306,23 @@ definition = "Lit le fichier distant, applique les changements, vérifie le XML,
 [codes.ICM-32]
 titre = "Commande ice_test_ssh"
 definition = "Teste la connexion SSH d'un profil, hors du fil de l'interface."
+
+[codes.MIX-30]
+titre = "Sortie émetteur"
+definition = "Reçoit une copie du son antenne traité (après le limiteur, micro compris, sans pré-écoute ni retour) ; file pleine : le surplus est jeté sans bloquer le fil audio."
+
+[codes.ENG-24]
+titre = "État de la sortie émetteur"
+definition = "Nom de la sortie émetteur ouverte, ou l'erreur rencontrée."
+
+[codes.CTL-210]
+titre = "Carte son de l'émetteur"
+definition = "Sortie émetteur choisie, si elle n'est ni la sortie principale ni celle du casque."
+
+[codes.HTM-66]
+titre = "Sortie émetteur"
+definition = "Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état."
+
+[codes.UI-216]
+titre = "État de la sortie émetteur"
+definition = "Affiche la sortie émetteur en service ou son erreur."

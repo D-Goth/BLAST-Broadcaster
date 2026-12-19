@@ -8,7 +8,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 
 ![BLAST Broadcaster — thème Black-Lab](docs/img/interface-black-lab.png)
 
-> Statut : **version 0.4** — les trois piliers sont en place (automatisation et historique, grilles horaires,
+> Statut : **version 0.6** — les trois piliers sont en place (automatisation et historique, grilles horaires,
 > son antenne), avec la diffusion, le serveur Icecast intégré (local ou sur VPS par SSH), le pilotage d'OBS ou de
 > Black-Lab LENS, le chat multi-plateformes, les contrôleurs MIDI et l'antenne FM (RDS, alarme de silence).
 > Installateurs Windows et Linux sur la [page des versions](https://github.com/D-Goth/BLAST-Broadcaster/releases/latest),
@@ -36,7 +36,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 **Antenne FM**
 - ✅ Alarme de silence : alerte, titre suivant ou playlist de secours
 - ✅ Codeur RDS : nom de station (PS) et RadioText par réseau ou port série, texte simple ou UECP
-- ⏳ Sortie dédiée à l'émetteur sur une carte son séparée
+- ✅ Sortie dédiée à l'émetteur sur une carte son séparée (son antenne traité, sans pré-écoute)
 
 **Diffusion**
 - ✅ Plusieurs sorties simultanées en MP3, chacune avec son serveur et son débit
@@ -170,6 +170,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Son antenne | Sélecteur **Son** du panneau MIX : Aucun traitement, Doux, Radio FM, Puissant (AGC, compresseur, limiteur à anticipation), Radio FM multibande et Puissant multibande (compression séparée des graves, médiums et aigus). Le VU **RÉD** montre la réduction de gain appliquée |
 | Alarme de silence | **Réglages → Antenne FM** : seuil (−45 dBFS par défaut) et délai (10 s) ; en cas de silence, alerte seule, titre suivant, ou fichier / playlist M3U de secours placé en tête de « À suivre » et lancé. Surveille pendant la diffusion, ou tout le temps pour un émetteur toujours allumé. Pastille dans la barre du bas (rouge clignotant en cas d'alarme) |
 | RDS | **Réglages → Antenne FM** : codeur en réseau (TCP) ou sur port série (COM3, /dev/ttyUSB0), protocole texte simple (`PS=` / `RT=`) ou UECP ; nom de station sur 8 caractères et RadioText selon un modèle (`{artiste} - {titre}`, `{morceau}`, `{station}`), envoyé à chaque titre, et le nom hors morceau pendant les jingles. **Tester le RDS** envoie un texte d'essai. Les accents passent en UECP et sont simplifiés en texte simple |
+| Sortie émetteur | **Réglages → Antenne FM → Sortie émetteur** : choisis la carte son reliée à l'émetteur ou au codeur FM. Elle reçoit le son antenne traité (micro compris), jamais la pré-écoute ni le retour micro, pendant que tes enceintes et ton casque gardent leur propre sortie. Pris en compte au redémarrage |
 | Contrôleur MIDI | **Réglages → Studio MIDI** : choisis le contrôleur et, s'il a des voyants, sa sortie ; **Apprendre** puis bouge le fader ou appuie sur le bouton. Faders et potards pilotent volumes des platines, crossfader, niveaux micro et musique, sons et jingles ; boutons : toutes les actions des raccourcis clavier. Les voyants des boutons lecture, micro et auto-mix s'allument tout seuls |
 | Mélanger | **Mélanger ▾** dans la barre de la playlist : ordre aléatoire, mélange qui espace au maximum les titres d'un même artiste, ou retrait des doublons (même fichier, ou même titre et même artiste) |
 | Playlists M3U | **Enregistrer…** écrit la playlist en M3U (`.m3u8`, lisible par SAM, Winamp, VLC). Pour rouvrir une playlist : **+ Fichiers**, glisser le fichier `.m3u` sur la playlist, ou le passer en argument au lancement |

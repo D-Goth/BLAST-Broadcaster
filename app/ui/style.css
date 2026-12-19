@@ -1076,6 +1076,7 @@ select.open { border-color: var(--accent); }
 .antenna-pill.warn { color: var(--meter-mid); border-color: color-mix(in srgb, var(--meter-mid) 45%, transparent); }
 .antenna-pill.bad { color: #fff; background: var(--on-air); border-color: var(--on-air); animation: antenna-blink 1s steps(2) infinite; }
 @keyframes antenna-blink { 50% { opacity: .55; } }
+#transmitter-status.bad { color: var(--on-air); }
 
 /* [STY-32] */
 .midi-row { grid-template-columns: minmax(0, 1fr) 170px 96px 34px; }

@@ -1,11 +1,18 @@
 import { $, $$, T, invoke, formValues, fillForm, AUDIO_EXT } from "./core.js";
-import { saveForm, testForm, openSettings } from "./settings.js";
+import { saveForm, testForm, openSettings, fillDevices } from "./settings.js";
+
+let lastView = null;
 
 // [UI-199]
 export function fillAntenna(view) {
   const f = $("#antenna-form");
-  fillForm(f, { ...view.antenna, silence_file: view.antenna.silence_file || "", rds_baud: String(view.antenna.rds_baud) });
+  const { transmitter_device, ...rest } = view.antenna;
+  fillForm(f, { ...rest, silence_file: view.antenna.silence_file || "", rds_baud: String(view.antenna.rds_baud) });
+  const others = view.devices.filter((d) => d !== view.audio.device && d !== view.audio.cue_device);
+  if (transmitter_device && !others.includes(transmitter_device)) others.unshift(transmitter_device);
+  fillDevices(f.elements.transmitter_device, others, null, "Aucune (pas de sortie émetteur)", transmitter_device);
   toggleFields();
+  showTransmitter();
 }
 
 // [UI-200]
@@ -15,6 +22,7 @@ function antennaValues() {
     antenna: {
       ...v,
       silence_file: v.silence_file.trim() || null,
+      transmitter_device: v.transmitter_device || null,
       rds_baud: Number(v.rds_baud),
       rds_port: v.rds_port | 0,
       silence_secs: v.silence_secs | 0,
@@ -33,7 +41,21 @@ function toggleFields() {
 const SILENCE = { watching: ["Silence : surveillé", ""], silent: ["Silence", "warn"], alarm: ["SILENCE", "bad"] };
 const RDS = { connecting: ["RDS…", "warn"], connected: ["RDS", "ok"], error: ["RDS : erreur", "bad"] };
 
+// [UI-216]
+function showTransmitter() {
+  const el = $("#transmitter-status");
+  if (!el || !lastView) return;
+  el.textContent = lastView.transmitter_error
+    ? `Erreur : ${lastView.transmitter_error}`
+    : lastView.transmitter
+      ? `En service : ${lastView.transmitter}.`
+      : "";
+  el.className = lastView.transmitter_error ? "bad" : "";
+}
+
 export function setAntenna(v) {
+  lastView = v;
+  showTransmitter();
   const sil = $("#antenna-silence");
   const s = SILENCE[v.silence];
   sil.classList.toggle("hidden", !s);

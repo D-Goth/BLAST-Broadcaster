@@ -96,6 +96,9 @@ pub struct Engine {
     _cue: Option<cpal::Stream>,
     cue_name: Option<String>,
     cue_error: Option<String>,
+    _transmitter: Option<cpal::Stream>,
+    transmitter_name: Option<String>,
+    transmitter_error: Option<String>,
     commands: Sender<Command>,
     events: Receiver<Event>,
     ticks: Receiver<Event>,
@@ -108,7 +111,7 @@ pub struct Engine {
 
 impl Engine {
     pub fn start(device: Option<&str>) -> Result<Self, EngineError> {
-        Self::start_with(device, MicInput::Off, None)
+        Self::start_with(device, MicInput::Off, None, None)
     }
 
     // [ENG-11]
@@ -116,6 +119,7 @@ impl Engine {
         device: Option<&str>,
         mic: MicInput,
         cue: Option<&str>,
+        transmitter: Option<&str>,
     ) -> Result<Self, EngineError> {
         let host = cpal::default_host();
         let device = match device {
@@ -148,9 +152,19 @@ impl Engine {
         };
         let (cue_stream, cue_name, cue_error) = match cue {
             None => (None, None, None),
-            Some(name) => match open_cue(&host, name, sample_rate) {
+            Some(name) => match open_secondary(&host, name, sample_rate, "casque") {
                 Ok((stream, name, producer)) => {
                     mixer.attach_cue(producer);
+                    (Some(stream), Some(name), None)
+                }
+                Err(e) => (None, None, Some(e.to_string())),
+            },
+        };
+        let (tx_stream, transmitter_name, transmitter_error) = match transmitter {
+            None => (None, None, None),
+            Some(name) => match open_secondary(&host, name, sample_rate, "émetteur") {
+                Ok((stream, name, producer)) => {
+                    mixer.attach_transmitter(producer);
                     (Some(stream), Some(name), None)
                 }
                 Err(e) => (None, None, Some(e.to_string())),
@@ -181,6 +195,9 @@ impl Engine {
         if let Some(c) = &cue_stream {
             let _ = c.play();
         }
+        if let Some(t) = &tx_stream {
+            let _ = t.play();
+        }
 
         Ok(Self {
             _stream: stream,
@@ -190,6 +207,9 @@ impl Engine {
             _cue: cue_stream,
             cue_name,
             cue_error,
+            _transmitter: tx_stream,
+            transmitter_name,
+            transmitter_error,
             commands: cmd_tx,
             events: evt_rx,
             ticks: tick_rx,
@@ -227,6 +247,15 @@ impl Engine {
 
     pub fn cue_error(&self) -> Option<&str> {
         self.cue_error.as_deref()
+    }
+
+    // [ENG-24]
+    pub fn transmitter_name(&self) -> Option<&str> {
+        self.transmitter_name.as_deref()
+    }
+
+    pub fn transmitter_error(&self) -> Option<&str> {
+        self.transmitter_error.as_deref()
     }
 
     pub fn send(&self, cmd: Command) -> bool {
@@ -454,7 +483,12 @@ const CUE_TARGET_LAG_MS: usize = 40;
 type CueStream = (cpal::Stream, String, rtrb::Producer<f32>);
 
 // [ENG-22]
-fn open_cue(host: &cpal::Host, name: &str, main_rate: u32) -> Result<CueStream, EngineError> {
+fn open_secondary(
+    host: &cpal::Host,
+    name: &str,
+    main_rate: u32,
+    label: &'static str,
+) -> Result<CueStream, EngineError> {
     let device = host
         .output_devices()
         .map_err(backend)?
@@ -466,11 +500,11 @@ fn open_cue(host: &cpal::Host, name: &str, main_rate: u32) -> Result<CueStream, 
     let config: cpal::StreamConfig = supported.into();
     let (tx, rx) = rtrb::RingBuffer::<f32>::new(main_rate as usize * 2);
     let stream = match format {
-        SampleFormat::F32 => build_cue::<f32>(&device, &config, rx, main_rate),
-        SampleFormat::I16 => build_cue::<i16>(&device, &config, rx, main_rate),
-        SampleFormat::U16 => build_cue::<u16>(&device, &config, rx, main_rate),
-        SampleFormat::I32 => build_cue::<i32>(&device, &config, rx, main_rate),
-        other => return Err(EngineError::UnsupportedFormat(format!("casque {other:?}"))),
+        SampleFormat::F32 => build_cue::<f32>(&device, &config, rx, main_rate, label),
+        SampleFormat::I16 => build_cue::<i16>(&device, &config, rx, main_rate, label),
+        SampleFormat::U16 => build_cue::<u16>(&device, &config, rx, main_rate, label),
+        SampleFormat::I32 => build_cue::<i32>(&device, &config, rx, main_rate, label),
+        other => return Err(EngineError::UnsupportedFormat(format!("{label} {other:?}"))),
     }?;
     Ok((stream, name, tx))
 }
@@ -481,6 +515,7 @@ fn build_cue<T>(
     config: &cpal::StreamConfig,
     mut rx: rtrb::Consumer<f32>,
     main_rate: u32,
+    label: &'static str,
 ) -> Result<cpal::Stream, EngineError>
 where
     T: SizedSample + FromSample<f32>,
@@ -528,7 +563,7 @@ where
                     }
                 }
             },
-            |err| eprintln!("casque : {err}"),
+            move |err| eprintln!("{label} : {err}"),
             None,
         )
         .map_err(backend)

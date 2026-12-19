@@ -25,8 +25,8 @@ ne pas le modifier à la main.
 | [`CORE`](#core) | Types communs du moteur audio (blast-core) | 3 |
 | [`DEC`](#dec) | Décodage, tags et rééchantillonnage (blast-core) | 18 |
 | [`DSP`](#dsp) | Traitement du signal : filtres, dynamique, chaîne antenne, effets de voix (blast-core) | 34 |
-| [`MIX`](#mix) | Mixeur temps réel (blast-core) | 22 |
-| [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 23 |
+| [`MIX`](#mix) | Mixeur temps réel (blast-core) | 23 |
+| [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 24 |
 | [`CAST`](#cast) | Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast) | 18 |
 | [`PROT`](#prot) | Protocoles Icecast / Shoutcast et statistiques (blast-cast) | 23 |
 | [`SSH`](#ssh) | Administration d'un Icecast distant par le client OpenSSH du système | 15 |
@@ -46,10 +46,10 @@ ne pas le modifier à la main.
 | [`PL`](#pl) | Playlist côté application | 24 |
 | [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
-| [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 199 |
-| [`UI`](#ui) | Interface : modules JavaScript | 214 |
+| [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 200 |
+| [`UI`](#ui) | Interface : modules JavaScript | 215 |
 | [`STY`](#sty) | Interface : feuille de style | 32 |
-| [`HTM`](#htm) | Interface : structure de la page | 65 |
+| [`HTM`](#htm) | Interface : structure de la page | 66 |
 
 ## CORE
 
@@ -1219,7 +1219,7 @@ pub struct Mixer {
 
 Exécute une commande de l'interface ; les titres remplacés partent dans une corbeille vidée hors du fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 320
+`crates/blast-core/src/mixer.rs` ligne 327
 
 ```rust
 pub fn apply(&mut self, cmd: Command) -> Option<Arc<Track>> {
@@ -1241,7 +1241,7 @@ pub fn apply(&mut self, cmd: Command) -> Option<Arc<Track>> {
 
 Produit un bloc de mélange sans séparer antenne et écoute locale.
 
-`crates/blast-core/src/mixer.rs` ligne 609
+`crates/blast-core/src/mixer.rs` ligne 616
 
 ```rust
 pub fn render<F: FnMut(Event)>(&mut self, out: &mut [f32], emit: F) {
@@ -1253,7 +1253,7 @@ pub fn render<F: FnMut(Event)>(&mut self, out: &mut [f32], emit: F) {
 
 Produit le mélange antenne (avec micro) et le mélange local (micro seulement si le retour est activé), applique ducking, auto-mix et traitement antenne.
 
-`crates/blast-core/src/mixer.rs` ligne 614
+`crates/blast-core/src/mixer.rs` ligne 621
 
 ```rust
 pub fn render_split<F: FnMut(Event)>(
@@ -1275,7 +1275,7 @@ pub fn render_split<F: FnMut(Event)>(
 
 Lit le micro dans sa file, limite le retard, filtre et applique les effets de voix.
 
-`crates/blast-core/src/mixer.rs` ligne 737
+`crates/blast-core/src/mixer.rs` ligne 750
 
 ```rust
 impl MicChain {
@@ -1304,7 +1304,7 @@ pub const CART_BASE: u16 = 1000;
 
 Variation de gain par échantillon pour que la musique parcoure toute la profondeur du ducking dans le temps réglé (descente ou remontée).
 
-`crates/blast-core/src/mixer.rs` ligne 749
+`crates/blast-core/src/mixer.rs` ligne 762
 
 ```rust
 fn duck_step(depth: f32, secs: f32, sample_rate: u32) -> f32 {
@@ -1338,7 +1338,7 @@ fn remaining_out(&self) -> usize {
 
 Interpolation linéaire entre deux échantillons et avance fractionnaire de la tête de lecture.
 
-`crates/blast-core/src/mixer.rs` ligne 539
+`crates/blast-core/src/mixer.rs` ligne 546
 
 ```rust
 let n = (slot.pos + 1).min(frames - 1);
@@ -1348,7 +1348,7 @@ let n = (slot.pos + 1).min(frames - 1);
 
 Branche la file vers la 2e sortie audio : la pré-écoute n'est plus mélangée à la sortie locale.
 
-`crates/blast-core/src/mixer.rs` ligne 270
+`crates/blast-core/src/mixer.rs` ligne 272
 
 ```rust
 pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
@@ -1360,7 +1360,7 @@ pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
 
 Somme des platines en CUE, après leur volume et avant le crossfader. Avec une sortie dédiée : CUE, ou le programme si aucun CUE. Sans : sortie locale en antenne à gauche et CUE à droite. Le flux diffusé n'est jamais touché.
 
-`crates/blast-core/src/mixer.rs` ligne 682
+`crates/blast-core/src/mixer.rs` ligne 695
 
 ```rust
 let cue = self
@@ -1372,6 +1372,18 @@ let cue = self
         let [al, ar] = acc.unwrap_or_default();
         Some([al + l, ar + r])
     })
+```
+
+### [MIX-30] Sortie émetteur
+
+Reçoit une copie du son antenne traité (après le limiteur, micro compris, sans pré-écoute ni retour) ; file pleine : le surplus est jeté sans bloquer le fil audio.
+
+`crates/blast-core/src/mixer.rs` ligne 277
+
+```rust
+pub fn attach_transmitter(&mut self, producer: rtrb::Producer<f32>) {
+    self.transmitter_out = Some(producer);
+}
 ```
 
 
@@ -1523,24 +1535,25 @@ pub struct Engine {
     _cue: Option<cpal::Stream>,
     cue_name: Option<String>,
     cue_error: Option<String>,
+    _transmitter: Option<cpal::Stream>,
+    transmitter_name: Option<String>,
+    transmitter_error: Option<String>,
     commands: Sender<Command>,
-    events: Receiver<Event>,
-    ticks: Receiver<Event>,
-    trash: Receiver<Arc<Track>>,
 …
 ```
 
 ### [ENG-11] Démarrage du moteur
 
-Ouvre la sortie demandée ou celle par défaut, et le micro choisi ; un micro absent n'empêche pas le démarrage.
+Ouvre la sortie demandée ou celle par défaut, le micro choisi, la sortie casque et la sortie émetteur ; un micro, un casque ou un émetteur absent n'empêche pas le démarrage.
 
-`crates/blast-core/src/engine.rs` ligne 114
+`crates/blast-core/src/engine.rs` ligne 117
 
 ```rust
 pub fn start_with(
     device: Option<&str>,
     mic: MicInput,
     cue: Option<&str>,
+    transmitter: Option<&str>,
 ) -> Result<Self, EngineError> {
     let host = cpal::default_host();
     let device = match device {
@@ -1548,7 +1561,6 @@ pub fn start_with(
             .output_devices()
             .map_err(backend)?
             .find(|d| d.name().map(|n| n == name).unwrap_or(false))
-            .ok_or_else(|| EngineError::DeviceNotFound(name.to_string()))?,
 …
 ```
 
@@ -1556,7 +1568,7 @@ pub fn start_with(
 
 Renvoie les événements du mixeur ; le tick passe par un canal séparé qui ne garde que le plus récent.
 
-`crates/blast-core/src/engine.rs` ligne 244
+`crates/blast-core/src/engine.rs` ligne 273
 
 ```rust
 pub fn try_event(&self) -> Option<Event> {
@@ -1571,7 +1583,7 @@ pub fn try_event(&self) -> Option<Event> {
 
 Vide la file du mélange antenne dans un tampon pour les encodeurs.
 
-`crates/blast-core/src/engine.rs` ligne 263
+`crates/blast-core/src/engine.rs` ligne 292
 
 ```rust
 pub fn read_master(&mut self, out: &mut Vec<f32>) -> usize {
@@ -1593,7 +1605,7 @@ pub fn read_master(&mut self, out: &mut Vec<f32>) -> usize {
 
 Libère hors du fil audio les titres retirés par le mixeur.
 
-`crates/blast-core/src/engine.rs` ligne 278
+`crates/blast-core/src/engine.rs` ligne 307
 
 ```rust
 pub fn collect_garbage(&self) {
@@ -1605,7 +1617,7 @@ pub fn collect_garbage(&self) {
 
 Mixeur, files et tampons déplacés dans le rappel de sortie.
 
-`crates/blast-core/src/engine.rs` ligne 284
+`crates/blast-core/src/engine.rs` ligne 313
 
 ```rust
 struct Parts {
@@ -1622,7 +1634,7 @@ struct Parts {
 
 Construit le flux de sortie pour un format d'échantillon et y fait tourner le mixeur.
 
-`crates/blast-core/src/engine.rs` ligne 294
+`crates/blast-core/src/engine.rs` ligne 323
 
 ```rust
 fn build<T>(
@@ -1644,7 +1656,7 @@ where
 
 Flux d'entrée et extrémité de lecture de sa file.
 
-`crates/blast-core/src/engine.rs` ligne 371
+`crates/blast-core/src/engine.rs` ligne 400
 
 ```rust
 type MicStream = (cpal::Stream, String, rtrb::Consumer<f32>);
@@ -1654,7 +1666,7 @@ type MicStream = (cpal::Stream, String, rtrb::Consumer<f32>);
 
 Ouvre le micro choisi et relie sa file au mixeur.
 
-`crates/blast-core/src/engine.rs` ligne 374
+`crates/blast-core/src/engine.rs` ligne 403
 
 ```rust
 fn open_mic(
@@ -1676,7 +1688,7 @@ fn open_mic(
 
 Convertit le micro en stéréo f32 et le pousse dans la file sans jamais bloquer.
 
-`crates/blast-core/src/engine.rs` ligne 407
+`crates/blast-core/src/engine.rs` ligne 436
 
 ```rust
 fn build_input<T>(
@@ -1698,49 +1710,49 @@ where
 
 Au-delà de 150 ms d'avance, la sortie casque saute pour revenir à 40 ms.
 
-`crates/blast-core/src/engine.rs` ligne 449
+`crates/blast-core/src/engine.rs` ligne 478
 
 ```rust
 const CUE_MAX_LAG_MS: usize = 150;
 ```
 
-### [ENG-21] Flux de pré-écoute
+### [ENG-21] Flux secondaire
 
-Flux audio du casque, nom de la sortie et file d'envoi.
+Flux audio d'une sortie secondaire (casque ou émetteur), nom de la sortie et file d'envoi.
 
-`crates/blast-core/src/engine.rs` ligne 453
+`crates/blast-core/src/engine.rs` ligne 482
 
 ```rust
 type CueStream = (cpal::Stream, String, rtrb::Producer<f32>);
 ```
 
-### [ENG-22] Ouverture de la sortie casque
+### [ENG-22] Ouverture d'une sortie secondaire
 
-Ouvre la sortie de pré-écoute par son nom et prépare son format.
+Ouvre une sortie secondaire (casque ou émetteur) par son nom et prépare son format.
 
-`crates/blast-core/src/engine.rs` ligne 456
+`crates/blast-core/src/engine.rs` ligne 485
 
 ```rust
-fn open_cue(host: &cpal::Host, name: &str, main_rate: u32) -> Result<CueStream, EngineError> {
+fn open_secondary(
+    host: &cpal::Host,
+    name: &str,
+    main_rate: u32,
+    label: &'static str,
+) -> Result<CueStream, EngineError> {
     let device = host
         .output_devices()
         .map_err(backend)?
         .find(|d| d.name().map(|n| n == name).unwrap_or(false))
         .ok_or_else(|| EngineError::DeviceNotFound(name.to_string()))?;
     let name = device.name().unwrap_or_default();
-    let supported = device.default_output_config().map_err(backend)?;
-    let format = supported.sample_format();
-    let config: cpal::StreamConfig = supported.into();
-    let (tx, rx) = rtrb::RingBuffer::<f32>::new(main_rate as usize * 2);
-    let stream = match format {
 …
 ```
 
-### [ENG-23] Lecture de la sortie casque
+### [ENG-23] Lecture d'une sortie secondaire
 
-Rééchantillonne la file de pré-écoute à la fréquence du casque (interpolation linéaire) ; silence progressif si la file est vide.
+Rééchantillonne la file à la fréquence de la sortie (interpolation linéaire), rattrape un retard de plus de 150 ms ; silence progressif si la file est vide.
 
-`crates/blast-core/src/engine.rs` ligne 478
+`crates/blast-core/src/engine.rs` ligne 512
 
 ```rust
 fn build_cue<T>(
@@ -1748,14 +1760,26 @@ fn build_cue<T>(
     config: &cpal::StreamConfig,
     mut rx: rtrb::Consumer<f32>,
     main_rate: u32,
+    label: &'static str,
 ) -> Result<cpal::Stream, EngineError>
 where
     T: SizedSample + FromSample<f32>,
 {
     let channels = (config.channels as usize).max(1);
     let step = main_rate as f64 / config.sample_rate.0 as f64;
-    let max_lag = main_rate as usize * 2 * CUE_MAX_LAG_MS / 1000;
 …
+```
+
+### [ENG-24] État de la sortie émetteur
+
+Nom de la sortie émetteur ouverte, ou l'erreur rencontrée.
+
+`crates/blast-core/src/engine.rs` ligne 252
+
+```rust
+pub fn transmitter_name(&self) -> Option<&str> {
+    self.transmitter_name.as_deref()
+}
 ```
 
 
@@ -7822,7 +7846,7 @@ Contenu de config.toml ; aucun mot de passe n'y figure.
 
 Lit config.toml ; un fichier illisible est mis de côté et remplacé par les valeurs par défaut.
 
-`app/src-tauri/src/config.rs` ligne 685
+`app/src-tauri/src/config.rs` ligne 697
 
 ```rust
 pub fn load(path: &Path) -> (AppConfig, Option<String>) {
@@ -7844,7 +7868,7 @@ pub fn load(path: &Path) -> (AppConfig, Option<String>) {
 
 Écrit config.toml via un fichier temporaire renommé, pour ne jamais laisser de fichier à moitié écrit.
 
-`app/src-tauri/src/config.rs` ligne 706
+`app/src-tauri/src/config.rs` ligne 718
 
 ```rust
 pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
@@ -7982,7 +8006,7 @@ pub struct ChatSettings {
 
 Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko.
 
-`app/src-tauri/src/config.rs` ligne 676
+`app/src-tauri/src/config.rs` ligne 688
 
 ```rust
 pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
@@ -7992,7 +8016,7 @@ pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
 
 Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés.
 
-`app/src-tauri/src/config.rs` ligne 679
+`app/src-tauri/src/config.rs` ligne 691
 
 ```rust
 pub fn valid_layout(json: &str) -> bool {
@@ -8005,7 +8029,7 @@ pub fn valid_layout(json: &str) -> bool {
 
 Action, combinaison en touches physiques (indépendante du clavier AZERTY/QWERTY), libellé affiché et option globale.
 
-`app/src-tauri/src/config.rs` ligne 595
+`app/src-tauri/src/config.rs` ligne 607
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -8022,7 +8046,7 @@ pub struct Binding {
 
 F1 à F12 pour les emplacements de pads, Espace pour parler, M pour le verrou, Ctrl+1/2/3 pour les bureaux.
 
-`app/src-tauri/src/config.rs` ligne 605
+`app/src-tauri/src/config.rs` ligne 617
 
 ```rust
 pub fn default_shortcuts() -> Vec<Binding> {
@@ -8044,7 +8068,7 @@ pub fn default_shortcuts() -> Vec<Binding> {
 
 256 raccourcis au plus.
 
-`app/src-tauri/src/config.rs` ligne 629
+`app/src-tauri/src/config.rs` ligne 641
 
 ```rust
 pub const SHORTCUTS_MAX: usize = 256;
@@ -8054,7 +8078,7 @@ pub const SHORTCUTS_MAX: usize = 256;
 
 Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants et jingles (par chemin).
 
-`app/src-tauri/src/config.rs` ligne 632
+`app/src-tauri/src/config.rs` ligne 644
 
 ```rust
 pub fn valid_action(action: &str) -> bool {
@@ -8076,7 +8100,7 @@ pub fn valid_action(action: &str) -> bool {
 
 Actions connues, combinaisons courtes faites de lettres, chiffres et +, pas de raccourci global sans touche physique.
 
-`app/src-tauri/src/config.rs` ligne 662
+`app/src-tauri/src/config.rs` ligne 674
 
 ```rust
 pub fn valid_bindings(list: &[Binding]) -> bool {
@@ -8218,7 +8242,7 @@ pub fn normalize_target(&self) -> Option<f32> {
 
 ### [CFG-33] Réglages Antenne FM
 
-Alarme de silence (seuil, délai, action, secours, seulement en diffusion) et codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau).
+Alarme de silence (seuil, délai, action, secours, seulement en diffusion), codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau) et carte son de l'émetteur.
 
 `app/src-tauri/src/config.rs` ligne 478
 
@@ -8242,7 +8266,7 @@ pub struct AntennaSettings {
 
 Actions en cas de silence (alerte, titre suivant, secours) et vitesses du port série.
 
-`app/src-tauri/src/config.rs` ligne 523
+`app/src-tauri/src/config.rs` ligne 525
 
 ```rust
 pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
@@ -8250,9 +8274,9 @@ pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
 
 ### [CFG-35] Nettoyage Antenne FM
 
-Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, refuse un réglage incomplet.
+Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, vide une sortie émetteur sans nom, refuse un réglage incomplet.
 
-`app/src-tauri/src/config.rs` ligne 528
+`app/src-tauri/src/config.rs` ligne 530
 
 ```rust
 pub fn sanitize(&mut self) -> Result<(), String> {
@@ -8274,7 +8298,7 @@ pub fn sanitize(&mut self) -> Result<(), String> {
 
 Liaison au codeur quand le RDS est activé.
 
-`app/src-tauri/src/config.rs` ligne 575
+`app/src-tauri/src/config.rs` ligne 587
 
 ```rust
 pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
@@ -10113,7 +10137,7 @@ pub struct Audio {
 
 Démarre le moteur sur la sortie choisie, se replie sur la sortie par défaut et journalise l'échec.
 
-`app/src-tauri/src/controller/mod.rs` ligne 99
+`app/src-tauri/src/controller/mod.rs` ligne 108
 
 ```rust
 impl Audio {
@@ -10121,13 +10145,13 @@ impl Audio {
         let wanted = config.audio.device.clone();
         let mic = voice::mic_input(&config.voice);
         let cue = cue_device(config);
-        let (engine, error) =
-            match Engine::start_with(wanted.as_deref(), mic.clone(), cue.as_deref()) {
-                Ok(e) => (Some(e), None),
-                Err(first) => match wanted {
-                    Some(_) => match Engine::start_with(None, mic, cue.as_deref()) {
-                        Ok(e) => (
-                            Some(e),
+        let tx = transmitter_device(config);
+        let (engine, error) = match Engine::start_with(
+            wanted.as_deref(),
+            mic.clone(),
+            cue.as_deref(),
+            tx.as_deref(),
+        ) {
 …
 ```
 
@@ -10135,7 +10159,7 @@ impl Audio {
 
 Résultats rendus par les fils de fond : scan, décodage d'un titre ou d'un pad, relevé d'auditeurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 144
+`app/src-tauri/src/controller/mod.rs` ligne 161
 
 ```rust
 enum Work {
@@ -10157,7 +10181,7 @@ enum Work {
 
 Horodatage Unix en millisecondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 184
+`app/src-tauri/src/controller/mod.rs` ligne 201
 
 ```rust
 pub fn now_ms() -> u64 {
@@ -10172,7 +10196,7 @@ pub fn now_ms() -> u64 {
 
 Horodatage Unix en secondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 192
+`app/src-tauri/src/controller/mod.rs` ligne 209
 
 ```rust
 pub fn now_secs() -> i64 {
@@ -10184,7 +10208,7 @@ pub fn now_secs() -> i64 {
 
 Démarre le fil du contrôleur avec audio et bibliothèque, renvoie le canal de commandes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 197
+`app/src-tauri/src/controller/mod.rs` ligne 214
 
 ```rust
 pub fn spawn(
@@ -10206,7 +10230,7 @@ pub fn spawn(
 
 Ouvre la base ; en cas d'échec, désactive historique et règles et prévient l'utilisateur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 230
+`app/src-tauri/src/controller/mod.rs` ligne 247
 
 ```rust
 fn open_library(
@@ -10228,7 +10252,7 @@ fn open_library(
 
 État central : platines, playlist, diffusion, pads, micro, OBS et automation.
 
-`app/src-tauri/src/controller/mod.rs` ligne 253
+`app/src-tauri/src/controller/mod.rs` ligne 270
 
 ```rust
 struct Controller {
@@ -10250,7 +10274,7 @@ struct Controller {
 
 Applique les réglages au moteur, connecte OBS si demandé, charge les pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 295
+`app/src-tauri/src/controller/mod.rs` ligne 312
 
 ```rust
 fn new(
@@ -10272,7 +10296,7 @@ fn new(
 
 Toutes les 15 ms : commandes de l'interface, travaux de fond, événements du moteur, prise antenne, OBS, sorties, statistiques et entretien.
 
-`app/src-tauri/src/controller/mod.rs` ligne 362
+`app/src-tauri/src/controller/mod.rs` ligne 379
 
 ```rust
 fn run(mut self) {
@@ -10294,7 +10318,7 @@ fn run(mut self) {
 
 Applique les résultats des fils de fond.
 
-`app/src-tauri/src/controller/mod.rs` ligne 388
+`app/src-tauri/src/controller/mod.rs` ligne 405
 
 ```rust
 fn drain_work(&mut self) {
@@ -10308,7 +10332,7 @@ fn drain_work(&mut self) {
 
 Lit jusqu'à 64 événements par tour et ne garde que le dernier tick.
 
-`app/src-tauri/src/controller/mod.rs` ligne 395
+`app/src-tauri/src/controller/mod.rs` ligne 412
 
 ```rust
 fn pump_engine(&mut self) {
@@ -10330,7 +10354,7 @@ fn pump_engine(&mut self) {
 
 Transmet une commande au mixeur si le moteur tourne.
 
-`app/src-tauri/src/controller/mod.rs` ligne 415
+`app/src-tauri/src/controller/mod.rs` ligne 432
 
 ```rust
 fn send(&self, cmd: Command) {
@@ -10344,7 +10368,7 @@ fn send(&self, cmd: Command) {
 
 Sérialise une vue et l'envoie à l'interface.
 
-`app/src-tauri/src/controller/mod.rs` ligne 422
+`app/src-tauri/src/controller/mod.rs` ligne 439
 
 ```rust
 fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
@@ -10359,7 +10383,7 @@ fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
 
 Affiche un message à l'utilisateur et journalise avertissements et erreurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 430
+`app/src-tauri/src/controller/mod.rs` ligne 447
 
 ```rust
 fn notice(&self, level: &'static str, message: impl Into<String>) {
@@ -10375,7 +10399,7 @@ fn notice(&self, level: &'static str, message: impl Into<String>) {
 
 Dirige chaque commande de l'interface vers son traitement, puis publie l'état.
 
-`app/src-tauri/src/controller/mod.rs` ligne 439
+`app/src-tauri/src/controller/mod.rs` ligne 456
 
 ```rust
 fn handle(&mut self, cmd: UiCommand) {
@@ -10397,7 +10421,7 @@ fn handle(&mut self, cmd: UiCommand) {
 
 Republie toutes les vues et l'avertissement de démarrage éventuel.
 
-`app/src-tauri/src/controller/mod.rs` ligne 597
+`app/src-tauri/src/controller/mod.rs` ligne 614
 
 ```rust
 fn refresh(&mut self) {
@@ -10419,7 +10443,7 @@ fn refresh(&mut self) {
 
 Applique traitement antenne, automation, OBS, voix, pads et sorties modifiés.
 
-`app/src-tauri/src/controller/mod.rs` ligne 614
+`app/src-tauri/src/controller/mod.rs` ligne 631
 
 ```rust
 fn apply_config(&mut self, cfg: AppConfig) {
@@ -10441,7 +10465,7 @@ fn apply_config(&mut self, cfg: AppConfig) {
 
 Dirige chaque résultat de fond vers son traitement.
 
-`app/src-tauri/src/controller/mod.rs` ligne 639
+`app/src-tauri/src/controller/mod.rs` ligne 656
 
 ```rust
 fn on_work(&mut self, w: Work) {
@@ -10463,7 +10487,7 @@ fn on_work(&mut self, w: Work) {
 
 Met à jour platines, vumètres et micro à chaque tick ; gère fin de titre, fondus et fin des sons de pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 679
+`app/src-tauri/src/controller/mod.rs` ligne 696
 
 ```rust
 fn on_event(&mut self, e: Event) {
@@ -10485,7 +10509,7 @@ fn on_event(&mut self, e: Event) {
 
 Platine désignée par la position du crossfader.
 
-`app/src-tauri/src/controller/mod.rs` ligne 727
+`app/src-tauri/src/controller/mod.rs` ligne 744
 
 ```rust
 fn on_air_side(&self) -> usize {
@@ -13356,7 +13380,7 @@ pub(super) fn chat_broadcast(&mut self, text: &str) {
 
 Applique le volume de chaque platine en dB (de -60, coupé, à +6) quand il change, à la reprise des réglages comme pendant un glissement du curseur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 543
+`app/src-tauri/src/controller/mod.rs` ligne 560
 
 ```rust
 fn apply_deck_gains(&mut self, gains: [f32; 2]) {
@@ -13410,7 +13434,7 @@ pub fn format_label(f: &AudioFormat) -> String {
 
 Borne le pitch à ±16 %, l'arrondit au dixième et envoie la vitesse au mixeur s'il a changé.
 
-`app/src-tauri/src/controller/mod.rs` ligne 573
+`app/src-tauri/src/controller/mod.rs` ligne 590
 
 ```rust
 fn set_pitch(&mut self, deck: Deck, percent: f32) {
@@ -13473,7 +13497,7 @@ pub struct CueView {
 
 Diffusion en cours, micro ouvert ou platine en lecture ; aucune sinon.
 
-`app/src-tauri/src/controller/mod.rs` ligne 560
+`app/src-tauri/src/controller/mod.rs` ligne 577
 
 ```rust
 pub(super) fn busy_reason(&self) -> Option<String> {
@@ -13566,7 +13590,7 @@ pub struct SilenceWatch {
 
 ### [CTL-201] Vue Antenne FM
 
-État de l'alarme de silence et du codeur RDS, dernier RadioText.
+État de l'alarme de silence et du codeur RDS, dernier RadioText, sortie émetteur ouverte ou son erreur.
 
 `app/src-tauri/src/controller/antenna.rs` ligne 59
 
@@ -13578,6 +13602,8 @@ pub struct AntennaView {
     pub rds: &'static str,
     pub rds_detail: String,
     pub rds_text: String,
+    pub transmitter: Option<String>,
+    pub transmitter_error: Option<String>,
 }
 ```
 
@@ -13585,7 +13611,7 @@ pub struct AntennaView {
 
 Réglages, surveillance, fil RDS en cours et secours à lancer après lecture du fichier.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 69
+`app/src-tauri/src/controller/antenna.rs` ligne 71
 
 ```rust
 #[derive(Default)]
@@ -13603,7 +13629,7 @@ pub struct AntennaState {
 
 Relance le fil RDS seulement si la liaison ou le protocole change, remet la surveillance à zéro quand elle est coupée.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 95
+`app/src-tauri/src/controller/antenna.rs` ligne 97
 
 ```rust
 pub(super) fn apply_antenna(&mut self, settings: AntennaSettings) {
@@ -13625,7 +13651,7 @@ pub(super) fn apply_antenna(&mut self, settings: AntennaSettings) {
 
 Construit le RadioText du titre à l'antenne (morceau seulement) et l'envoie s'il a changé.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 120
+`app/src-tauri/src/controller/antenna.rs` ligne 122
 
 ```rust
 pub(super) fn update_rds(&mut self) {
@@ -13647,7 +13673,7 @@ pub(super) fn update_rds(&mut self) {
 
 Reçoit l'état du fil RDS ; une erreur n'est notée au journal qu'à son premier passage.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 145
+`app/src-tauri/src/controller/antenna.rs` ligne 147
 
 ```rust
 pub(super) fn on_rds_status(&mut self, s: RdsStatus) {
@@ -13669,7 +13695,7 @@ pub(super) fn on_rds_status(&mut self, s: RdsStatus) {
 
 À chaque mesure du mélange antenne : surveille si l'alarme est active (et la diffusion lancée si demandé), met à jour la pastille.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 169
+`app/src-tauri/src/controller/antenna.rs` ligne 171
 
 ```rust
 pub(super) fn check_silence(&mut self) {
@@ -13691,7 +13717,7 @@ pub(super) fn check_silence(&mut self) {
 
 Alerte, puis lance le titre suivant ou le secours ; si le secours est introuvable, titre suivant.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 219
+`app/src-tauri/src/controller/antenna.rs` ligne 221
 
 ```rust
 fn silence_alarm(&mut self) {
@@ -13713,7 +13739,7 @@ fn silence_alarm(&mut self) {
 
 Une fois le fichier ou la playlist de secours ajouté en tête de « À suivre », le passe à l'antenne.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 250
+`app/src-tauri/src/controller/antenna.rs` ligne 252
 
 ```rust
 pub(super) fn rescue_if_pending(&mut self) {
@@ -13728,11 +13754,32 @@ pub(super) fn rescue_if_pending(&mut self) {
 
 Événement blast://antenna.
 
-`app/src-tauri/src/controller/antenna.rs` ligne 258
+`app/src-tauri/src/controller/antenna.rs` ligne 260
 
 ```rust
 pub(super) fn emit_antenna(&self) {
-    self.emit(EV_ANTENNA, &self.antenna.view);
+    let mut v = self.antenna.view.clone();
+    if let Some(e) = self.engine.as_ref() {
+        v.transmitter = e.transmitter_name().map(String::from);
+        v.transmitter_error = e.transmitter_error().map(String::from);
+    }
+    self.emit(EV_ANTENNA, &v);
+}
+```
+
+### [CTL-210] Carte son de l'émetteur
+
+Sortie émetteur choisie, si elle n'est ni la sortie principale ni celle du casque.
+
+`app/src-tauri/src/controller/mod.rs` ligne 99
+
+```rust
+fn transmitter_device(config: &AppConfig) -> Option<String> {
+    config.antenna.transmitter_device.clone().filter(|t| {
+        !t.is_empty()
+            && Some(t) != config.audio.device.as_ref()
+            && Some(t) != config.audio.cue_device.as_ref()
+    })
 }
 ```
 
@@ -14506,7 +14553,7 @@ Remplit une liste de sorties ou de micros avec l'entrée par défaut.
 `app/ui/js/settings.js` ligne 72
 
 ```js
-function fillDevices(sel, list, def, defLabel, value) {
+export function fillDevices(sel, list, def, defLabel, value) {
   sel.innerHTML = "";
   const d = document.createElement("option");
   d.value = "";
@@ -17281,13 +17328,18 @@ const auraForm = $("#aura-form").elements;
 
 Remplit le formulaire depuis les réglages.
 
-`app/ui/js/antenna.js` ligne 4
+`app/ui/js/antenna.js` ligne 6
 
 ```js
 export function fillAntenna(view) {
   const f = $("#antenna-form");
-  fillForm(f, { ...view.antenna, silence_file: view.antenna.silence_file || "", rds_baud: String(view.antenna.rds_baud) });
+  const { transmitter_device, ...rest } = view.antenna;
+  fillForm(f, { ...rest, silence_file: view.antenna.silence_file || "", rds_baud: String(view.antenna.rds_baud) });
+  const others = view.devices.filter((d) => d !== view.audio.device && d !== view.audio.cue_device);
+  if (transmitter_device && !others.includes(transmitter_device)) others.unshift(transmitter_device);
+  fillDevices(f.elements.transmitter_device, others, null, "Aucune (pas de sortie émetteur)", transmitter_device);
   toggleFields();
+  showTransmitter();
 }
 ```
 
@@ -17295,7 +17347,7 @@ export function fillAntenna(view) {
 
 Lit le formulaire et type les nombres.
 
-`app/ui/js/antenna.js` ligne 11
+`app/ui/js/antenna.js` ligne 18
 
 ```js
 function antennaValues() {
@@ -17304,19 +17356,20 @@ function antennaValues() {
     antenna: {
       ...v,
       silence_file: v.silence_file.trim() || null,
+      transmitter_device: v.transmitter_device || null,
       rds_baud: Number(v.rds_baud),
       rds_port: v.rds_port | 0,
       silence_secs: v.silence_secs | 0,
     },
   };
-}
+…
 ```
 
 ### [UI-201] Champs selon le choix
 
 Montre les champs réseau ou série, et le secours seulement si l'action le demande.
 
-`app/ui/js/antenna.js` ligne 25
+`app/ui/js/antenna.js` ligne 33
 
 ```js
 function toggleFields() {
@@ -17330,7 +17383,7 @@ function toggleFields() {
 
 Affiche l'état du silence (secondes écoulées) et du RDS, détail en infobulle.
 
-`app/ui/js/antenna.js` ligne 32
+`app/ui/js/antenna.js` ligne 40
 
 ```js
 const SILENCE = { watching: ["Silence : surveillé", ""], silent: ["Silence", "warn"], alarm: ["SILENCE", "bad"] };
@@ -17340,7 +17393,7 @@ const SILENCE = { watching: ["Silence : surveillé", ""], silent: ["Silence", "w
 
 Enregistrer, tester le RDS, choisir le secours ; un clic sur une pastille ouvre l'onglet.
 
-`app/ui/js/antenna.js` ligne 55
+`app/ui/js/antenna.js` ligne 77
 
 ```js
 export function init() {
@@ -17572,6 +17625,25 @@ function sshValues() {
     sudo: f.ssh_sudo.checked,
   };
 …
+```
+
+### [UI-216] État de la sortie émetteur
+
+Affiche la sortie émetteur en service ou son erreur.
+
+`app/ui/js/antenna.js` ligne 44
+
+```js
+function showTransmitter() {
+  const el = $("#transmitter-status");
+  if (!el || !lastView) return;
+  el.textContent = lastView.transmitter_error
+    ? `Erreur : ${lastView.transmitter_error}`
+    : lastView.transmitter
+      ? `En service : ${lastView.transmitter}.`
+      : "";
+  el.className = lastView.transmitter_error ? "bad" : "";
+}
 ```
 
 
@@ -17978,7 +18050,7 @@ Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne o
 
 Colonnes de la liste des liaisons MIDI.
 
-`app/ui/style.css` ligne 1080
+`app/ui/style.css` ligne 1081
 
 ```css
 .midi-row { grid-template-columns: minmax(0, 1fr) 170px 96px 34px; }
@@ -18202,7 +18274,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 908
+`app/ui/index.html` ligne 916
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -18277,7 +18349,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 850
+`app/ui/index.html` ligne 858
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -18292,7 +18364,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 739
+`app/ui/index.html` ligne 747
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -18321,7 +18393,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 818
+`app/ui/index.html` ligne 826
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -18351,7 +18423,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 937
+`app/ui/index.html` ligne 945
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -18366,7 +18438,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 945
+`app/ui/index.html` ligne 953
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -18381,7 +18453,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 958
+`app/ui/index.html` ligne 966
 
 ```html
 <header class="ice-head">
@@ -18396,7 +18468,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 980
+`app/ui/index.html` ligne 988
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -18411,7 +18483,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1007
+`app/ui/index.html` ligne 1015
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -18426,7 +18498,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1072
+`app/ui/index.html` ligne 1080
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -18441,7 +18513,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1123
+`app/ui/index.html` ligne 1131
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -18456,7 +18528,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1140
+`app/ui/index.html` ligne 1148
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -18471,7 +18543,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1153
+`app/ui/index.html` ligne 1161
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -18486,7 +18558,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1205
+`app/ui/index.html` ligne 1213
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -18501,7 +18573,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1233
+`app/ui/index.html` ligne 1241
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -18511,7 +18583,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1220
+`app/ui/index.html` ligne 1228
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -18646,7 +18718,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 713
+`app/ui/index.html` ligne 721
 
 ```html
   <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -18683,7 +18755,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 917
+`app/ui/index.html` ligne 925
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -18776,7 +18848,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1236
+`app/ui/index.html` ligne 1244
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -18791,7 +18863,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 875
+`app/ui/index.html` ligne 883
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -18836,7 +18908,7 @@ Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleu
 
 Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio.
 
-`app/ui/index.html` ligne 718
+`app/ui/index.html` ligne 726
 
 ```html
 <div class="grid2">
@@ -18894,7 +18966,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 887
+`app/ui/index.html` ligne 895
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -18909,7 +18981,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1168
+`app/ui/index.html` ligne 1176
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -18918,4 +18990,19 @@ Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, s
   <label>Port SSH<input name="ssh_port" type="number" min="1" max="65535"></label>
   <label>Utilisateur<input name="ssh_user" placeholder="blast"></label>
   <label>Clé privée<span class="pw"><input name="ssh_key" placeholder="vide : clés et agent SSH habituels"><button type="button" class="btn small" id="ice-pick-key">Parcourir…</button></span></label>
+```
+
+### [HTM-66] Sortie émetteur
+
+Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
+
+`app/ui/index.html` ligne 682
+
+```html
+<div class="form-section">Sortie émetteur</div>
+<div class="grid2">
+  <label class="span2">Carte son de l'émetteur
+    <select name="transmitter_device"></select>
+  </label>
+  <p class="muted span2">Envoie le son antenne traité (micro compris, sans pré-écoute ni retour) sur une carte son dédiée, reliée à l'émetteur ou au codeur FM. Choisis une autre sortie que celle de tes enceintes et du casque. Pris en compte au redémarrage de BLAST. <span id="transmitter-status"></span></p>
 ```

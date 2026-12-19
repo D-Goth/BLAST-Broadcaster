@@ -70,7 +70,7 @@ function currentOutput() {
 }
 
 // [UI-45]
-function fillDevices(sel, list, def, defLabel, value) {
+export function fillDevices(sel, list, def, defLabel, value) {
   sel.innerHTML = "";
   const d = document.createElement("option");
   d.value = "";
