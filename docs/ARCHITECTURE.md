@@ -197,6 +197,10 @@ que lisent VLC, les navigateurs et la plupart des lecteurs. Icecast 2.4 affiche 
 pages d'état, mais pas encore celui d'un flux Opus (les auditeurs le reçoivent quand même). Opus n'encode qu'à 48 kHz :
 le son antenne est rééchantillonné par FFT si la carte tourne à 44,1 kHz.
 
+libopus est compilé par CMake depuis les sources fournies avec `audiopus_sys`. Leur `CMakeLists.txt` demande une
+version de CMake trop ancienne pour CMake 4 : `.cargo/config.toml` fixe `CMAKE_POLICY_VERSION_MINIMUM=3.5` pour que
+la compilation passe avec toutes les versions.
+
 Le thread audio ne fait qu'écrire dans le tampon circulaire, sans verrou ni allocation. Si une sortie
 est lente, ses blocs en attente sont abandonnés (128 blocs, environ 1,5 s) : elle ne peut jamais bloquer
 le son local ni les autres sorties. Les valeurs envoyées dans les en-têtes sont nettoyées des retours à la ligne.
