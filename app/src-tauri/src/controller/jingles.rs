@@ -212,6 +212,9 @@ impl Controller {
     }
 
     pub(super) fn on_voice_ended(&mut self, voice_id: u16) {
+        if voice_id >= blast_core::VOICE_BASE {
+            return;
+        }
         if voice_id >= CART_BASE {
             self.on_cart_ended((voice_id - CART_BASE) as usize);
         } else {

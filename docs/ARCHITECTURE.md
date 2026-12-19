@@ -73,6 +73,13 @@ l'autre démarre et le crossfader glisse vers elle. Si la platine suivante est c
 
 Un mix d'une heure occupe environ 9 Mo au lieu de 1,3 Go. La **fin audible** (dernière image au-dessus de
 −50 dBFS) est mesurée pour tous les titres ; l'auto-mix cale son fondu dessus, pour ne pas jouer un blanc de fin.
+
+**Forme d'onde (M3b)** : chaque titre porte 800 crêtes sur un octet (`Track::waveform`). Un titre décodé
+entièrement les calcule au décodage ; un titre lu en flux les reçoit du fil d'analyse, qui les publie avec la fin
+audible. La vue de platine annonce une onde prête (`wave`, clé du chargement) et la fin audible (`end`, fraction du
+titre) ; l'interface demande alors les crêtes en binaire (`deck_wave`) une seule fois par titre et les dessine dans
+un canevas, partie jouée à la couleur de la platine. La zone de fondu de l'auto-mix se termine sur la fin audible,
+marquée d'un trait pointillé.
 Opus est décodé par libopus (pré-saut retiré), Symphonia ne fournissant que le conteneur Ogg.
 
 ## Application de bureau (M3a)
@@ -363,6 +370,31 @@ Le tirage ([CTL-146]) exclut les titres déjà prévus ou sur une platine, appli
 séparation que la playlist ([CTL-150]) et évite de prévoir deux fois de suite le même artiste. Si une
 catégorie n'a plus aucun titre conforme, les règles sont assouplies pour elle (avertissement unique) ;
 si elle est vide, la case est passée (avertissement unique).
+
+**Critères détaillés (M10)** : une catégorie peut aussi exclure des genres et des artistes, borner la durée et
+imposer un temps de repos ([LIB-64]) : un titre joué il y a moins de X heures n'est pas tiré, même si les règles
+de séparation sont assouplies. Le compteur de l'éditeur donne les titres correspondants et ceux disponibles
+maintenant.
+
+**Heure pile (M10)** : une grille ou une émission peut démarrer à l'heure pile ([LIB-65]). Au changement
+d'heure ([VTR-21]), le contrôleur retire de la file les titres tirés par la grille précédente, éjecte la platine
+en attente si elle venait de la grille, et remplit avec la nouvelle ([VTR-22]). Le titre en cours finit
+normalement s'il se termine dans les 30 s ; sinon BLAST enchaîne en fondu. Le jingle de l'heure part avec le
+premier titre de la nouvelle heure, sur un pad de voix qui baisse la musique ([MIX-32]). Dans les 20 minutes
+qui précèdent, le tirage préfère les titres qui tiennent dans le temps restant ([VTR-25]).
+
+## Voice tracking (M10)
+
+L'enregistrement passe par le mixeur : pendant qu'on enregistre, il copie le micro traité (filtre, effets, égaliseur,
+gain), qu'il soit ouvert à l'antenne ou non, dans un anneau dédié ([MIX-34]). Un fil vide cet anneau dans un WAV
+mono 16 bits ([VTR-11]) rangé dans un dossier `VOIX` ; c'est ce dossier qui fait reconnaître une voix
+([VTR-05]), y compris après un redémarrage. La voix est placée en tête de la file À suivre.
+
+Une voix en tête de file n'est jamais chargée sur une platine : l'auto-mix charge le titre suivant comme
+d'habitude, mais le mixeur ne fait plus de transition automatique ([MIX-04] `HoldAutomix`) tant que la voix attend
+ou joue. À chaque tick ([VTR-18]), le contrôleur décode la voix, la lance quand la fin audible du titre en cours
+est à moins de N secondes (3 par défaut), sur un pad de voix qui baisse la musique, puis lance le titre suivant
+M secondes (2 par défaut) avant la fin de la voix, en fondu si le titre précédent joue encore ([VTR-19]).
 
 ## Verre dépoli
 

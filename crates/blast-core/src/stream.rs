@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{fence, AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{fence, AtomicBool, AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -17,7 +17,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 use symphonia::core::units::Time;
 
-use crate::decode::DecodeError;
+use crate::decode::{DecodeError, WAVE_BINS};
 use crate::dsp::{db_to_gain, normalization_db, LoudnessMeter};
 
 // [STR-01]
@@ -44,6 +44,8 @@ pub struct StreamPcm {
     gain: AtomicU32,
     audible_end: AtomicUsize,
     stop: AtomicBool,
+    peaks: Box<[AtomicU8]>,
+    analysed: AtomicBool,
 }
 
 impl StreamPcm {
@@ -64,6 +66,8 @@ impl StreamPcm {
             gain: AtomicU32::new(1.0f32.to_bits()),
             audible_end: AtomicUsize::new(usize::MAX),
             stop: AtomicBool::new(false),
+            peaks: (0..WAVE_BINS).map(|_| AtomicU8::new(0)).collect(),
+            analysed: AtomicBool::new(false),
         }
     }
 
@@ -76,6 +80,19 @@ impl StreamPcm {
             usize::MAX => None,
             n => Some(n),
         }
+    }
+
+    pub fn analysed(&self) -> bool {
+        self.analysed.load(Ordering::Acquire)
+    }
+
+    pub fn peaks(&self) -> Option<Vec<u8>> {
+        self.analysed.load(Ordering::Acquire).then(|| {
+            self.peaks
+                .iter()
+                .map(|p| p.load(Ordering::Relaxed))
+                .collect()
+        })
     }
 
     pub fn gain_db(&self) -> f32 {
@@ -565,9 +582,11 @@ fn feed(pcm: Arc<StreamPcm>, mut src: Source, mut rs: StreamResampler, target_ra
 
 // [STR-17]
 fn analyse(pcm: Arc<StreamPcm>, path: PathBuf, target_rate: u32, normalize: Option<f32>) {
-    let Ok((mut src, rate, _)) = Source::open(&path) else {
+    let Ok((mut src, rate, n_src)) = Source::open(&path) else {
         return;
     };
+    let n_src = n_src.unwrap_or(1).max(1) as usize;
+    let mut bins = vec![0u8; WAVE_BINS];
     let mut meter = LoudnessMeter::new(rate as f32);
     let threshold = db_to_gain(SILENCE_DB);
     let mut frames = 0usize;
@@ -580,8 +599,14 @@ fn analyse(pcm: Arc<StreamPcm>, path: PathBuf, target_rate: u32, normalize: Opti
             _ => break,
         }
         for (i, f) in buf.chunks_exact(2).enumerate() {
-            if f[0].abs() > threshold || f[1].abs() > threshold {
+            let a = f[0].abs().max(f[1].abs());
+            if a > threshold {
                 last_loud = frames + i + 1;
+            }
+            let b = ((frames + i) * WAVE_BINS / n_src).min(WAVE_BINS - 1);
+            let v = (a.min(1.0) * 255.0) as u8;
+            if v > bins[b] {
+                bins[b] = v;
             }
         }
         frames += buf.len() / 2;
@@ -599,6 +624,10 @@ fn analyse(pcm: Arc<StreamPcm>, path: PathBuf, target_rate: u32, normalize: Opti
         let db = normalization_db(lufs, meter.peak(), target);
         pcm.gain.store(db_to_gain(db).to_bits(), Ordering::Relaxed);
     }
+    for (cell, v) in pcm.peaks.iter().zip(bins) {
+        cell.store(v, Ordering::Relaxed);
+    }
+    pcm.analysed.store(true, Ordering::Release);
 }
 
 // [STR-19]
@@ -683,6 +712,12 @@ mod tests {
         );
         assert!(wait(|| pcm.frame(500).is_some()), "retour au début");
         assert!(wait(|| pcm.audible_end().is_some()));
+        let p = pcm.peaks().unwrap();
+        assert_eq!(p.len(), WAVE_BINS);
+        assert!(
+            p[10] > 60 && p[WAVE_BINS - 5] == 0,
+            "son puis silence de fin"
+        );
         let end = pcm.audible_end().unwrap();
         assert!((end as i64 - 40 * 48_000).abs() < 480, "{end}");
         assert!(

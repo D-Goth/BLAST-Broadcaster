@@ -1,4 +1,4 @@
-import { $, $$, T, send, invoke, toast, setResult, formValues, fillForm } from "./core.js";
+import { $, $$, T, send, invoke, toast, setResult, formValues, fillForm, pickAudio } from "./core.js";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const PALETTE = ["#FF1654", "#1F6FEB", "#D9730D", "#0E9F6E", "#7A5AF8", "#E5B800", "#00B3C7", "#B4436C"];
@@ -66,6 +66,23 @@ function dot(color) {
   return d;
 }
 
+// [UI-224]
+function mmss(s) {
+  if (!(s > 0)) return "";
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+}
+
+// [UI-225]
+function secs(v) {
+  const t = String(v || "").trim();
+  if (!t) return null;
+  const parts = t.split(":").map(Number);
+  if (parts.some((p) => !Number.isFinite(p) || p < 0)) return null;
+  const s = parts.length === 1 ? parts[0] * 60 : parts[0] * 60 + parts[1];
+  return s > 0 ? s : null;
+}
+
 // [UI-92]
 function renderCategories() {
   const box = $("#cat-list");
@@ -96,6 +113,11 @@ function renderCategories() {
     year_max: r.year_max ?? "",
     bpm_min: r.bpm_min ?? "",
     bpm_max: r.bpm_max ?? "",
+    genres_out: (r.genres_out || []).join(", "),
+    artists_out: (r.artists_out || []).join(", "),
+    duration_min: mmss(r.duration_min),
+    duration_max: mmss(r.duration_max),
+    rest_hours: r.rest_hours ?? "",
     folders: r.folders.join("\n"),
     playlists: (r.playlists || []).join("\n"),
   });
@@ -118,6 +140,11 @@ function readCategory() {
     year_max: raw("year_max"),
     bpm_min: raw("bpm_min"),
     bpm_max: raw("bpm_max"),
+    genres_out: words(v.genres_out),
+    artists_out: words(v.artists_out),
+    duration_min: secs(v.duration_min),
+    duration_max: secs(v.duration_max),
+    rest_hours: raw("rest_hours"),
     folders: lines(v.folders),
     playlists: lines(v.playlists),
   };
@@ -135,8 +162,10 @@ function refreshCount() {
     const cat = rot.categories.find((c) => c.id === selCat);
     if (!cat) return;
     try {
-      const [n] = await invoke("rotation_counts", { rules: [cat.rule] });
-      $("#cat-count").textContent = `${n} titre${n > 1 ? "s" : ""} correspondent`;
+      const [[n, free]] = await invoke("rotation_counts", { rules: [cat.rule] });
+      let txt = `${n} titre${n > 1 ? "s" : ""} correspondent`;
+      if (cat.rule.rest_hours > 0) txt += ` · ${free} disponible${free > 1 ? "s" : ""} maintenant`;
+      $("#cat-count").textContent = txt;
     } catch (e) {
       $("#cat-count").textContent = "";
     }
@@ -161,7 +190,8 @@ function renderClocks() {
   const clock = rot.clocks.find((k) => k.id === selClock);
   $("#clock-form").hidden = !clock;
   if (!clock) return;
-  fillForm($("#clock-form"), { name: clock.name, color: clock.color || "#1F6FEB" });
+  fillForm($("#clock-form"), { name: clock.name, color: clock.color || "#1F6FEB", on_hour: !!clock.on_hour, hour_jingle: clock.hour_jingle || "" });
+  syncHourBox($("#clock-form"));
   renderSlots(clock);
 }
 
@@ -223,7 +253,10 @@ function renderPrograms() {
   }
   const prog = rot.programs.find((p) => p.id === selProg);
   $("#prog-form").hidden = !prog;
-  if (prog) fillForm($("#prog-form"), { name: prog.name, color: prog.color || "#7A5AF8", path: prog.path });
+  if (prog) {
+    fillForm($("#prog-form"), { name: prog.name, color: prog.color || "#7A5AF8", path: prog.path, on_hour: !!prog.on_hour, hour_jingle: prog.hour_jingle || "" });
+    syncHourBox($("#prog-form"));
+  }
 }
 
 // [UI-107]
@@ -234,6 +267,9 @@ function readProgram() {
   prog.name = v.name.trim();
   prog.color = v.color;
   prog.path = v.path.trim();
+  prog.on_hour = !!v.on_hour;
+  prog.hour_jingle = v.hour_jingle.trim();
+  syncHourBox($("#prog-form"));
   const item = $("#prog-list .rot-item.active");
   if (item) {
     $(".rot-name", item).textContent = prog.name || "Sans nom";
@@ -333,6 +369,19 @@ async function pickM3u(title) {
   return picked || null;
 }
 
+// [UI-228]
+function syncHourBox(form) {
+  $(".hour-box", form).classList.toggle("on", form.elements.on_hour.checked);
+}
+
+// [UI-229]
+async function pickHourJingle(form) {
+  const [f] = await pickAudio(false, "Jingle de l'heure pile");
+  if (!f) return;
+  form.elements.hour_jingle.value = f;
+  form.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 async function pickDir(title) {
   const picked = await T.dialog.open({ directory: true, multiple: false, title });
   return picked || null;
@@ -347,7 +396,7 @@ export function init() {
   });
   $("#lib-rescan").addEventListener("click", () => send({ type: "library_rescan" }));
   $("#cat-add").addEventListener("click", () => {
-    const c = { id: uid("cat"), name: `Catégorie ${rot.categories.length + 1}`, color: pickColor(rot.categories), rule: { kinds: ["morceau"], genres: [], year_min: null, year_max: null, bpm_min: null, bpm_max: null, folders: [], playlists: [] } };
+    const c = { id: uid("cat"), name: `Catégorie ${rot.categories.length + 1}`, color: pickColor(rot.categories), rule: { kinds: ["morceau"], genres: [], year_min: null, year_max: null, bpm_min: null, bpm_max: null, folders: [], playlists: [], genres_out: [], artists_out: [], duration_min: null, duration_max: null, rest_hours: null } };
     rot.categories.push(c);
     selCat = c.id;
     renderCategories();
@@ -378,6 +427,8 @@ export function init() {
     renderPrograms();
   });
   $("#prog-form").addEventListener("input", readProgram);
+  $("#prog-hour-pick").addEventListener("click", () => pickHourJingle($("#prog-form")));
+  $("#clock-hour-pick").addEventListener("click", () => pickHourJingle($("#clock-form")));
   $("#prog-form").addEventListener("submit", (e) => e.preventDefault());
   $("#prog-pick").addEventListener("click", async () => {
     const f = await pickM3u("Playlist de l'émission");
@@ -415,6 +466,9 @@ export function init() {
     const v = formValues($("#clock-form"));
     clock.name = v.name.trim();
     clock.color = v.color;
+    clock.on_hour = !!v.on_hour;
+    clock.hour_jingle = v.hour_jingle.trim();
+    syncHourBox($("#clock-form"));
     const item = $("#clock-list .rot-item.active");
     if (item) {
       $(".rot-name", item).textContent = `${clock.name || "Sans nom"} · ${clock.slots.length} case(s)`;

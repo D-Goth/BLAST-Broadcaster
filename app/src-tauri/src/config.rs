@@ -413,6 +413,34 @@ pub struct AppConfig {
     pub shortcuts: Option<Vec<Binding>>,
     pub antenna: AntennaSettings,
     pub midi: MidiSettings,
+    pub voicetrack: VoiceTrackSettings,
+}
+
+// [CFG-41]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VoiceTrackSettings {
+    pub lead_s: f32,
+    pub next_s: f32,
+    pub dir: Option<String>,
+}
+
+impl Default for VoiceTrackSettings {
+    fn default() -> Self {
+        Self {
+            lead_s: 3.0,
+            next_s: 2.0,
+            dir: None,
+        }
+    }
+}
+
+impl VoiceTrackSettings {
+    pub fn sanitize(&mut self) {
+        self.lead_s = self.lead_s.clamp(0.0, 30.0);
+        self.next_s = self.next_s.clamp(0.0, 30.0);
+        self.dir = self.dir.take().filter(|d| !d.trim().is_empty());
+    }
 }
 
 // [CFG-37]
@@ -866,6 +894,7 @@ mod tests {
             name: "Soirée".into(),
             color: "#7A5AF8".into(),
             slots: vec!["metal".into()],
+            ..Default::default()
         });
         cfg.rotation
             .categories

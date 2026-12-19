@@ -12,6 +12,7 @@ mod queue;
 mod rotation;
 mod views;
 mod voice;
+mod voicetrack;
 
 #[cfg(test)]
 mod tests;
@@ -48,6 +49,7 @@ use queue::QueueState;
 use rotation::RotationState;
 use views::{Notice, EV_NOTICE};
 use voice::MicState;
+use voicetrack::VoiceTrackState;
 
 // [CTL-189]
 const DECK_GAIN_MIN_DB: f32 = -60.0;
@@ -59,6 +61,9 @@ const DECK_PITCH_MAX: f32 = 16.0;
 pub trait Ui: Send + 'static {
     fn emit(&self, event: &'static str, payload: serde_json::Value);
     fn pictures_dir(&self) -> PathBuf;
+    fn voice_dir(&self) -> PathBuf {
+        std::env::temp_dir().join("BLAST").join("VOIX")
+    }
 }
 
 // [CTL-02]
@@ -76,6 +81,16 @@ impl Ui for TauriUi {
             .path()
             .picture_dir()
             .unwrap_or_else(|_| std::env::temp_dir())
+    }
+
+    fn voice_dir(&self) -> PathBuf {
+        self.0
+            .path()
+            .audio_dir()
+            .or_else(|_| self.0.path().app_data_dir())
+            .unwrap_or_else(|_| std::env::temp_dir())
+            .join("BLAST")
+            .join("VOIX")
     }
 }
 
@@ -209,6 +224,19 @@ enum Work {
         result: Result<Track, String>,
     },
     Chat(chat::ChatSource, u64, blast_live::ChatEvent),
+    VoiceRecorded {
+        path: PathBuf,
+        keep: bool,
+        result: Result<f64, String>,
+    },
+    VoiceDecoded {
+        id: u64,
+        result: Result<Track, String>,
+    },
+    HourJingleDecoded {
+        path: String,
+        result: Result<Track, String>,
+    },
 }
 
 // [CTL-06]
@@ -319,6 +347,7 @@ struct Controller {
     queue: QueueState,
     chat: ChatState,
     antenna: antenna::AntennaState,
+    vt: VoiceTrackState,
 }
 
 impl Controller {
@@ -334,6 +363,7 @@ impl Controller {
     ) -> Self {
         let (work_tx, work_rx) = unbounded();
         let mic = MicState::from_engine(audio.engine.as_ref());
+        let voice_dir = ui.voice_dir();
         let mut c = Self {
             ui,
             rx,
@@ -372,6 +402,7 @@ impl Controller {
             queue: QueueState::default(),
             chat: ChatState::new(config.chat.clone()),
             antenna: antenna::AntennaState::new(config.antenna.clone()),
+            vt: VoiceTrackState::new(config.voicetrack.clone(), voice_dir),
         };
         c.send(Command::SetMasterParams(master_preset(&c.master_preset)));
         if c.obs.settings.auto_connect {
@@ -477,11 +508,17 @@ impl Controller {
                 let cover = self.decks[deck.index()].meta.cover.as_ref();
                 let _ = reply.send(cover.map(|(_, c)| c.clone()));
             }
+            UiCommand::Wave { deck, reply } => {
+                let track = self.decks[deck.index()].meta.track.as_ref();
+                let _ = reply.send(track.map(|(_, t)| t.clone()));
+            }
             UiCommand::Shutdown { done } => {
                 self.flush_queue();
                 let _ = done.send(());
             }
             UiCommand::CastStart => self.start_casting(),
+            UiCommand::VoiceRecord => self.voice_record_start(),
+            UiCommand::VoiceStop { keep } => self.voice_record_stop(keep),
             UiCommand::CastStop => self.stop_casting(),
             UiCommand::Next { deck } => self.next(deck),
             UiCommand::MicOpen { open } => self.mic_open(open),
@@ -664,6 +701,7 @@ impl Controller {
         self.apply_outputs(cfg.outputs);
         self.apply_chat(cfg.chat);
         self.apply_antenna(cfg.antenna);
+        self.apply_voicetrack(cfg.voicetrack);
     }
 
     // [CTL-21]
@@ -703,6 +741,11 @@ impl Controller {
                 result,
             } => self.on_jingle_decoded(generation, index, result),
             Work::Chat(source, generation, e) => self.on_chat(source, generation, e),
+            Work::VoiceRecorded { path, keep, result } => {
+                self.on_voice_recorded(path, keep, result)
+            }
+            Work::VoiceDecoded { id, result } => self.on_voice_decoded(id, result),
+            Work::HourJingleDecoded { path, result } => self.on_hour_jingle_decoded(path, result),
         }
     }
 
@@ -733,6 +776,8 @@ impl Controller {
                 self.crossfader = crossfader;
                 self.peak = peak;
                 self.deck_peak = deck_peak;
+                self.voice_tick();
+                self.hour_tick();
                 self.fill_automix();
                 self.update_song();
                 self.update_rds();

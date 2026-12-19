@@ -65,6 +65,7 @@ pub struct SettingsView {
     shortcuts: Vec<crate::config::Binding>,
     antenna: crate::config::AntennaSettings,
     midi: crate::config::MidiSettings,
+    voicetrack: crate::config::VoiceTrackSettings,
     warning: Option<String>,
 }
 
@@ -90,6 +91,7 @@ impl App {
                 .unwrap_or_else(crate::config::default_shortcuts),
             antenna: cfg.antenna.clone(),
             midi: cfg.midi.clone(),
+            voicetrack: cfg.voicetrack.clone(),
             layout: cfg
                 .layout
                 .clone()
@@ -306,6 +308,28 @@ pub async fn deck_cover(
     Ok(tauri::ipc::Response::new(
         cover.map(|c| c.data.clone()).unwrap_or_default(),
     ))
+}
+
+// [APP-61]
+#[tauri::command]
+pub async fn deck_wave(
+    state: tauri::State<'_, App>,
+    deck: crate::controller::Deck,
+) -> Result<tauri::ipc::Response, String> {
+    let (reply, rx) = crossbeam_channel::bounded(1);
+    state
+        .tx
+        .send(UiCommand::Wave { deck, reply })
+        .map_err(|e| e.to_string())?;
+    let peaks = tauri::async_runtime::spawn_blocking(move || {
+        rx.recv_timeout(std::time::Duration::from_secs(2))
+            .ok()
+            .flatten()
+            .and_then(|t| t.waveform())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(peaks.unwrap_or_default()))
 }
 
 // [APP-15]
@@ -942,7 +966,7 @@ pub fn save_rotation(
 pub async fn rotation_counts(
     state: tauri::State<'_, App>,
     rules: Vec<blast_library::CategoryRule>,
-) -> Result<Vec<usize>, String> {
+) -> Result<Vec<[usize; 2]>, String> {
     let db = state.db_path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let tracks = blast_library::SqliteStore::open(&db)
@@ -959,9 +983,17 @@ pub async fn rotation_counts(
                 (blast_library::path_key(p), set)
             })
             .collect();
+        let now = chrono::Utc::now().timestamp();
         Ok(rules
             .iter()
-            .map(|r| tracks.iter().filter(|t| r.matches_with(t, &lists)).count())
+            .map(|r| {
+                let hits: Vec<_> = tracks
+                    .iter()
+                    .filter(|t| r.matches_with(t, &lists))
+                    .collect();
+                let rested = hits.iter().filter(|t| r.rested(t, now)).count();
+                [hits.len(), rested]
+            })
             .collect())
     })
     .await
@@ -977,6 +1009,18 @@ pub fn save_antenna(
     let mut antenna = antenna;
     antenna.sanitize()?;
     state.commit(move |cfg| cfg.antenna = antenna)?;
+    Ok(state.view(None))
+}
+
+// [APP-62]
+#[tauri::command]
+pub fn save_voicetrack(
+    state: tauri::State<'_, App>,
+    voicetrack: crate::config::VoiceTrackSettings,
+) -> Result<SettingsView, String> {
+    let mut voicetrack = voicetrack;
+    voicetrack.sanitize();
+    state.commit(move |cfg| cfg.voicetrack = voicetrack)?;
     Ok(state.view(None))
 }
 

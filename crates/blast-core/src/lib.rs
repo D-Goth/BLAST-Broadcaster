@@ -8,14 +8,15 @@ pub mod stream;
 pub mod engine;
 
 pub use decode::{
-    decode_file, folder_cover, is_audio_path, load_track, probe_file, AudioFormat, Cover,
+    decode_file, folder_cover, is_audio_path, load_track, peaks, probe_file, AudioFormat, Cover,
     DecodeError, Track, TrackInfo,
 };
 pub use dsp::{
     integrated_lufs, master_preset, normalize_track, voice_dynamics, voice_preset, MasterParams,
     VoiceParams, MASTER_PRESETS, VOICE_PRESETS,
 };
-pub use mixer::{Command, DeckStatus, Event, MicParams, Mixer, CART_BASE};
+pub use mixer::{Command, DeckStatus, Event, MicParams, Mixer, CART_BASE, VOICE_BASE};
+pub use rtrb;
 
 // [CORE-01]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

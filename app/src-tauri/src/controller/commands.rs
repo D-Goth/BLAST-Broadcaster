@@ -76,6 +76,11 @@ pub enum UiCommand {
         deck: Deck,
         reply: crossbeam_channel::Sender<Option<Arc<blast_core::Cover>>>,
     },
+    #[serde(skip)]
+    Wave {
+        deck: Deck,
+        reply: crossbeam_channel::Sender<Option<Arc<blast_core::Track>>>,
+    },
     AddPaths {
         paths: Vec<PathBuf>,
         index: Option<usize>,
@@ -153,6 +158,10 @@ pub enum UiCommand {
     },
     CastStart,
     CastStop,
+    VoiceRecord,
+    VoiceStop {
+        keep: bool,
+    },
     Next {
         deck: Deck,
     },

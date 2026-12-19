@@ -121,6 +121,8 @@ fn main() {
             api::save_chat,
             api::save_deck_gains,
             api::deck_cover,
+            api::deck_wave,
+            api::save_voicetrack,
             api::test_aura,
             api::save_audio,
             api::save_voice,

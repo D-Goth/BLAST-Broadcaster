@@ -21,6 +21,19 @@ pub struct CategoryRule {
     pub bpm_max: Option<f32>,
     pub folders: Vec<String>,
     pub playlists: Vec<String>,
+    pub genres_out: Vec<String>,
+    pub artists_out: Vec<String>,
+    pub duration_min: Option<f64>,
+    pub duration_max: Option<f64>,
+    pub rest_hours: Option<f64>,
+}
+
+// [LIB-63]
+fn words_hit(list: &[String], value: &str) -> bool {
+    let value = value.to_lowercase();
+    list.iter()
+        .map(|w| w.trim().to_lowercase())
+        .any(|w| !w.is_empty() && value.contains(&w))
 }
 
 // [LIB-56]
@@ -51,16 +64,15 @@ impl CategoryRule {
         if !self.kinds.is_empty() && !self.kinds.contains(&t.kind) {
             return false;
         }
-        if !self.genres.is_empty() {
-            let genre = t.genre.to_lowercase();
-            let hit = self
-                .genres
-                .iter()
-                .map(|g| g.trim().to_lowercase())
-                .any(|g| !g.is_empty() && genre.contains(&g));
-            if !hit {
-                return false;
-            }
+        if !self.genres.is_empty() && !words_hit(&self.genres, &t.genre) {
+            return false;
+        }
+        if words_hit(&self.genres_out, &t.genre) || words_hit(&self.artists_out, &t.artist) {
+            return false;
+        }
+        let secs = |v: Option<f64>| v.filter(|s| *s > 0.0);
+        if !in_range(t.duration, secs(self.duration_min), secs(self.duration_max)) {
+            return false;
         }
         let year = |v: Option<i32>| v.filter(|y| *y > 0);
         let bpm = |v: Option<f32>| v.filter(|b| *b > 0.0);
@@ -81,6 +93,14 @@ impl CategoryRule {
             }
         }
         true
+    }
+
+    // [LIB-64]
+    pub fn rested(&self, t: &LibraryTrack, now: i64) -> bool {
+        match (self.rest_hours.filter(|h| *h > 0.0), t.last_played) {
+            (Some(h), Some(at)) => (now - at) as f64 >= h * 3600.0,
+            _ => true,
+        }
     }
 
     // [LIB-58]
@@ -117,6 +137,8 @@ pub struct Clock {
     pub name: String,
     pub color: String,
     pub slots: Vec<String>,
+    pub on_hour: bool,
+    pub hour_jingle: String,
 }
 
 // [LIB-59]
@@ -127,6 +149,8 @@ pub struct Program {
     pub name: String,
     pub color: String,
     pub path: String,
+    pub on_hour: bool,
+    pub hour_jingle: String,
 }
 
 // [LIB-50]
@@ -153,6 +177,15 @@ impl Scheduled<'_> {
             Scheduled::Clock(c) => &c.id,
             Scheduled::Program(p) => &p.id,
         }
+    }
+
+    // [LIB-65]
+    pub fn on_hour(&self) -> Option<&str> {
+        let (on, jingle) = match self {
+            Scheduled::Clock(c) => (c.on_hour, &c.hour_jingle),
+            Scheduled::Program(p) => (p.on_hour, &p.hour_jingle),
+        };
+        on.then_some(jingle.trim())
     }
 }
 
@@ -352,6 +385,38 @@ mod tests {
         assert!(listed.matches_with(&track("c:/musique/A.mp3", "", None, None), &lists));
         assert!(!listed.matches_with(&track("c:/musique/b.mp3", "", None, None), &lists));
         assert!(CategoryRule::default().matches_with(&track("/b.mp3", "", None, None), &lists));
+    }
+
+    #[test]
+    fn exclusions_duration_and_rest() {
+        let rule = CategoryRule {
+            genres_out: vec!["christmas".into()],
+            artists_out: vec!["Nickelback".into()],
+            duration_min: Some(120.0),
+            duration_max: Some(420.0),
+            rest_hours: Some(4.0),
+            ..Default::default()
+        };
+        let mut t = track("/a.mp3", "Rock", None, None);
+        t.duration = Some(200.0);
+        assert!(rule.matches(&t));
+        t.artist = "nickelback".into();
+        assert!(!rule.matches(&t));
+        t.artist = "Ghost".into();
+        t.genre = "Christmas Metal".into();
+        assert!(!rule.matches(&t));
+        t.genre = "Metal".into();
+        t.duration = Some(60.0);
+        assert!(!rule.matches(&t));
+        t.duration = None;
+        assert!(!rule.matches(&t));
+        t.duration = Some(400.0);
+        let now = 100_000;
+        assert!(rule.rested(&t, now));
+        t.last_played = Some(now - 3 * 3600);
+        assert!(!rule.rested(&t, now));
+        t.last_played = Some(now - 5 * 3600);
+        assert!(rule.rested(&t, now));
     }
 
     fn rotation() -> Rotation {
