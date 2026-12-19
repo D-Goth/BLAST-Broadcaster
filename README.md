@@ -9,8 +9,9 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 ![BLAST Broadcaster — thème Black-Lab](docs/img/interface-black-lab.png)
 
 > Statut : **version 0.7** — les trois piliers sont en place (automatisation et historique, grilles horaires,
-> son antenne), avec la diffusion, le serveur Icecast intégré (local ou sur VPS par SSH), le pilotage d'OBS ou de
-> Black-Lab LENS, le chat multi-plateformes, les contrôleurs MIDI et l'antenne FM (RDS, alarme de silence).
+> son antenne), avec la diffusion en MP3, Opus ou Ogg Vorbis, le serveur Icecast intégré (local ou sur VPS par SSH),
+> le pilotage d'OBS ou de Black-Lab LENS, le chat multi-plateformes, les contrôleurs MIDI et l'antenne FM (RDS,
+> alarme de silence, sortie émetteur).
 > Installateurs Windows et Linux sur la [page des versions](https://github.com/D-Goth/BLAST-Broadcaster/releases/latest),
 > avec mise à jour intégrée. Voir la [feuille de route](ROADMAP.md) pour la suite.
 
@@ -39,11 +40,11 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 - ✅ Sortie dédiée à l'émetteur sur une carte son séparée (son antenne traité, sans pré-écoute)
 
 **Diffusion**
-- ✅ Plusieurs sorties simultanées en MP3, chacune avec son serveur et son débit
+- ✅ Plusieurs sorties simultanées, chacune avec son serveur, son format et son débit (par exemple MP3 128 kb/s et Opus 96 kb/s)
 - ✅ Icecast, Shoutcast v1 et v2, titre en cours, reconnexion automatique, auditeurs et pic en direct
 - ✅ Gestion de son propre serveur Icecast : lancement, configuration sans éditer le XML, surveillance
 - ✅ Icecast sur un VPS par SSH : configuration, démarrage et arrêt, journaux
-- ✅ Formats Opus et Ogg Vorbis vers Icecast, titres envoyés dans le flux
+- ✅ Formats Opus (16 à 256 kb/s) et Ogg Vorbis (48 à 320 kb/s) vers Icecast, titres envoyés dans le flux
 - ⏳ Format AAC
 
 **Live**
@@ -61,7 +62,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 | Crate | Rôle |
 |---|---|
 | `blast-core` | Moteur audio : platines, mixage, crossfade, traitement |
-| `blast-cast` | Encodeurs et envoi vers les serveurs de streaming |
+| `blast-cast` | Encodeurs MP3, Opus et Ogg Vorbis, envoi vers Icecast et Shoutcast, codeur RDS |
 | `blast-library` | Bibliothèque musicale, file d'attente, automatisation |
 | `blast-aura` | Pilotage d'OBS Studio ou de Black-Lab LENS ([protocole](docs/AURA.md)) |
 | `blast-live` | Chat : Twitch direct (IRC chiffré, lecture anonyme) et Social Stream Ninja (WebSocket), commandes viewers |
@@ -93,7 +94,7 @@ Les paquets ne contiennent pas l'outil de test `blast`, réservé à la compilat
 ## Compiler depuis les sources sous Linux (Kubuntu, Ubuntu, Debian)
 
 ```bash
-sudo apt install build-essential pkg-config curl git \
+sudo apt install build-essential pkg-config cmake curl git \
     libasound2-dev libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libsoup-3.0-dev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
@@ -109,7 +110,7 @@ Le script compile, puis installe pour l'utilisateur courant (sans `sudo`) :
 
 Pour mettre à jour : `git pull` puis relancer le script. Pour désinstaller : `./scripts/install-linux.sh --uninstall`.
 
-Sous Fedora : `sudo dnf install alsa-lib-devel webkit2gtk4.1-devel gtk3-devel librsvg2-devel libsoup3-devel`.
+Sous Fedora : `sudo dnf install cmake alsa-lib-devel webkit2gtk4.1-devel gtk3-devel librsvg2-devel libsoup3-devel`.
 Les captures OBS (SNAP) vont dans `~/Images/BLAST`.
 PipeWire et PulseAudio sont pris en charge via leur couche de compatibilité ALSA.
 
@@ -122,11 +123,13 @@ Tout se fait dans l'**Invite de commandes** (`cmd`), pas besoin de PowerShell.
 ```bat
 winget install --id Git.Git -e
 winget install --id Rustlang.Rustup -e
+winget install --id Kitware.CMake -e
 winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
 Sans winget : [Git pour Windows](https://git-scm.com/download/win), [rustup](https://rustup.rs) (il propose d'installer
-les outils C++ de Visual Studio : accepte). WebView2, utilisé pour l'interface, est déjà présent sur Windows 10 et 11.
+les outils C++ de Visual Studio : accepte) et [CMake](https://cmake.org/download/) (coche « Add CMake to the system PATH »),
+qui sert à compiler l'encodeur Opus. WebView2, utilisé pour l'interface, est déjà présent sur Windows 10 et 11.
 **Ferme puis rouvre l'invite de commandes** après ces installations.
 
 **2. Récupérer et installer BLAST**
@@ -186,7 +189,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | Règles de séparation | **Réglages → Automation** : pas le même artiste avant 120 min, pas le même titre avant 240 min (réglables). L'auto-mix et le bouton Suivant sautent les titres en attente, marqués d'une horloge dans la playlist |
 | Soundboard | 36 pads sur 3 pages ; clic ou touche de l'emplacement (**F1 à F12** d'origine, modifiables) pour jouer (re-clic = stop), **STOP** coupe tout ; glisser un fichier (ou un titre de la playlist) sur un pad pour l'assigner ; clic droit : choisir, renommer, **Raccourci clavier…** (une touche propre à ce pad), mode (**normal**, **boucle** jusqu'au re-clic, **maintenu** tant que le clic ou la touche est tenu), couleur, vider |
 | Thèmes | Sélecteur en haut à droite ; **Thèmes…** indique le dossier où déposer tes propres fichiers `.toml` |
-| Diffuser | **Réglages → Diffusion** : ajouter une sortie (Icecast, Shoutcast v1 ou v2), choisir son format (MP3, ou Opus et Ogg Vorbis vers Icecast) et son débit, **Tester la connexion**, **Enregistrer** ; puis bouton **DIFFUSER** dans la barre du haut pour lancer ou arrêter la diffusion (durée et auditeurs s'y affichent) ; le **+** à côté ouvre le détail de chaque sortie |
+| Diffuser | **Réglages → Diffusion** : ajouter une sortie (Icecast, Shoutcast v1 ou v2), choisir son format (MP3, ou Opus et Ogg Vorbis vers Icecast) et son débit, **Tester la connexion**, **Enregistrer** ; puis bouton **DIFFUSER** dans la barre du haut pour lancer ou arrêter la diffusion (durée et auditeurs s'y affichent) ; le **+** à côté ouvre le détail de chaque sortie. En Opus et Vorbis, le titre en cours voyage dans le flux et s'affiche dans les lecteurs (Icecast 2.4 n'affiche pas encore celui d'un flux Opus dans ses propres pages) |
 | Chat | **Réglages → Chat** : active une ou plusieurs sources, puis panneau **CHAT** → **Connecter** (menu **⋮** pour l'afficher sur un bureau). **Twitch direct** : indique ta chaîne (lecture anonyme) ; pour que BLAST réponde, ajoute un compte et son jeton (`twitch token -u -s "chat:read chat:edit"` avec Twitch CLI). **Social Stream Ninja** (gratuit) : YouTube, TikTok, Kick, Facebook et des dizaines d'autres ; active dans SSN « Enable remote API control of extension » et « Send chat messages to API server », puis colle l'identifiant de session. Chaque message porte le logo de sa plateforme, les réponses repartent sur la plateforme du viewer |
 | Commandes viewers | `!np` répond avec le titre à l'antenne ; `!request Artiste - Titre` (ou `!sr`) cherche le titre dans la bibliothèque et l'ajoute aux **Demandes** à droite du chat : **Jouer ensuite** le place dans la file **À suivre**, après les demandes déjà acceptées, **Refuser** le retire ; `!sfx nom` lance le pad Sound FX du même nom (désactivé par défaut). Option : annoncer chaque nouveau titre dans le chat |
 | Serveur Icecast | **Réglages → Serveur Icecast** : ajoute ton Icecast local (détecté dans Program Files) ou un VPS. **Démarrer / Arrêter**, tableau de bord en direct (auditeurs, pic, sources, débit, graphique, mountpoints), **Configuration** et **Mountpoints** par formulaires (une sauvegarde de `icecast.xml` avant chaque écriture), **Auditeurs** avec déconnexion, **Journal**. Pour un VPS, renseigne la connexion SSH dans l'onglet **CONNEXION** (voir [Icecast sur un VPS](#icecast-sur-un-vps-par-ssh)). **Diffuser BLAST ici** crée la sortie correspondante dans Réglages → Diffusion |
