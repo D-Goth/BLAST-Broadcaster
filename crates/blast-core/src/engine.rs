@@ -96,9 +96,7 @@ pub struct Engine {
     _cue: Option<cpal::Stream>,
     cue_name: Option<String>,
     cue_error: Option<String>,
-    _transmitter: Option<cpal::Stream>,
-    transmitter_name: Option<String>,
-    transmitter_error: Option<String>,
+    air_outputs: Vec<AirOutput>,
     commands: Sender<Command>,
     events: Receiver<Event>,
     ticks: Receiver<Event>,
@@ -111,7 +109,7 @@ pub struct Engine {
 
 impl Engine {
     pub fn start(device: Option<&str>) -> Result<Self, EngineError> {
-        Self::start_with(device, MicInput::Off, None, None)
+        Self::start_with(device, MicInput::Off, None, &[])
     }
 
     // [ENG-11]
@@ -119,7 +117,7 @@ impl Engine {
         device: Option<&str>,
         mic: MicInput,
         cue: Option<&str>,
-        transmitter: Option<&str>,
+        air: &[(&'static str, &str)],
     ) -> Result<Self, EngineError> {
         let host = cpal::default_host();
         let device = match device {
@@ -160,16 +158,28 @@ impl Engine {
                 Err(e) => (None, None, Some(e.to_string())),
             },
         };
-        let (tx_stream, transmitter_name, transmitter_error) = match transmitter {
-            None => (None, None, None),
-            Some(name) => match open_secondary(&host, name, sample_rate, "émetteur") {
-                Ok((stream, name, producer)) => {
-                    mixer.attach_transmitter(producer);
-                    (Some(stream), Some(name), None)
-                }
-                Err(e) => (None, None, Some(e.to_string())),
-            },
-        };
+        let air_outputs: Vec<AirOutput> = air
+            .iter()
+            .map(
+                |&(label, name)| match open_secondary(&host, name, sample_rate, label) {
+                    Ok((stream, name, producer)) => {
+                        mixer.attach_air_tap(producer);
+                        AirOutput {
+                            label,
+                            name: Some(name),
+                            error: None,
+                            _stream: Some(stream),
+                        }
+                    }
+                    Err(e) => AirOutput {
+                        label,
+                        name: None,
+                        error: Some(e.to_string()),
+                        _stream: None,
+                    },
+                },
+            )
+            .collect();
         let (tap_tx, tap_rx) = rtrb::RingBuffer::<f32>::new(sample_rate as usize * 2 * TAP_SECONDS);
         let parts = Parts {
             tap: tap_tx,
@@ -195,8 +205,10 @@ impl Engine {
         if let Some(c) = &cue_stream {
             let _ = c.play();
         }
-        if let Some(t) = &tx_stream {
-            let _ = t.play();
+        for o in &air_outputs {
+            if let Some(s) = &o._stream {
+                let _ = s.play();
+            }
         }
 
         Ok(Self {
@@ -207,9 +219,7 @@ impl Engine {
             _cue: cue_stream,
             cue_name,
             cue_error,
-            _transmitter: tx_stream,
-            transmitter_name,
-            transmitter_error,
+            air_outputs,
             commands: cmd_tx,
             events: evt_rx,
             ticks: tick_rx,
@@ -250,12 +260,11 @@ impl Engine {
     }
 
     // [ENG-24]
-    pub fn transmitter_name(&self) -> Option<&str> {
-        self.transmitter_name.as_deref()
-    }
-
-    pub fn transmitter_error(&self) -> Option<&str> {
-        self.transmitter_error.as_deref()
+    pub fn air_output(&self, label: &str) -> (Option<&str>, Option<&str>) {
+        self.air_outputs
+            .iter()
+            .find(|o| o.label == label)
+            .map_or((None, None), |o| (o.name.as_deref(), o.error.as_deref()))
     }
 
     pub fn send(&self, cmd: Command) -> bool {
@@ -478,6 +487,14 @@ where
 // [ENG-20]
 const CUE_MAX_LAG_MS: usize = 150;
 const CUE_TARGET_LAG_MS: usize = 40;
+
+// [ENG-25]
+struct AirOutput {
+    label: &'static str,
+    name: Option<String>,
+    error: Option<String>,
+    _stream: Option<cpal::Stream>,
+}
 
 // [ENG-21]
 type CueStream = (cpal::Stream, String, rtrb::Producer<f32>);

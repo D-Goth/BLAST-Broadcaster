@@ -299,6 +299,10 @@ encodeurs) dans une file sans verrou vers une troisième sortie cpal, ouverte co
 La pré-écoute et le retour micro restent sur la sortie locale. Une carte absente n'empêche pas le démarrage ; l'erreur
 s'affiche dans l'onglet Antenne FM.
 
+Le même mécanisme sert à **OBS / LENS** (M7b) : le mixeur garde une liste de sorties du son antenne (`attach_air_tap`),
+chacune avec sa file et sa carte. OBS ou LENS capture cette sortie (câble virtuel sous Windows) au lieu du bureau :
+le live entend exactement l'antenne, micro compris, sans la pré-écoute.
+
 ## Contrôleurs MIDI (M12)
 
 `midi.rs` ouvre l'entrée et la sortie choisies avec `midir` (ALSA sous Linux, WinMM sous Windows) et relaie à

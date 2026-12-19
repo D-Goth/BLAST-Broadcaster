@@ -1,5 +1,6 @@
 import { $, S, invoke, listen, toast } from "./core.js";
 import { run, sections } from "./shortcuts.js";
+import { obsState } from "./obs.js";
 
 let cfg = { input: null, output: null, leds: true, bindings: [] };
 let learning = null;
@@ -112,6 +113,9 @@ function ledStates() {
     ptt: mic,
     lock: mic,
     automix: !!st.automix,
+    "obs:stream": !!obsState().stream,
+    "obs:record": !!obsState().record,
+    "obs:record_pause": !!obsState().record_paused,
   };
 }
 

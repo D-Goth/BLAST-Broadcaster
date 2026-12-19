@@ -6,7 +6,7 @@ use blast_core::{load_track, AudioFormat, Command, Cover, DeckState, DeckStatus,
 use blast_library::Kind;
 
 use super::commands::Deck;
-use super::views::{CueView, DeckView, MicView, StateView, EV_STATE};
+use super::views::{AirOutView, CueView, DeckView, MicView, StateView, EV_STATE};
 use super::{Controller, Work};
 use crate::playlist::{self, Entry};
 
@@ -382,6 +382,17 @@ impl Controller {
                     .as_ref()
                     .and_then(|e| e.cue_error().map(String::from)),
             },
+            obs_out: self
+                .engine
+                .as_ref()
+                .map(|e| {
+                    let (device, error) = e.air_output(super::AIR_OBS);
+                    AirOutView {
+                        device: device.map(String::from),
+                        error: error.map(String::from),
+                    }
+                })
+                .unwrap_or_default(),
             automix: self.automix,
             fade: self.fade,
             on_air: self.is_playing(side).then(|| Deck::from_index(side)),

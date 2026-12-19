@@ -41,7 +41,10 @@ async function subscribe() {
   await listen("blast://upnext", (e) => queue.renderQueue(e.payload));
   await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
   await listen("blast://notice", (e) => toast(e.payload.level, e.payload.message));
-  await listen("blast://obs", (e) => obs.setObs(e.payload));
+  await listen("blast://obs", (e) => {
+    obs.setObs(e.payload);
+    midi.syncLeds();
+  });
   await listen("blast://antenna", (e) => antenna.setAntenna(e.payload));
   await listen("blast://history", (e) => playlist.setHistory(e.payload));
   await listen("blast://pads", (e) => pads.setPads(e.payload));

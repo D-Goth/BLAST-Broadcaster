@@ -148,6 +148,13 @@ function applySettings(view, keepSelection = true) {
   fillDevices($("#audio-form").elements.device, view.devices, view.default_device, "Sortie par défaut du système", view.audio.device);
   fillDevices($("#audio-form").elements.cue_device, view.devices, null, "Même sortie : antenne à gauche, pré-écoute à droite", view.audio.cue_device);
   $("#cue-status").textContent = cueStatus();
+  // [UI-220]
+  const af2 = $("#audio-form").elements;
+  const obsChoices = view.devices.filter((d) => d !== view.audio.device && d !== view.audio.cue_device);
+  if (view.audio.obs_device && !obsChoices.includes(view.audio.obs_device)) obsChoices.unshift(view.audio.obs_device);
+  fillDevices(af2.obs_device, obsChoices, null, "Aucune (OBS capture le bureau)", view.audio.obs_device);
+  const o = S.state && S.state.obs_out;
+  $("#obs-out-status").textContent = o && o.error ? `Sortie indisponible : ${o.error}.` : o && o.device ? `En service : ${o.device}.` : "";
   // [UI-189]
   const af = $("#audio-form").elements;
   af.normalize.checked = !!view.audio.normalize;
@@ -337,6 +344,7 @@ export function init() {
     saveForm("#audio-result", () => invoke("save_audio", {
       device: f.device.value || null,
       cueDevice: f.cue_device.value || null,
+      obsDevice: f.obs_device.value || null,
       normalize: f.normalize.checked,
       normalizeLufs: Number(f.normalize_lufs.value),
     }));

@@ -12,6 +12,7 @@ pub struct AudioSettings {
     pub master_preset: String,
     pub deck_gain_db: [f32; 2],
     pub cue_device: Option<String>,
+    pub obs_device: Option<String>,
     pub normalize: bool,
     pub normalize_lufs: f32,
 }
@@ -35,6 +36,7 @@ impl Default for AudioSettings {
             master_preset: "doux".into(),
             deck_gain_db: [0.0; 2],
             cue_device: None,
+            obs_device: None,
             normalize: false,
             normalize_lufs: -16.0,
         }
@@ -666,6 +668,15 @@ pub fn valid_action(action: &str) -> bool {
     if let Some(n) = action.strip_prefix("pad:") {
         return n.parse::<u16>().is_ok_and(|n| n < PAD_COUNT);
     }
+    if let Some(n) = action.strip_prefix("obs:scene:") {
+        return n.parse::<u8>().is_ok_and(|n| (1..=9).contains(&n));
+    }
+    if matches!(
+        action,
+        "obs:stream" | "obs:record" | "obs:record_pause" | "obs:replay" | "obs:snap"
+    ) {
+        return true;
+    }
     action
         .strip_prefix("jingle:")
         .is_some_and(|p| !p.is_empty() && p.len() <= 1024)
@@ -775,6 +786,24 @@ mod tests {
         let p = v.voice_params();
         assert!(p.gate_db.is_none());
         assert!(p.comp.is_none());
+    }
+
+    #[test]
+    fn obs_shortcut_actions_are_valid() {
+        for a in [
+            "obs:stream",
+            "obs:record",
+            "obs:record_pause",
+            "obs:replay",
+            "obs:snap",
+            "obs:scene:1",
+            "obs:scene:9",
+        ] {
+            assert!(valid_action(a), "{a}");
+        }
+        for a in ["obs:scene:0", "obs:scene:10", "obs:quit", "obs:"] {
+            assert!(!valid_action(a), "{a}");
+        }
     }
 
     #[test]

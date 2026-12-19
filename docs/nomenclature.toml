@@ -272,7 +272,7 @@ definition = "Ouvre la sortie et le micro, fait tourner le mixeur dans le rappel
 
 [codes.ENG-11]
 titre = "Démarrage du moteur"
-definition = "Ouvre la sortie demandée ou celle par défaut, le micro choisi, la sortie casque et la sortie émetteur ; un micro, un casque ou un émetteur absent n'empêche pas le démarrage."
+definition = "Ouvre la sortie demandée ou celle par défaut, le micro choisi, la sortie casque et les sorties du son antenne (émetteur, OBS / LENS) ; une sortie secondaire absente n'empêche pas le démarrage."
 
 [codes.ENG-12]
 titre = "Lecture des événements"
@@ -3635,7 +3635,7 @@ definition = "256 raccourcis au plus."
 
 [codes.CFG-23]
 titre = "Actions autorisées"
-definition = "Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants et jingles (par chemin)."
+definition = "Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants, jingles (par chemin) et commandes OBS / LENS (scènes 1 à 9)."
 
 [codes.CFG-24]
 titre = "Raccourcis valides"
@@ -3703,7 +3703,7 @@ definition = "Touche affichée sur un pad : son raccourci propre, sinon celui de
 
 [codes.UI-177]
 titre = "Exécution d'une action"
-definition = "Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau ; partagée par le clavier et le MIDI."
+definition = "Pad, emplacement, jingle, parler, verrou, fondu, auto-mix, lecture/pause des platines, couper les sons, changement de bureau, commandes OBS / LENS (stream, enregistrement, pause, replay, capture, scènes 1 à 9) ; partagée par le clavier et le MIDI."
 
 [codes.UI-178]
 titre = "Raccourcis en vigueur"
@@ -4275,7 +4275,7 @@ definition = "Lie le contrôle reçu à l'action, retire son ancienne liaison et
 
 [codes.UI-209]
 titre = "Voyants"
-definition = "Allume le voyant des boutons liés à la lecture, au micro ouvert et à l'auto-mix ; n'envoie que les changements."
+definition = "Allume le voyant des boutons liés à la lecture, au micro ouvert, à l'auto-mix, au stream et à l'enregistrement OBS / LENS ; n'envoie que les changements."
 
 [codes.UI-210]
 titre = "Listes d'appareils"
@@ -4310,16 +4310,16 @@ titre = "Commande ice_test_ssh"
 definition = "Teste la connexion SSH d'un profil, hors du fil de l'interface."
 
 [codes.MIX-30]
-titre = "Sortie émetteur"
-definition = "Reçoit une copie du son antenne traité (après le limiteur, micro compris, sans pré-écoute ni retour) ; file pleine : le surplus est jeté sans bloquer le fil audio."
+titre = "Sorties du son antenne"
+definition = "Reçoivent une copie du son antenne traité (après le limiteur, micro compris, sans pré-écoute ni retour) : émetteur, OBS / LENS ; file pleine : le surplus est jeté sans bloquer le fil audio."
 
 [codes.ENG-24]
-titre = "État de la sortie émetteur"
-definition = "Nom de la sortie émetteur ouverte, ou l'erreur rencontrée."
+titre = "État d'une sortie antenne"
+definition = "Nom de la sortie antenne ouverte (émetteur, OBS / LENS), ou l'erreur rencontrée."
 
 [codes.CTL-210]
-titre = "Carte son de l'émetteur"
-definition = "Sortie émetteur choisie, si elle n'est ni la sortie principale ni celle du casque."
+titre = "Sorties du son antenne"
+definition = "Émetteur et OBS / LENS, chacune sur une sortie distincte de la principale, du casque et de l'autre."
 
 [codes.HTM-66]
 titre = "Sortie émetteur"
@@ -4484,3 +4484,27 @@ definition = "Dernière image au-dessus de −50 dBFS d'un titre en mémoire."
 [codes.STR-19]
 titre = "Décodage complet par la source"
 definition = "Décode tout un fichier par la source (Opus compris), pour un titre court."
+
+[codes.ENG-25]
+titre = "Sortie antenne ouverte"
+definition = "Nom, flux et erreur éventuelle d'une sortie du son antenne."
+
+[codes.CTL-211]
+titre = "Vue d'une sortie antenne"
+definition = "Sortie ouverte ou erreur, pour les réglages."
+
+[codes.HTM-68]
+titre = "Son antenne vers OBS / LENS"
+definition = "Choix de la sortie dédiée à OBS ou LENS dans les réglages audio, avec son état."
+
+[codes.UI-218]
+titre = "Commandes OBS / LENS"
+definition = "Stream, enregistrement, pause, replay, capture et scènes 1 à 9 proposés aux raccourcis et au MIDI."
+
+[codes.UI-219]
+titre = "État OBS / LENS"
+definition = "Dernier état reçu (scènes, stream, enregistrement), pour les raccourcis et les voyants MIDI."
+
+[codes.UI-220]
+titre = "Sortie OBS / LENS"
+definition = "Remplit la liste des sorties (hors principale et casque) et affiche l'état de la sortie ouverte."

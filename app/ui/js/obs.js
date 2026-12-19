@@ -102,6 +102,11 @@ function renderInputs(connected) {
   $("#obs-mute").classList.toggle("on-warn", !!(cur && cur.muted));
 }
 
+// [UI-219]
+export function obsState() {
+  return obs;
+}
+
 export function setObs(o) {
   obs = o;
   render();
