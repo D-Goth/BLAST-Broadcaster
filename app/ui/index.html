@@ -240,6 +240,9 @@
       <div class="ptools">
         <span id="queue-info" class="muted">vide</span>
         <div class="spacer"></div>
+        <!-- [HTM-72] -->
+        <button id="voice-rec" class="btn ghost small" title="Enregistrer une voix, placée en tête de la file : elle passe entre le titre en cours et le suivant"><svg class="ico"><use href="#i-mic"/></svg> Voix</button>
+        <button id="voice-cancel" class="btn ghost small" hidden title="Annuler l'enregistrement">&#10005;</button>
         <button id="queue-clear" class="btn ghost small">Vider</button>
       </div>
       <div class="playlist-head row-grid queue-grid">
@@ -629,6 +632,22 @@
             <button type="submit" class="btn accent small">Enregistrer</button>
           </div>
         </form>
+        <div class="form-section">Voice tracking</div>
+        <!-- [HTM-75] -->
+        <form class="form" id="voicetrack-form">
+          <p class="muted">Bouton <b>Voix</b> du panneau À suivre : enregistre ta voix (micro coupé de l'antenne) et la place en tête de la file. Avec l'auto-mix, elle démarre quelques secondes avant la fin du titre en cours, la musique baissée sous la voix, et le titre suivant démarre avant la fin de la voix.</p>
+          <div class="grid2">
+            <label>La voix démarre avant la fin du titre (s)<input type="number" name="lead_s" min="0" max="30" step="0.5"></label>
+            <label>Le titre suivant démarre avant la fin de la voix (s)<input type="number" name="next_s" min="0" max="30" step="0.5"></label>
+            <label class="span2">Dossier des voix (vide = dossier Musique/BLAST/VOIX)<input name="dir" placeholder="Le dossier doit s'appeler VOIX"></label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn ghost small" id="voicetrack-dir">Choisir…</button>
+            <span class="spacer"></span>
+            <span class="form-result" id="voicetrack-result"></span>
+            <button type="submit" class="btn accent small">Enregistrer</button>
+          </div>
+        </form>
         <div class="form-section">Catégories</div>
         <!-- [HTM-20] -->
         <form class="form" id="categories-form">
@@ -850,6 +869,15 @@
               <span class="spacer"></span>
               <button type="button" class="btn danger small" id="clock-delete">Supprimer</button>
             </div>
+            <!-- [HTM-73] -->
+            <div class="hour-box">
+              <label class="check"><input type="checkbox" name="on_hour"> Démarrer à l'heure pile</label>
+              <p class="muted">À l'heure où elle commence, la file de l'heure précédente est remplacée. Si le titre en cours déborde, BLAST attend jusqu'à 30 s puis enchaîne en fondu ; sinon elle démarre à la fin du titre. Juste avant l'heure, l'auto-mix choisit des titres qui tiennent dans le temps restant.</p>
+              <div class="hour-jingle">
+                <label>Jingle ou voix de l'heure, joué par-dessus la musique baissée (facultatif)<input name="hour_jingle" placeholder="Chemin d'un fichier audio"></label>
+                <button type="button" class="btn ghost small" id="clock-hour-pick">Choisir…</button>
+              </div>
+            </div>
           </form>
         </div>
 
@@ -865,6 +893,15 @@
               <label>Couleur<input type="color" name="color"></label>
             </div>
             <label>Playlist M3U<input name="path" placeholder="Chemin du fichier .m3u ou .m3u8"></label>
+            <!-- [HTM-74] -->
+            <div class="hour-box">
+              <label class="check"><input type="checkbox" name="on_hour"> Démarrer à l'heure pile</label>
+              <p class="muted">À l'heure où elle commence, la file de l'heure précédente est remplacée. Si le titre en cours déborde, BLAST attend jusqu'à 30 s puis enchaîne en fondu ; sinon elle démarre à la fin du titre. Juste avant l'heure, l'auto-mix choisit des titres qui tiennent dans le temps restant.</p>
+              <div class="hour-jingle">
+                <label>Jingle ou voix de l'heure, joué par-dessus la musique baissée (facultatif)<input name="hour_jingle" placeholder="Chemin d'un fichier audio"></label>
+                <button type="button" class="btn ghost small" id="prog-hour-pick">Choisir…</button>
+              </div>
+            </div>
             <p class="muted">Placée dans le planning, une émission joue sa playlist dans l'ordre, sans règles de séparation. Elle commence quand la playlist d'attente est jouée ; si elle se termine avant la fin de l'heure, la grille hors planning prend le relais. Prépare-la avec <b>Enregistrer…</b> dans la playlist.</p>
             <div class="form-actions">
               <button type="button" class="btn ghost small" id="prog-pick">Choisir le M3U…</button>

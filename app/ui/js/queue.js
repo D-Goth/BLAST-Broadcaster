@@ -2,7 +2,10 @@ import { $, S, send, toast, fmt, confirmClick } from "./core.js";
 import { freeDeck } from "./decks.js";
 import { virtualList } from "./vlist.js";
 
-const KIND_LABEL = { jingle: "Jingle", pub: "Pub" };
+const KIND_LABEL = { jingle: "Jingle", pub: "Pub", voix: "Voix" };
+
+// [UI-226]
+const isVoice = (path) => /[\\/]voix[\\/][^\\/]+$/i.test(path || "");
 let view = null;
 
 // [UI-172]
@@ -33,10 +36,11 @@ function queueRow(i) {
     tag.title = e.slot.fixed && e.slot.name === "Demande" ? "Demande d'un viewer" : "Ajouté par la grille";
     $(".title", row).prepend(tag);
   }
-  if (e.kind && KIND_LABEL[e.kind]) {
+  const kind = isVoice(e.path) ? "voix" : e.kind;
+  if (kind && KIND_LABEL[kind]) {
     const tag = document.createElement("span");
-    tag.className = `kind-tag ${e.kind}`;
-    tag.textContent = KIND_LABEL[e.kind];
+    tag.className = `kind-tag ${kind}`;
+    tag.textContent = KIND_LABEL[kind];
     $(".title", row).prepend(tag);
   }
   $(".artist", row).textContent = e.artist;
@@ -53,8 +57,26 @@ export function renderQueue(payload) {
   $("#queue-empty").classList.toggle("hidden", n > 0);
 }
 
+// [UI-227]
+export function renderVoiceRec(st) {
+  const btn = $("#voice-rec");
+  const rec = st.voice_rec;
+  const on = rec != null;
+  btn.classList.toggle("recording", on);
+  btn.lastChild.textContent = on ? ` ${fmt(Math.floor(rec))} · Stop` : " Voix";
+  btn.title = on ? "Arrêter et placer la voix en tête de la file" : btn.dataset.idle;
+  $("#voice-cancel").hidden = !on;
+}
+
 export function init() {
   S.upnext = [];
+  const rec = $("#voice-rec");
+  rec.dataset.idle = rec.title;
+  rec.addEventListener("click", () => {
+    if (S.state && S.state.voice_rec != null) send({ type: "voice_stop", keep: true });
+    else send({ type: "voice_record" });
+  });
+  $("#voice-cancel").addEventListener("click", () => send({ type: "voice_stop", keep: false }));
   view = virtualList($("#qrows"), 36, queueRow);
   const rows = $("#qrows");
   rows.addEventListener("dblclick", (e) => {

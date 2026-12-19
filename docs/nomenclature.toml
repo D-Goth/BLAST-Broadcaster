@@ -26,6 +26,7 @@ PL = "Playlist côté application"
 HOT = "Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST)"
 THM = "Thèmes de couleurs"
 CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque"
+VTR = "Voice tracking et départ à l'heure pile (contrôleur)"
 UI = "Interface : modules JavaScript"
 STY = "Interface : feuille de style"
 HTM = "Interface : structure de la page"
@@ -4568,3 +4569,179 @@ definition = "Affiche une durée en secondes sous la forme m:ss pour les champs 
 [codes.UI-225]
 titre = "Lecture d'une durée"
 definition = "Lit « 3:30 » ou « 3 » (minutes) et rend des secondes, ou rien si le champ est vide ou invalide."
+
+[codes.MIX-32]
+titre = "Pads de voix"
+definition = "Numéros de voix réservés aux voix enregistrées et au jingle de l'heure pile : joués à gain unité, ils baissent la musique tant qu'ils jouent."
+
+[codes.MIX-33]
+titre = "Branchement de l'enregistrement micro"
+definition = "Reçoit le côté producteur de l'anneau dans lequel le mixeur copie le micro traité pendant un enregistrement de voix."
+
+[codes.MIX-34]
+titre = "Copie du micro enregistré"
+definition = "Pendant un enregistrement, pousse chaque échantillon du micro traité (avant ouverture à l'antenne) dans l'anneau d'enregistrement."
+
+[codes.ENG-26]
+titre = "Accès à l'enregistreur micro"
+definition = "Rend l'anneau d'enregistrement du micro, partagé sous verrou avec le fil qui écrit le fichier ; absent sans micro."
+
+[codes.ENG-27]
+titre = "Capacité de l'enregistreur micro"
+definition = "Dix secondes d'avance possibles entre le mixeur et le fil d'écriture du fichier de voix."
+
+[codes.CFG-41]
+titre = "Réglages du voice tracking"
+definition = "Avance de la voix sur la fin du titre, avance du titre suivant sur la fin de la voix, dossier des voix ; bornés de 0 à 30 s."
+
+[codes.LIB-65]
+titre = "Départ à l'heure pile"
+definition = "Pour une grille ou une émission du planning : rend le chemin du jingle de l'heure (éventuellement vide) si elle démarre à l'heure pile, sinon rien."
+
+[codes.APP-62]
+titre = "Commande save_voicetrack"
+definition = "Enregistre les réglages du voice tracking après les avoir bornés."
+
+[codes.VTR-01]
+titre = "Fenêtre de l'heure pile"
+definition = "Délai laissé au titre qui déborde sur la nouvelle heure avant le fondu forcé (30 s)."
+
+[codes.VTR-02]
+titre = "Approche de l'heure"
+definition = "Durée avant une heure pile (20 min) pendant laquelle l'auto-mix préfère les titres qui tiennent dans le temps restant."
+
+[codes.VTR-03]
+titre = "Voix minimale"
+definition = "En dessous d'une demi-seconde, l'enregistrement est jeté."
+
+[codes.VTR-04]
+titre = "Pad du jingle de l'heure"
+definition = "Numéro de voix du jingle de l'heure pile, juste après celui des voix enregistrées."
+
+[codes.VTR-05]
+titre = "Reconnaissance d'une voix"
+definition = "Un fichier est une voix s'il est rangé dans un dossier nommé VOIX (casse ignorée)."
+
+[codes.VTR-06]
+titre = "Enregistrement en cours"
+definition = "Drapeaux d'arrêt et de conservation partagés avec le fil d'écriture, heure de départ pour le compteur affiché."
+
+[codes.VTR-07]
+titre = "Voix à l'antenne"
+definition = "Heure de départ et durée de la voix qui joue, et si le titre suivant est déjà lancé."
+
+[codes.VTR-08]
+titre = "État de l'heure pile"
+definition = "Heure courante vue par le contrôleur, échéance du fondu forcé, platine à l'antenne au changement d'heure, jingle décodé et jingle à jouer."
+
+[codes.VTR-09]
+titre = "État du voice tracking"
+definition = "Réglages, dossier par défaut, enregistrement, voix décodée prête, voix à l'antenne, auto-mix retenu et heure pile."
+
+[codes.VTR-10]
+titre = "Écriture WAV"
+definition = "Écrit un WAV mono 16 bits au fil de l'eau et corrige les tailles de l'en-tête à la fin."
+
+[codes.VTR-11]
+titre = "Fil d'enregistrement"
+definition = "Vide l'anneau du micro toutes les 20 ms dans le fichier, attend la fin des derniers échantillons après l'arrêt, puis prévient le contrôleur."
+
+[codes.VTR-12]
+titre = "Application des réglages"
+definition = "Prend en compte les nouveaux réglages du voice tracking."
+
+[codes.VTR-13]
+titre = "Début d'enregistrement"
+definition = "Crée le dossier des voix, lance le fil d'écriture puis demande au mixeur de copier le micro ; prévient s'il n'y a pas de micro."
+
+[codes.VTR-14]
+titre = "Fin d'enregistrement"
+definition = "Arrête la copie du micro, puis signale au fil s'il faut garder ou jeter le fichier."
+
+[codes.VTR-15]
+titre = "Voix enregistrée"
+definition = "Place la voix en tête de la file À suivre (type jingle, titre « Voix HH:MM »), ou supprime le fichier s'il est annulé, trop court ou raté."
+
+[codes.VTR-16]
+titre = "Voix décodée"
+definition = "Garde la voix décodée prête à partir ; si elle est illisible, la retire de la file."
+
+[codes.VTR-17]
+titre = "Fin audible restante"
+definition = "Secondes restantes avant la fin audible du titre à l'antenne, ou rien si aucun titre ne joue."
+
+[codes.VTR-18]
+titre = "Pilotage des voix"
+definition = "À chaque tick : retient l'auto-mix tant qu'une voix attend ou joue, décode la voix en tête de file, la lance quand la fin audible du titre approche, puis lance le titre suivant avant la fin de la voix."
+
+[codes.VTR-19]
+titre = "Titre après la voix"
+definition = "Fondu vers l'autre platine si le titre précédent joue encore, sinon départ direct."
+
+[codes.VTR-20]
+titre = "Départ direct"
+definition = "Met à l'antenne la platine prête, ou y charge le titre suivant en lecture, ou attend la fin de son chargement."
+
+[codes.VTR-21]
+titre = "Surveillance de l'heure pile"
+definition = "Au changement d'heure, déclenche le départ de la nouvelle grille si elle démarre à l'heure pile ; joue le jingle quand le titre suivant part, ou force le fondu après 30 s."
+
+[codes.VTR-22]
+titre = "Départ de la nouvelle heure"
+definition = "Retire de la file les titres tirés par la grille précédente, éjecte la platine en attente si elle venait de la grille, décode le jingle et remplit la file avec la nouvelle grille."
+
+[codes.VTR-23]
+titre = "Jingle de l'heure décodé"
+definition = "Garde le jingle décodé en mémoire pour les heures suivantes, ou prévient s'il est illisible."
+
+[codes.VTR-24]
+titre = "Jingle de l'heure"
+definition = "Joue le jingle de l'heure pile par-dessus la musique baissée, s'il est décodé."
+
+[codes.VTR-25]
+titre = "Temps avant l'heure pile"
+definition = "Dans les 20 min avant une heure pile, temps encore libre une fois joués le titre en cours, la platine en attente et la file, plus la fenêtre de 30 s."
+
+[codes.HTM-72]
+titre = "Bouton Voix"
+definition = "Enregistrement d'une voix depuis le panneau À suivre, avec bouton d'annulation."
+
+[codes.HTM-73]
+titre = "Heure pile d'une grille"
+definition = "Case « Démarrer à l'heure pile » et jingle de l'heure d'une grille."
+
+[codes.HTM-74]
+titre = "Heure pile d'une émission"
+definition = "Même réglage que HTM-73 pour une émission."
+
+[codes.HTM-75]
+titre = "Réglages du voice tracking"
+definition = "Avances de la voix et du titre suivant, dossier des voix."
+
+[codes.STY-34]
+titre = "Style des voix"
+definition = "Étiquette « Voix » dans la file et bouton Voix clignotant pendant l'enregistrement."
+
+[codes.STY-35]
+titre = "Cadre de l'heure pile"
+definition = "Encadré du réglage d'heure pile ; le jingle est grisé tant que la case n'est pas cochée."
+
+[codes.UI-226]
+titre = "Voix dans la file"
+definition = "Reconnaît une voix à son dossier VOIX pour lui donner l'étiquette « Voix »."
+
+[codes.UI-227]
+titre = "État de l'enregistrement"
+definition = "Compteur et bouton Stop pendant l'enregistrement d'une voix, bouton d'annulation visible."
+
+[codes.UI-228]
+titre = "Encadré heure pile"
+definition = "Active ou grise le choix du jingle selon la case « Démarrer à l'heure pile »."
+
+[codes.UI-229]
+titre = "Choix du jingle de l'heure"
+definition = "Ouvre le sélecteur de fichier audio et reporte le chemin dans le formulaire."
+
+[codes.UI-230]
+titre = "Enregistrement des réglages de voice tracking"
+definition = "Vérifie que le dossier choisi s'appelle VOIX, puis enregistre les avances et le dossier."

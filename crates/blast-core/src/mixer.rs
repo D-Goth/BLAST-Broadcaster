@@ -7,6 +7,8 @@ use crate::{crossfade_gains, DeckId, DeckState, Track};
 pub const MAX_VOICES: usize = 16;
 // [MIX-16]
 pub const CART_BASE: u16 = 1000;
+// [MIX-32]
+pub const VOICE_BASE: u16 = 2000;
 // [MIX-02]
 const MIC_MAX_BACKLOG_MS: usize = 80;
 
@@ -62,6 +64,8 @@ pub enum Command {
     StopSfx(u16),
     StopAllSfx,
     StopAllCarts,
+    HoldAutomix(bool),
+    SetMicRecord(bool),
     SetSfxGain(f32),
     SetCartGain(f32),
     SetMusicGain(f32),
@@ -209,6 +213,9 @@ pub struct Mixer {
     mic: Option<rtrb::Consumer<f32>>,
     cue_out: Option<rtrb::Producer<f32>>,
     air_taps: Vec<rtrb::Producer<f32>>,
+    automix_hold: bool,
+    mic_rec: Option<rtrb::Producer<f32>>,
+    mic_recording: bool,
     mic_open: bool,
     mic_level: f32,
     mic_gain: f32,
@@ -253,6 +260,9 @@ impl Mixer {
             mic: None,
             cue_out: None,
             air_taps: Vec::new(),
+            automix_hold: false,
+            mic_rec: None,
+            mic_recording: false,
             mic_open: false,
             mic_level: 0.0,
             mic_gain: 1.0,
@@ -269,6 +279,11 @@ impl Mixer {
             master_spare: Some(MasterChain::new(sample_rate as f32)),
             voice_fx: VoiceFx::new(sample_rate as f32),
         }
+    }
+
+    // [MIX-33]
+    pub fn attach_mic_rec(&mut self, producer: rtrb::Producer<f32>) {
+        self.mic_rec = Some(producer);
     }
 
     pub fn attach_mic(&mut self, consumer: rtrb::Consumer<f32>) {
@@ -303,7 +318,8 @@ impl Mixer {
     fn stop_voices(&mut self, carts: bool) {
         let mut i = 0;
         while i < self.voices.len() {
-            if (self.voices[i].pad >= CART_BASE) == carts {
+            let pad = self.voices[i].pad;
+            if pad < VOICE_BASE && (pad >= CART_BASE) == carts {
                 let v = self.voices.swap_remove(i);
                 self.retire(v.track);
             } else {
@@ -417,6 +433,8 @@ impl Mixer {
             }
             Command::StopAllSfx => self.stop_voices(false),
             Command::StopAllCarts => self.stop_voices(true),
+            Command::HoldAutomix(hold) => self.automix_hold = hold,
+            Command::SetMicRecord(on) => self.mic_recording = on,
             Command::SetCartGain(g) => self.cart_gain = g.max(0.0),
             Command::SetSfxGain(g) => self.sfx_gain = g.max(0.0),
             Command::SetMusicGain(g) => self.music_gain = g.max(0.0),
@@ -464,7 +482,7 @@ impl Mixer {
     }
 
     fn check_automix<F: FnMut(Event)>(&mut self, emit: &mut F) {
-        if !self.automix || self.fade.is_some() {
+        if !self.automix || self.automix_hold || self.fade.is_some() {
             return;
         }
         let cur = self.on_air();
@@ -604,7 +622,9 @@ impl Mixer {
                 self.retire(done.track);
                 continue;
             }
-            let g = if v.pad >= CART_BASE {
+            let g = if v.pad >= VOICE_BASE {
+                1.0
+            } else if v.pad >= CART_BASE {
                 self.cart_gain
             } else {
                 self.sfx_gain
@@ -661,7 +681,8 @@ impl Mixer {
             } else if self.mic_level > mic_target {
                 self.mic_level = (self.mic_level - mic_step).max(0.0);
             }
-            let duck_goal = if self.duck_enabled && self.mic_open {
+            let talking = self.voices.iter().any(|v| v.pad >= VOICE_BASE);
+            let duck_goal = if talking || (self.duck_enabled && self.mic_open) {
                 self.duck_target
             } else {
                 1.0
@@ -673,6 +694,12 @@ impl Mixer {
             }
             let m = self.mic_sample();
             self.mic_peak = self.mic_peak.max(m.abs());
+            // [MIX-34]
+            if self.mic_recording {
+                if let Some(rec) = self.mic_rec.as_mut() {
+                    let _ = rec.push(m);
+                }
+            }
             let m = m * self.mic_level;
             let (sl, sr) = self.sfx_sample(&mut emit);
             let music = self.music_gain * self.duck;
@@ -838,6 +865,77 @@ mod tests {
         assert_eq!(last_sound, 179);
         let ended_a = ev.iter().filter(|e| **e == Event::Ended(DeckId::A)).count();
         assert_eq!(ended_a, 1);
+    }
+
+    #[test]
+    fn voice_track_ducks_music_and_hold_blocks_automix() {
+        let mut m = Mixer::new(1000);
+        m.apply(Command::SetDuck {
+            enabled: false,
+            level_db: -12.0,
+            attack_s: 0.01,
+            release_s: 0.01,
+        });
+        m.apply(Command::Load(DeckId::A, tone(200, 0.5)));
+        m.apply(Command::Load(DeckId::B, tone(200, 0.3)));
+        m.apply(Command::SetAutoMix {
+            enabled: true,
+            fade_frames: 20,
+        });
+        m.apply(Command::HoldAutomix(true));
+        m.apply(Command::Play(DeckId::A));
+        m.apply(Command::PlaySfx {
+            pad: VOICE_BASE,
+            track: tone(100, 0.1),
+            looped: false,
+        });
+        m.apply(Command::StopAllCarts);
+        let (out, ev) = run(&mut m, 250);
+        let ducked = 0.5 * db_to_gain(-12.0) + 0.1;
+        assert!(
+            (out[2 * 50] - ducked).abs() < 1e-3,
+            "voix sur musique baissée"
+        );
+        assert!(
+            (out[2 * 150] - 0.5).abs() < 1e-3,
+            "musique remontée après la voix"
+        );
+        assert!(ev
+            .iter()
+            .all(|e| !matches!(e, Event::AutoTransition { .. })));
+        assert_eq!(
+            out[2 * 240],
+            0.0,
+            "rien n'enchaîne tant que l'auto-mix est retenu"
+        );
+        m.apply(Command::HoldAutomix(false));
+        let (_, ev) = run(&mut m, 5);
+        assert!(ev.iter().any(|e| matches!(e, Event::AutoTransition { .. })));
+    }
+
+    #[test]
+    fn mic_recording_taps_the_processed_mic() {
+        let mut m = Mixer::new(1000);
+        let (mut tx, rx) = rtrb::RingBuffer::<f32>::new(256);
+        let (rec_tx, mut rec_rx) = rtrb::RingBuffer::<f32>::new(256);
+        m.attach_mic(rx);
+        m.attach_mic_rec(rec_tx);
+        m.apply(Command::SetMicParams(MicParams {
+            highpass: false,
+            ..Default::default()
+        }));
+        for _ in 0..20 {
+            tx.push(0.25).unwrap();
+        }
+        run(&mut m, 10);
+        assert_eq!(rec_rx.slots(), 0, "rien sans enregistrement");
+        m.apply(Command::SetMicRecord(true));
+        run(&mut m, 10);
+        assert_eq!(rec_rx.slots(), 10);
+        assert!(
+            (rec_rx.pop().unwrap() - 0.25).abs() < 1e-3,
+            "micro fermé mais enregistré"
+        );
     }
 
     #[test]

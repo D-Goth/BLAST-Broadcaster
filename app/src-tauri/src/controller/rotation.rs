@@ -425,6 +425,16 @@ impl Controller {
             .collect();
         let relaxed = allowed.is_empty() && !matching.is_empty();
         let mut pool = if relaxed { matching.clone() } else { allowed };
+        if let Some(budget) = self.hour_budget(pending) {
+            let fits: Vec<&LibraryTrack> = pool
+                .iter()
+                .copied()
+                .filter(|t| t.duration.is_some_and(|d| d <= budget))
+                .collect();
+            if !fits.is_empty() {
+                pool = fits;
+            }
+        }
         let mut picked = None;
         for _ in 0..PICK_ATTEMPTS {
             let roll = self.rot.roll();

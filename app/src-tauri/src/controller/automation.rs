@@ -129,7 +129,7 @@ impl Controller {
             .upnext
             .entries()
             .iter()
-            .find(|e| e.error.is_none())
+            .find(|e| e.error.is_none() && !super::voicetrack::is_voice(&e.path))
             .map(|e| e.id)
         {
             return self.upnext.remove(id);

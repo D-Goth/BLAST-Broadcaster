@@ -137,6 +137,8 @@ pub struct Clock {
     pub name: String,
     pub color: String,
     pub slots: Vec<String>,
+    pub on_hour: bool,
+    pub hour_jingle: String,
 }
 
 // [LIB-59]
@@ -147,6 +149,8 @@ pub struct Program {
     pub name: String,
     pub color: String,
     pub path: String,
+    pub on_hour: bool,
+    pub hour_jingle: String,
 }
 
 // [LIB-50]
@@ -173,6 +177,15 @@ impl Scheduled<'_> {
             Scheduled::Clock(c) => &c.id,
             Scheduled::Program(p) => &p.id,
         }
+    }
+
+    // [LIB-65]
+    pub fn on_hour(&self) -> Option<&str> {
+        let (on, jingle) = match self {
+            Scheduled::Clock(c) => (c.on_hour, &c.hour_jingle),
+            Scheduled::Program(p) => (p.on_hour, &p.hour_jingle),
+        };
+        on.then_some(jingle.trim())
     }
 }
 

@@ -32,6 +32,7 @@ async function subscribe() {
   await listen("blast://state", (e) => {
     S.state = e.payload;
     decks.renderState();
+    queue.renderVoiceRec(e.payload);
     midi.syncLeds();
   });
   await listen("blast://playlist", (e) => {

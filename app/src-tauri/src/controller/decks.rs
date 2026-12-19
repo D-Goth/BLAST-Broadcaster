@@ -29,6 +29,7 @@ pub struct DeckMeta {
     pub format: Option<AudioFormat>,
     pub cover: Option<(u64, Arc<Cover>)>,
     pub track: Option<(u64, Arc<Track>)>,
+    pub slot: Option<playlist::SlotTag>,
 }
 
 // [CTL-42]
@@ -102,6 +103,7 @@ impl Controller {
             format: None,
             cover: None,
             track: None,
+            slot: entry.slot.clone(),
         };
         let tx = self.work_tx.clone();
         let rate = self.sample_rate;
@@ -411,6 +413,12 @@ impl Controller {
                 .unwrap_or_default(),
             automix: self.automix,
             fade: self.fade,
+            voice_rec: self
+                .vt
+                .recording
+                .as_ref()
+                .map(|r| r.started.elapsed().as_secs_f64()),
+            talking: self.vt.talking(),
             on_air: self.is_playing(side).then(|| Deck::from_index(side)),
             device: self.device.clone(),
             sample_rate: self.sample_rate,

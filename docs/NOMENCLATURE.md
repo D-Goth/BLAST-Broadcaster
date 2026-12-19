@@ -25,8 +25,8 @@ ne pas le modifier à la main.
 | [`CORE`](#core) | Types communs du moteur audio (blast-core) | 3 |
 | [`DEC`](#dec) | Décodage, tags et rééchantillonnage (blast-core) | 25 |
 | [`DSP`](#dsp) | Traitement du signal : filtres, dynamique, chaîne antenne, effets de voix (blast-core) | 36 |
-| [`MIX`](#mix) | Mixeur temps réel (blast-core) | 24 |
-| [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 25 |
+| [`MIX`](#mix) | Mixeur temps réel (blast-core) | 27 |
+| [`ENG`](#eng) | Moteur audio et périphériques (blast-core) | 27 |
 | [`CAST`](#cast) | Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast) | 20 |
 | [`PROT`](#prot) | Protocoles Icecast / Shoutcast et statistiques (blast-cast) | 23 |
 | [`SSH`](#ssh) | Administration d'un Icecast distant par le client OpenSSH du système | 15 |
@@ -35,12 +35,12 @@ ne pas le modifier à la main.
 | [`OGG`](#ogg) | Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast) | 9 |
 | [`RDS`](#rds) | Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast) | 21 |
 | [`AURA`](#aura) | Pilotage d'OBS par obs-websocket (blast-aura) | 24 |
-| [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 62 |
+| [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 63 |
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 61 |
-| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 40 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 62 |
+| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 41 |
 | [`SEC`](#sec) | Mots de passe dans le trousseau du système | 9 |
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 32 |
 | [`JRN`](#jrn) | Journal de diagnostic (blast.log) | 8 |
@@ -49,9 +49,10 @@ ne pas le modifier à la main.
 | [`HOT`](#hot) | Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST) | 7 |
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 201 |
-| [`UI`](#ui) | Interface : modules JavaScript | 224 |
-| [`STY`](#sty) | Interface : feuille de style | 33 |
-| [`HTM`](#htm) | Interface : structure de la page | 71 |
+| [`VTR`](#vtr) | Voice tracking et départ à l'heure pile (contrôleur) | 25 |
+| [`UI`](#ui) | Interface : modules JavaScript | 229 |
+| [`STY`](#sty) | Interface : feuille de style | 35 |
+| [`HTM`](#htm) | Interface : structure de la page | 75 |
 
 ## CORE
 
@@ -61,7 +62,7 @@ Types communs du moteur audio (blast-core)
 
 Désigne la platine A ou B ; donne son index, la platine opposée et le côté du crossfader qui la met à l'antenne.
 
-`crates/blast-core/src/lib.rs` ligne 20
+`crates/blast-core/src/lib.rs` ligne 21
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -75,7 +76,7 @@ pub enum DeckId {
 
 Vide, chargée, en lecture, en pause ou terminée.
 
-`crates/blast-core/src/lib.rs` ligne 69
+`crates/blast-core/src/lib.rs` ligne 70
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +93,7 @@ pub enum DeckState {
 
 Calcule les gains des platines A et B selon la position du crossfader (loi cosinus / sinus) pour garder un volume perçu stable pendant le fondu.
 
-`crates/blast-core/src/lib.rs` ligne 79
+`crates/blast-core/src/lib.rs` ligne 80
 
 ```rust
 pub fn crossfade_gains(position: f32) -> (f32, f32) {
@@ -1200,7 +1201,7 @@ pub const MAX_VOICES: usize = 16;
 
 Au-delà de 80 ms de son micro en attente, le surplus est jeté pour garder une latence faible.
 
-`crates/blast-core/src/mixer.rs` ligne 10
+`crates/blast-core/src/mixer.rs` ligne 12
 
 ```rust
 const MIC_MAX_BACKLOG_MS: usize = 80;
@@ -1210,7 +1211,7 @@ const MIC_MAX_BACKLOG_MS: usize = 80;
 
 Gain, égaliseur trois bandes et passe-haut.
 
-`crates/blast-core/src/mixer.rs` ligne 13
+`crates/blast-core/src/mixer.rs` ligne 15
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1227,7 +1228,7 @@ pub struct MicParams {
 
 Messages envoyés au fil audio : platines, crossfader, auto-mix, pads, micro, ducking et traitements.
 
-`crates/blast-core/src/mixer.rs` ligne 35
+`crates/blast-core/src/mixer.rs` ligne 37
 
 ```rust
 #[derive(Debug, Clone)]
@@ -1249,7 +1250,7 @@ pub enum Command {
 
 État, position et durée en trames, renvoyés à chaque tick.
 
-`crates/blast-core/src/mixer.rs` ligne 81
+`crates/blast-core/src/mixer.rs` ligne 85
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1264,7 +1265,7 @@ pub struct DeckStatus {
 
 Fin de titre, transition automatique, fin de fondu, fin d'un son de pad et tick de mesure (niveaux de sortie et de chaque platine après son volume, micro, ducking, réduction).
 
-`crates/blast-core/src/mixer.rs` ligne 89
+`crates/blast-core/src/mixer.rs` ligne 93
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -1286,7 +1287,7 @@ pub enum Event {
 
 Son de pad en cours de lecture, sa position et s'il boucle.
 
-`crates/blast-core/src/mixer.rs` ligne 114
+`crates/blast-core/src/mixer.rs` ligne 118
 
 ```rust
 struct Voice {
@@ -1301,7 +1302,7 @@ struct Voice {
 
 File d'entrée, filtres, gain et effets du micro avant le mélange.
 
-`crates/blast-core/src/mixer.rs` ligne 122
+`crates/blast-core/src/mixer.rs` ligne 126
 
 ```rust
 struct MicChain {
@@ -1316,7 +1317,7 @@ struct MicChain {
 
 Titre chargé, position, état et gain d'une platine dans le fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 130
+`crates/blast-core/src/mixer.rs` ligne 134
 
 ```rust
 #[derive(Debug, Default)]
@@ -1335,7 +1336,7 @@ struct Slot {
 
 Positions de départ et d'arrivée du crossfader et durée du fondu.
 
-`crates/blast-core/src/mixer.rs` ligne 181
+`crates/blast-core/src/mixer.rs` ligne 185
 
 ```rust
 #[derive(Debug, Clone, Copy)]
@@ -1352,7 +1353,7 @@ struct Fade {
 
 Mélange les deux platines, les sons de pads et le micro, sans aucune allocation dans le fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 191
+`crates/blast-core/src/mixer.rs` ligne 195
 
 ```rust
 pub struct Mixer {
@@ -1374,7 +1375,7 @@ pub struct Mixer {
 
 Exécute une commande de l'interface ; les titres remplacés partent dans une corbeille vidée hors du fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 333
+`crates/blast-core/src/mixer.rs` ligne 349
 
 ```rust
 pub fn apply(&mut self, cmd: Command) -> Option<Arc<Track>> {
@@ -1396,7 +1397,7 @@ pub fn apply(&mut self, cmd: Command) -> Option<Arc<Track>> {
 
 Produit un bloc de mélange sans séparer antenne et écoute locale.
 
-`crates/blast-core/src/mixer.rs` ligne 621
+`crates/blast-core/src/mixer.rs` ligne 641
 
 ```rust
 pub fn render<F: FnMut(Event)>(&mut self, out: &mut [f32], emit: F) {
@@ -1408,7 +1409,7 @@ pub fn render<F: FnMut(Event)>(&mut self, out: &mut [f32], emit: F) {
 
 Produit le mélange antenne (avec micro) et le mélange local (micro seulement si le retour est activé), applique ducking, auto-mix et traitement antenne.
 
-`crates/blast-core/src/mixer.rs` ligne 626
+`crates/blast-core/src/mixer.rs` ligne 646
 
 ```rust
 pub fn render_split<F: FnMut(Event)>(
@@ -1430,7 +1431,7 @@ pub fn render_split<F: FnMut(Event)>(
 
 Lit le micro dans sa file, limite le retard, filtre et applique les effets de voix.
 
-`crates/blast-core/src/mixer.rs` ligne 755
+`crates/blast-core/src/mixer.rs` ligne 782
 
 ```rust
 impl MicChain {
@@ -1459,7 +1460,7 @@ pub const CART_BASE: u16 = 1000;
 
 Variation de gain par échantillon pour que la musique parcoure toute la profondeur du ducking dans le temps réglé (descente ou remontée).
 
-`crates/blast-core/src/mixer.rs` ligne 767
+`crates/blast-core/src/mixer.rs` ligne 794
 
 ```rust
 fn duck_step(depth: f32, secs: f32, sample_rate: u32) -> f32 {
@@ -1471,7 +1472,7 @@ fn duck_step(depth: f32, secs: f32, sample_rate: u32) -> f32 {
 
 Vitesse de lecture acceptée par le mixeur, de ×0,5 à ×2 ; une valeur invalide revient à ×1.
 
-`crates/blast-core/src/mixer.rs` ligne 142
+`crates/blast-core/src/mixer.rs` ligne 146
 
 ```rust
 pub const DECK_RATE_RANGE: (f64, f64) = (0.5, 2.0);
@@ -1481,7 +1482,7 @@ pub const DECK_RATE_RANGE: (f64, f64) = (0.5, 2.0);
 
 Frames de sortie restantes, vitesse comprise ; sert au déclenchement de l'auto-mix.
 
-`crates/blast-core/src/mixer.rs` ligne 154
+`crates/blast-core/src/mixer.rs` ligne 158
 
 ```rust
 fn remaining_out(&self) -> usize {
@@ -1493,7 +1494,7 @@ fn remaining_out(&self) -> usize {
 
 Interpolation linéaire entre deux images lues sur le titre (en mémoire ou en flux) et avance fractionnaire de la tête de lecture.
 
-`crates/blast-core/src/mixer.rs` ligne 553
+`crates/blast-core/src/mixer.rs` ligne 571
 
 ```rust
 let n = (slot.pos + 1).min(frames - 1);
@@ -1503,7 +1504,7 @@ let n = (slot.pos + 1).min(frames - 1);
 
 Branche la file vers la 2e sortie audio : la pré-écoute n'est plus mélangée à la sortie locale.
 
-`crates/blast-core/src/mixer.rs` ligne 278
+`crates/blast-core/src/mixer.rs` ligne 293
 
 ```rust
 pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
@@ -1515,7 +1516,7 @@ pub fn attach_cue(&mut self, producer: rtrb::Producer<f32>) {
 
 Somme des platines en CUE, après leur volume et avant le crossfader. Avec une sortie dédiée : CUE, ou le programme si aucun CUE. Sans : sortie locale en antenne à gauche et CUE à droite. Le flux diffusé n'est jamais touché.
 
-`crates/blast-core/src/mixer.rs` ligne 700
+`crates/blast-core/src/mixer.rs` ligne 727
 
 ```rust
 let cue = self
@@ -1533,7 +1534,7 @@ let cue = self
 
 Reçoivent une copie du son antenne traité (après le limiteur, micro compris, sans pré-écoute ni retour) : émetteur, OBS / LENS ; file pleine : le surplus est jeté sans bloquer le fil audio.
 
-`crates/blast-core/src/mixer.rs` ligne 283
+`crates/blast-core/src/mixer.rs` ligne 298
 
 ```rust
 pub fn attach_air_tap(&mut self, producer: rtrb::Producer<f32>) {
@@ -1545,12 +1546,48 @@ pub fn attach_air_tap(&mut self, producer: rtrb::Producer<f32>) {
 
 Images restantes jusqu'à la fin audible, à la vitesse de la platine : l'auto-mix y cale son fondu pour ne pas enchaîner sur un blanc.
 
-`crates/blast-core/src/mixer.rs` ligne 159
+`crates/blast-core/src/mixer.rs` ligne 163
 
 ```rust
 fn audible_remaining_out(&self) -> usize {
     let end = self.track.as_ref().map_or(0, |t| t.audible_end());
     (end.saturating_sub(self.pos) as f64 / self.rate) as usize
+}
+```
+
+### [MIX-32] Pads de voix
+
+Numéros de voix réservés aux voix enregistrées et au jingle de l'heure pile : joués à gain unité, ils baissent la musique tant qu'ils jouent.
+
+`crates/blast-core/src/mixer.rs` ligne 10
+
+```rust
+pub const VOICE_BASE: u16 = 2000;
+```
+
+### [MIX-33] Branchement de l'enregistrement micro
+
+Reçoit le côté producteur de l'anneau dans lequel le mixeur copie le micro traité pendant un enregistrement de voix.
+
+`crates/blast-core/src/mixer.rs` ligne 284
+
+```rust
+pub fn attach_mic_rec(&mut self, producer: rtrb::Producer<f32>) {
+    self.mic_rec = Some(producer);
+}
+```
+
+### [MIX-34] Copie du micro enregistré
+
+Pendant un enregistrement, pousse chaque échantillon du micro traité (avant ouverture à l'antenne) dans l'anneau d'enregistrement.
+
+`crates/blast-core/src/mixer.rs` ligne 697
+
+```rust
+if self.mic_recording {
+    if let Some(rec) = self.mic_rec.as_mut() {
+        let _ = rec.push(m);
+    }
 }
 ```
 
@@ -1583,7 +1620,7 @@ const TAP_SECONDS: usize = 2;
 
 Aucune sortie, périphérique introuvable, format non pris en charge ou erreur du pilote audio.
 
-`crates/blast-core/src/engine.rs` ligne 15
+`crates/blast-core/src/engine.rs` ligne 17
 
 ```rust
 #[derive(Debug)]
@@ -1599,7 +1636,7 @@ pub enum EngineError {
 
 Transforme une erreur cpal en erreur du moteur.
 
-`crates/blast-core/src/engine.rs` ligne 39
+`crates/blast-core/src/engine.rs` ligne 41
 
 ```rust
 fn backend<E: std::fmt::Display>(e: E) -> EngineError {
@@ -1611,7 +1648,7 @@ fn backend<E: std::fmt::Display>(e: E) -> EngineError {
 
 Liste les périphériques de sortie du système.
 
-`crates/blast-core/src/engine.rs` ligne 44
+`crates/blast-core/src/engine.rs` ligne 46
 
 ```rust
 pub fn list_output_devices() -> Result<Vec<String>, EngineError> {
@@ -1630,7 +1667,7 @@ pub fn list_output_devices() -> Result<Vec<String>, EngineError> {
 
 Nom de la sortie audio par défaut du système.
 
-`crates/blast-core/src/engine.rs` ligne 56
+`crates/blast-core/src/engine.rs` ligne 58
 
 ```rust
 pub fn default_output_device() -> Option<String> {
@@ -1644,7 +1681,7 @@ pub fn default_output_device() -> Option<String> {
 
 Pas de micro, micro par défaut ou micro désigné par son nom.
 
-`crates/blast-core/src/engine.rs` ligne 63
+`crates/blast-core/src/engine.rs` ligne 65
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1659,7 +1696,7 @@ pub enum MicInput {
 
 Liste les micros du système.
 
-`crates/blast-core/src/engine.rs` ligne 71
+`crates/blast-core/src/engine.rs` ligne 73
 
 ```rust
 pub fn list_input_devices() -> Result<Vec<String>, EngineError> {
@@ -1678,7 +1715,7 @@ pub fn list_input_devices() -> Result<Vec<String>, EngineError> {
 
 Nom du micro par défaut du système.
 
-`crates/blast-core/src/engine.rs` ligne 83
+`crates/blast-core/src/engine.rs` ligne 85
 
 ```rust
 pub fn default_input_device() -> Option<String> {
@@ -1692,7 +1729,7 @@ pub fn default_input_device() -> Option<String> {
 
 Ouvre la sortie et le micro, fait tourner le mixeur dans le rappel audio et expose commandes, événements et prise antenne.
 
-`crates/blast-core/src/engine.rs` ligne 90
+`crates/blast-core/src/engine.rs` ligne 92
 
 ```rust
 pub struct Engine {
@@ -1714,7 +1751,7 @@ pub struct Engine {
 
 Ouvre la sortie demandée ou celle par défaut, le micro choisi, la sortie casque et les sorties du son antenne (émetteur, OBS / LENS) ; une sortie secondaire absente n'empêche pas le démarrage.
 
-`crates/blast-core/src/engine.rs` ligne 115
+`crates/blast-core/src/engine.rs` ligne 118
 
 ```rust
 pub fn start_with(
@@ -1736,7 +1773,7 @@ pub fn start_with(
 
 Renvoie les événements du mixeur ; le tick passe par un canal séparé qui ne garde que le plus récent.
 
-`crates/blast-core/src/engine.rs` ligne 282
+`crates/blast-core/src/engine.rs` ligne 296
 
 ```rust
 pub fn try_event(&self) -> Option<Event> {
@@ -1751,7 +1788,7 @@ pub fn try_event(&self) -> Option<Event> {
 
 Vide la file du mélange antenne dans un tampon pour les encodeurs.
 
-`crates/blast-core/src/engine.rs` ligne 301
+`crates/blast-core/src/engine.rs` ligne 315
 
 ```rust
 pub fn read_master(&mut self, out: &mut Vec<f32>) -> usize {
@@ -1773,7 +1810,7 @@ pub fn read_master(&mut self, out: &mut Vec<f32>) -> usize {
 
 Libère hors du fil audio les titres retirés par le mixeur.
 
-`crates/blast-core/src/engine.rs` ligne 316
+`crates/blast-core/src/engine.rs` ligne 330
 
 ```rust
 pub fn collect_garbage(&self) {
@@ -1785,7 +1822,7 @@ pub fn collect_garbage(&self) {
 
 Mixeur, files et tampons déplacés dans le rappel de sortie.
 
-`crates/blast-core/src/engine.rs` ligne 322
+`crates/blast-core/src/engine.rs` ligne 336
 
 ```rust
 struct Parts {
@@ -1802,7 +1839,7 @@ struct Parts {
 
 Construit le flux de sortie pour un format d'échantillon et y fait tourner le mixeur.
 
-`crates/blast-core/src/engine.rs` ligne 332
+`crates/blast-core/src/engine.rs` ligne 346
 
 ```rust
 fn build<T>(
@@ -1824,7 +1861,7 @@ where
 
 Flux d'entrée et extrémité de lecture de sa file.
 
-`crates/blast-core/src/engine.rs` ligne 409
+`crates/blast-core/src/engine.rs` ligne 423
 
 ```rust
 type MicStream = (cpal::Stream, String, rtrb::Consumer<f32>);
@@ -1834,7 +1871,7 @@ type MicStream = (cpal::Stream, String, rtrb::Consumer<f32>);
 
 Ouvre le micro choisi et relie sa file au mixeur.
 
-`crates/blast-core/src/engine.rs` ligne 412
+`crates/blast-core/src/engine.rs` ligne 426
 
 ```rust
 fn open_mic(
@@ -1856,7 +1893,7 @@ fn open_mic(
 
 Convertit le micro en stéréo f32 et le pousse dans la file sans jamais bloquer.
 
-`crates/blast-core/src/engine.rs` ligne 445
+`crates/blast-core/src/engine.rs` ligne 459
 
 ```rust
 fn build_input<T>(
@@ -1878,7 +1915,7 @@ where
 
 Au-delà de 150 ms d'avance, la sortie casque saute pour revenir à 40 ms.
 
-`crates/blast-core/src/engine.rs` ligne 487
+`crates/blast-core/src/engine.rs` ligne 501
 
 ```rust
 const CUE_MAX_LAG_MS: usize = 150;
@@ -1888,7 +1925,7 @@ const CUE_MAX_LAG_MS: usize = 150;
 
 Flux audio d'une sortie secondaire (casque ou émetteur), nom de la sortie et file d'envoi.
 
-`crates/blast-core/src/engine.rs` ligne 499
+`crates/blast-core/src/engine.rs` ligne 513
 
 ```rust
 type CueStream = (cpal::Stream, String, rtrb::Producer<f32>);
@@ -1898,7 +1935,7 @@ type CueStream = (cpal::Stream, String, rtrb::Producer<f32>);
 
 Ouvre une sortie secondaire (casque ou émetteur) par son nom et prépare son format.
 
-`crates/blast-core/src/engine.rs` ligne 502
+`crates/blast-core/src/engine.rs` ligne 516
 
 ```rust
 fn open_secondary(
@@ -1920,7 +1957,7 @@ fn open_secondary(
 
 Rééchantillonne la file à la fréquence de la sortie (interpolation linéaire), rattrape un retard de plus de 150 ms ; silence progressif si la file est vide.
 
-`crates/blast-core/src/engine.rs` ligne 529
+`crates/blast-core/src/engine.rs` ligne 543
 
 ```rust
 fn build_cue<T>(
@@ -1942,7 +1979,7 @@ where
 
 Nom de la sortie antenne ouverte (émetteur, OBS / LENS), ou l'erreur rencontrée.
 
-`crates/blast-core/src/engine.rs` ligne 262
+`crates/blast-core/src/engine.rs` ligne 276
 
 ```rust
 pub fn air_output(&self, label: &str) -> (Option<&str>, Option<&str>) {
@@ -1957,7 +1994,7 @@ pub fn air_output(&self, label: &str) -> (Option<&str>, Option<&str>) {
 
 Nom, flux et erreur éventuelle d'une sortie du son antenne.
 
-`crates/blast-core/src/engine.rs` ligne 491
+`crates/blast-core/src/engine.rs` ligne 505
 
 ```rust
 struct AirOutput {
@@ -1966,6 +2003,28 @@ struct AirOutput {
     error: Option<String>,
     _stream: Option<cpal::Stream>,
 }
+```
+
+### [ENG-26] Accès à l'enregistreur micro
+
+Rend l'anneau d'enregistrement du micro, partagé sous verrou avec le fil qui écrit le fichier ; absent sans micro.
+
+`crates/blast-core/src/engine.rs` ligne 255
+
+```rust
+pub fn mic_recorder(&self) -> Option<Arc<Mutex<rtrb::Consumer<f32>>>> {
+    self.mic_rec.clone()
+}
+```
+
+### [ENG-27] Capacité de l'enregistreur micro
+
+Dix secondes d'avance possibles entre le mixeur et le fil d'écriture du fichier de voix.
+
+`crates/blast-core/src/engine.rs` ligne 14
+
+```rust
+const MIC_REC_SECONDS: usize = 10;
 ```
 
 
@@ -5326,7 +5385,7 @@ pub fn matches(&self, t: &LibraryTrack) -> bool {
         return false;
     }
     let secs = |v: Option<f64>| v.filter(|s| *s > 0.0);
-    if !in_range(
+    if !in_range(t.duration, secs(self.duration_min), secs(self.duration_max)) {
 …
 ```
 
@@ -5334,7 +5393,7 @@ pub fn matches(&self, t: &LibraryTrack) -> bool {
 
 Nom, couleur et règles.
 
-`crates/blast-library/src/rotation.rs` ligne 126
+`crates/blast-library/src/rotation.rs` ligne 122
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5351,7 +5410,7 @@ pub struct RotationCategory {
 
 Nom, couleur et suite ordonnée de catégories, jouée en boucle.
 
-`crates/blast-library/src/rotation.rs` ligne 136
+`crates/blast-library/src/rotation.rs` ligne 132
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5361,6 +5420,8 @@ pub struct Clock {
     pub name: String,
     pub color: String,
     pub slots: Vec<String>,
+    pub on_hour: bool,
+    pub hour_jingle: String,
 }
 ```
 
@@ -5386,7 +5447,7 @@ pub struct Rotation {
 
 Noms présents, identifiants uniques, aucune référence à une catégorie ou une grille supprimée.
 
-`crates/blast-library/src/rotation.rs` ligne 210
+`crates/blast-library/src/rotation.rs` ligne 219
 
 ```rust
 pub fn validate(&self) -> Result<(), String> {
@@ -5408,7 +5469,7 @@ pub fn validate(&self) -> Result<(), String> {
 
 Grille ou émission du planning pour un jour et une heure, sinon grille hors planning ; une grille sans case est ignorée.
 
-`crates/blast-library/src/rotation.rs` ligne 261
+`crates/blast-library/src/rotation.rs` ligne 270
 
 ```rust
 pub fn scheduled(rotation: &Rotation, weekday: usize, hour: usize) -> Option<Scheduled<'_>> {
@@ -5429,7 +5490,7 @@ pub fn scheduled(rotation: &Rotation, weekday: usize, hour: usize) -> Option<Sch
 
 Heures écoulées depuis le dernier passage (une semaine au plus), plus un : un titre oublié pèse beaucoup plus qu'un titre récent.
 
-`crates/blast-library/src/rotation.rs` ligne 284
+`crates/blast-library/src/rotation.rs` ligne 293
 
 ```rust
 pub fn weight(t: &LibraryTrack, now: i64) -> f64 {
@@ -5444,7 +5505,7 @@ pub fn weight(t: &LibraryTrack, now: i64) -> f64 {
 
 Choisit un titre au hasard proportionnellement à son poids.
 
-`crates/blast-library/src/rotation.rs` ligne 292
+`crates/blast-library/src/rotation.rs` ligne 301
 
 ```rust
 pub fn pick_weighted<'a>(
@@ -5488,7 +5549,7 @@ pub fn path_key(p: &str) -> String {
 
 Applique les règles d'une catégorie, puis exige que le titre figure dans l'une de ses playlists M3U s'il y en a.
 
-`crates/blast-library/src/rotation.rs` ligne 110
+`crates/blast-library/src/rotation.rs` ligne 106
 
 ```rust
 pub fn matches_with(&self, t: &LibraryTrack, lists: &PlaylistSets) -> bool {
@@ -5510,7 +5571,7 @@ pub fn matches_with(&self, t: &LibraryTrack, lists: &PlaylistSets) -> bool {
 
 Nom, couleur et fichier M3U d'une émission à placer dans le planning.
 
-`crates/blast-library/src/rotation.rs` ligne 146
+`crates/blast-library/src/rotation.rs` ligne 144
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -5520,6 +5581,8 @@ pub struct Program {
     pub name: String,
     pub color: String,
     pub path: String,
+    pub on_hour: bool,
+    pub hour_jingle: String,
 }
 ```
 
@@ -5541,7 +5604,7 @@ pub enum Scheduled<'a> {
 
 Liste sans doublon des fichiers M3U cités par les catégories et les émissions.
 
-`crates/blast-library/src/rotation.rs` ligne 196
+`crates/blast-library/src/rotation.rs` ligne 205
 
 ```rust
 pub fn playlist_paths(&self) -> Vec<String> {
@@ -5562,7 +5625,7 @@ pub fn playlist_paths(&self) -> Vec<String> {
 
 Grille utilisée pour les heures vides du planning et après la fin d'une émission ; ignorée si elle n'a aucune case.
 
-`crates/blast-library/src/rotation.rs` ligne 275
+`crates/blast-library/src/rotation.rs` ligne 284
 
 ```rust
 pub fn default_clock(rotation: &Rotation) -> Option<&Clock> {
@@ -5593,7 +5656,7 @@ fn words_hit(list: &[String], value: &str) -> bool {
 
 Vrai si le titre n'a jamais été joué ou l'a été il y a au moins le nombre d'heures de repos de la catégorie.
 
-`crates/blast-library/src/rotation.rs` ligne 102
+`crates/blast-library/src/rotation.rs` ligne 98
 
 ```rust
 pub fn rested(&self, t: &LibraryTrack, now: i64) -> bool {
@@ -5601,6 +5664,22 @@ pub fn rested(&self, t: &LibraryTrack, now: i64) -> bool {
         (Some(h), Some(at)) => (now - at) as f64 >= h * 3600.0,
         _ => true,
     }
+}
+```
+
+### [LIB-65] Départ à l'heure pile
+
+Pour une grille ou une émission du planning : rend le chemin du jingle de l'heure (éventuellement vide) si elle démarre à l'heure pile, sinon rien.
+
+`crates/blast-library/src/rotation.rs` ligne 182
+
+```rust
+pub fn on_hour(&self) -> Option<&str> {
+    let (on, jingle) = match self {
+        Scheduled::Clock(c) => (c.on_hour, &c.hour_jingle),
+        Scheduled::Program(p) => (p.on_hour, &p.hour_jingle),
+    };
+    on.then_some(jingle.trim())
 }
 ```
 
@@ -7434,7 +7513,7 @@ pub struct SettingsView {
 
 Construit la vue des réglages, enregistre une modification puis la transmet au contrôleur, range un mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 71
+`app/src-tauri/src/api.rs` ligne 72
 
 ```rust
 impl App {
@@ -7456,7 +7535,7 @@ impl App {
 
 Transmet une commande de l'interface au contrôleur.
 
-`app/src-tauri/src/api.rs` ligne 150
+`app/src-tauri/src/api.rs` ligne 152
 
 ```rust
 #[tauri::command]
@@ -7469,7 +7548,7 @@ pub fn blast(state: tauri::State<'_, App>, cmd: UiCommand) -> Result<(), String>
 
 Liste les thèmes intégrés et ceux de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 156
+`app/src-tauri/src/api.rs` ligne 158
 
 ```rust
 #[tauri::command]
@@ -7483,7 +7562,7 @@ pub fn themes(app: tauri::AppHandle) -> Vec<serde_json::Value> {
 
 Crée et renvoie le dossier des thèmes de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 163
+`app/src-tauri/src/api.rs` ligne 165
 
 ```rust
 #[tauri::command]
@@ -7498,7 +7577,7 @@ pub fn themes_dir(app: tauri::AppHandle) -> Option<String> {
 
 Renvoie la vue des réglages.
 
-`app/src-tauri/src/api.rs` ligne 171
+`app/src-tauri/src/api.rs` ligne 173
 
 ```rust
 #[tauri::command]
@@ -7511,7 +7590,7 @@ pub fn get_settings(state: tauri::State<'_, App>) -> SettingsView {
 
 Valide et enregistre une sortie, range son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 177
+`app/src-tauri/src/api.rs` ligne 179
 
 ```rust
 #[tauri::command]
@@ -7533,7 +7612,7 @@ pub fn save_output(
 
 Supprime une sortie et son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 203
+`app/src-tauri/src/api.rs` ligne 205
 
 ```rust
 #[tauri::command]
@@ -7548,7 +7627,7 @@ pub fn delete_output(state: tauri::State<'_, App>, id: String) -> Result<Setting
 
 Teste une sortie sans l'enregistrer.
 
-`app/src-tauri/src/api.rs` ligne 211
+`app/src-tauri/src/api.rs` ligne 213
 
 ```rust
 #[tauri::command]
@@ -7570,7 +7649,7 @@ pub async fn test_output(
 
 Enregistre les réglages OBS et leur mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 230
+`app/src-tauri/src/api.rs` ligne 232
 
 ```rust
 #[tauri::command]
@@ -7592,7 +7671,7 @@ pub fn save_aura(
 
 Teste la connexion à OBS.
 
-`app/src-tauri/src/api.rs` ligne 333
+`app/src-tauri/src/api.rs` ligne 335
 
 ```rust
 #[tauri::command]
@@ -7614,7 +7693,7 @@ pub async fn test_aura(
 
 Enregistre la sortie audio, prise en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 364
+`app/src-tauri/src/api.rs` ligne 366
 
 ```rust
 #[tauri::command]
@@ -7636,7 +7715,7 @@ pub fn save_audio(
 
 Enregistre les réglages de Voice FX en conservant le choix du micro.
 
-`app/src-tauri/src/api.rs` ligne 402
+`app/src-tauri/src/api.rs` ligne 404
 
 ```rust
 #[tauri::command]
@@ -7658,7 +7737,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
 
 Enregistre le micro et son activation, pris en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 420
+`app/src-tauri/src/api.rs` ligne 422
 
 ```rust
 #[tauri::command]
@@ -7680,7 +7759,7 @@ pub fn save_input(
 
 Affecte un son à un pad.
 
-`app/src-tauri/src/api.rs` ligne 437
+`app/src-tauri/src/api.rs` ligne 439
 
 ```rust
 #[tauri::command]
@@ -7702,7 +7781,7 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
 
 Vide un pad.
 
-`app/src-tauri/src/api.rs` ligne 489
+`app/src-tauri/src/api.rs` ligne 491
 
 ```rust
 #[tauri::command]
@@ -7715,7 +7794,7 @@ pub fn clear_pad(state: tauri::State<'_, App>, index: u16) -> Result<(), String>
 
 Enregistre le volume de la Sound FX.
 
-`app/src-tauri/src/api.rs` ligne 495
+`app/src-tauri/src/api.rs` ligne 497
 
 ```rust
 #[tauri::command]
@@ -7728,7 +7807,7 @@ pub fn save_sfx_volume(state: tauri::State<'_, App>, volume_db: f32) -> Result<(
 
 Choisit le préréglage du traitement antenne.
 
-`app/src-tauri/src/api.rs` ligne 501
+`app/src-tauri/src/api.rs` ligne 503
 
 ```rust
 #[tauri::command]
@@ -7747,7 +7826,7 @@ pub fn save_master_preset(state: tauri::State<'_, App>, preset: String) -> Resul
 
 Enregistre les règles de séparation et la durée de conservation.
 
-`app/src-tauri/src/api.rs` ligne 513
+`app/src-tauri/src/api.rs` ligne 515
 
 ```rust
 #[tauri::command]
@@ -7769,7 +7848,7 @@ pub fn save_automation(
 
 Exporte en CSV l'historique complet de la base, filtré par catégorie et par période.
 
-`app/src-tauri/src/api.rs` ligne 570
+`app/src-tauri/src/api.rs` ligne 572
 
 ```rust
 #[tauri::command]
@@ -7791,7 +7870,7 @@ pub fn export_history(
 
 Version, dépôt, journal, dossier de réglages et préférences de mise à jour.
 
-`app/src-tauri/src/api.rs` ligne 604
+`app/src-tauri/src/api.rs` ligne 606
 
 ```rust
 #[derive(Serialize)]
@@ -7811,7 +7890,7 @@ pub struct AppInfo {
 
 Renvoie les informations de l'onglet À propos.
 
-`app/src-tauri/src/api.rs` ligne 617
+`app/src-tauri/src/api.rs` ligne 619
 
 ```rust
 #[tauri::command]
@@ -7833,7 +7912,7 @@ pub fn app_info(state: tauri::State<'_, App>) -> AppInfo {
 
 Interroge GitHub ; au démarrage, ne signale que les versions plus récentes et non ignorées.
 
-`app/src-tauri/src/api.rs` ligne 637
+`app/src-tauri/src/api.rs` ligne 639
 
 ```rust
 #[tauri::command]
@@ -7855,7 +7934,7 @@ pub async fn check_update(
 
 Enregistre la vérification au démarrage et la version ignorée.
 
-`app/src-tauri/src/api.rs` ligne 787
+`app/src-tauri/src/api.rs` ligne 789
 
 ```rust
 #[tauri::command]
@@ -7877,7 +7956,7 @@ pub fn save_updates(
 
 Ouvre dans le navigateur un lien du dépôt GitHub, et seulement celui-ci.
 
-`app/src-tauri/src/api.rs` ligne 804
+`app/src-tauri/src/api.rs` ligne 806
 
 ```rust
 #[tauri::command]
@@ -7894,7 +7973,7 @@ pub fn open_link(url: String) -> Result<(), String> {
 
 Ouvre le dossier du journal ou des réglages.
 
-`app/src-tauri/src/api.rs` ligne 814
+`app/src-tauri/src/api.rs` ligne 816
 
 ```rust
 #[tauri::command]
@@ -7914,7 +7993,7 @@ pub fn open_folder(state: tauri::State<'_, App>, which: String) -> Result<(), St
 
 Enregistre les mots-clés de dossier des jingles et des pubs ; la playlist est reclassée aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 528
+`app/src-tauri/src/api.rs` ligne 530
 
 ```rust
 #[tauri::command]
@@ -7936,7 +8015,7 @@ pub fn save_categories(
 
 Enregistre le dossier des jingles (vérifié) et leur volume.
 
-`app/src-tauri/src/api.rs` ligne 548
+`app/src-tauri/src/api.rs` ligne 550
 
 ```rust
 #[tauri::command]
@@ -7958,7 +8037,7 @@ pub fn save_jingles(
 
 JPEG, PNG, WebP et AVIF.
 
-`app/src-tauri/src/api.rs` ligne 827
+`app/src-tauri/src/api.rs` ligne 829
 
 ```rust
 const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
@@ -7968,7 +8047,7 @@ const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 40 Mo.
 
-`app/src-tauri/src/api.rs` ligne 829
+`app/src-tauri/src/api.rs` ligne 831
 
 ```rust
 const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
@@ -7978,7 +8057,7 @@ const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
 
 Réglages du verre dépoli et chemin de l'image de fond copiée.
 
-`app/src-tauri/src/api.rs` ligne 832
+`app/src-tauri/src/api.rs` ligne 834
 
 ```rust
 #[derive(Serialize)]
@@ -7992,7 +8071,7 @@ pub struct AppearanceView {
 
 Lit les réglages et vérifie que l'image de fond existe encore ; gère le dossier de BLAST où l'image est copiée et le ménage des anciennes images.
 
-`app/src-tauri/src/api.rs` ligne 847
+`app/src-tauri/src/api.rs` ligne 849
 
 ```rust
 fn appearance_view(&self) -> AppearanceView {
@@ -8014,7 +8093,7 @@ fn appearance_view(&self) -> AppearanceView {
 
 Renvoie l'apparence au démarrage de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 876
+`app/src-tauri/src/api.rs` ligne 878
 
 ```rust
 #[tauri::command]
@@ -8027,7 +8106,7 @@ pub fn get_appearance(state: tauri::State<'_, App>) -> AppearanceView {
 
 Enregistre activation, flou, opacité et assombrissement, bornés à des valeurs sûres.
 
-`app/src-tauri/src/api.rs` ligne 882
+`app/src-tauri/src/api.rs` ligne 884
 
 ```rust
 #[tauri::command]
@@ -8049,7 +8128,7 @@ pub fn save_appearance(
 
 Copie l'image choisie dans le dossier de BLAST sous un nom unique, active le verre et supprime l'image précédente.
 
-`app/src-tauri/src/api.rs` ligne 898
+`app/src-tauri/src/api.rs` ligne 900
 
 ```rust
 #[tauri::command]
@@ -8071,7 +8150,7 @@ pub fn set_background(
 
 Retire l'image de fond ; le verre s'affiche alors sur un dégradé du thème.
 
-`app/src-tauri/src/api.rs` ligne 926
+`app/src-tauri/src/api.rs` ligne 928
 
 ```rust
 #[tauri::command]
@@ -8086,7 +8165,7 @@ pub fn clear_background(state: tauri::State<'_, App>) -> Result<AppearanceView, 
 
 Enregistre les dossiers de la bibliothèque (vérifiés) ; le contrôleur les relit aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 934
+`app/src-tauri/src/api.rs` ligne 936
 
 ```rust
 #[tauri::command]
@@ -8106,7 +8185,7 @@ pub fn save_library_dirs(
 
 Valide puis enregistre catégories, grilles, planning et grille hors planning.
 
-`app/src-tauri/src/api.rs` ligne 947
+`app/src-tauri/src/api.rs` ligne 949
 
 ```rust
 #[tauri::command]
@@ -8128,7 +8207,7 @@ pub fn save_rotation(
 
 Compte les titres de la bibliothèque qui correspondent à des règles de catégorie, pour l'aperçu en direct.
 
-`app/src-tauri/src/api.rs` ligne 962
+`app/src-tauri/src/api.rs` ligne 964
 
 ```rust
 #[tauri::command]
@@ -8150,7 +8229,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 182
+`app/src-tauri/src/main.rs` ligne 183
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -8164,7 +8243,7 @@ fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
 
 Enregistre les réglages du chat ; le jeton Twitch et l'identifiant de session Social Stream Ninja vont au trousseau ; refuse d'activer Social Stream Ninja sans identifiant.
 
-`app/src-tauri/src/api.rs` ligne 252
+`app/src-tauri/src/api.rs` ligne 254
 
 ```rust
 #[tauri::command]
@@ -8186,7 +8265,7 @@ pub fn save_chat(
 
 Garde le volume des deux platines dans les réglages, arrondi au demi-décibel, quand le curseur est relâché.
 
-`app/src-tauri/src/api.rs` ligne 282
+`app/src-tauri/src/api.rs` ligne 284
 
 ```rust
 #[tauri::command]
@@ -8199,7 +8278,7 @@ pub fn save_deck_gains(state: tauri::State<'_, App>, gains: [f32; 2]) -> Result<
 
 Commande deck_cover : demande au contrôleur la pochette chargée et la renvoie en binaire brut (vide s'il n'y en a pas).
 
-`app/src-tauri/src/api.rs` ligne 288
+`app/src-tauri/src/api.rs` ligne 290
 
 ```rust
 #[tauri::command]
@@ -8221,7 +8300,7 @@ pub async fn deck_cover(
 
 Refuse pendant la diffusion, micro ouvert ou platine en lecture ; télécharge le paquet signé, vérifie la signature, prépare l'arrêt, installe puis redémarre BLAST.
 
-`app/src-tauri/src/api.rs` ligne 720
+`app/src-tauri/src/api.rs` ligne 722
 
 ```rust
 #[tauri::command]
@@ -8243,7 +8322,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 189
+`app/src-tauri/src/main.rs` ligne 190
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -8265,7 +8344,7 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
 
 Évènement envoyé environ tous les 256 Ko : octets reçus et taille totale.
 
-`app/src-tauri/src/api.rs` ligne 784
+`app/src-tauri/src/api.rs` ligne 786
 
 ```rust
 pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
@@ -8275,7 +8354,7 @@ pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
 
 Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification.
 
-`app/src-tauri/src/api.rs` ligne 672
+`app/src-tauri/src/api.rs` ligne 674
 
 ```rust
 #[tauri::command]
@@ -8291,7 +8370,7 @@ pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), S
 
 Raccourcis en vigueur, raccourcis globaux refusés et session Wayland.
 
-`app/src-tauri/src/api.rs` ligne 681
+`app/src-tauri/src/api.rs` ligne 683
 
 ```rust
 #[derive(Serialize)]
@@ -8306,7 +8385,7 @@ pub struct HotkeyStatus {
 
 Vérifie la liste, réenregistre les raccourcis globaux et la garde dans les réglages ; sans liste, revient aux raccourcis d'origine.
 
-`app/src-tauri/src/api.rs` ligne 689
+`app/src-tauri/src/api.rs` ligne 691
 
 ```rust
 #[tauri::command]
@@ -8328,7 +8407,7 @@ pub fn save_shortcuts(
 
 Raccourcis en vigueur et problèmes éventuels des raccourcis globaux.
 
-`app/src-tauri/src/api.rs` ligne 710
+`app/src-tauri/src/api.rs` ligne 712
 
 ```rust
 #[tauri::command]
@@ -8345,7 +8424,7 @@ pub fn hotkey_status(app: tauri::AppHandle, state: tauri::State<'_, App>) -> Hot
 
 Mode et couleur d'un pad, contrôlés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 469
+`app/src-tauri/src/api.rs` ligne 471
 
 ```rust
 #[tauri::command]
@@ -8367,7 +8446,7 @@ pub fn save_pad_style(
 
 Réglages contrôlés et nettoyés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 998
+`app/src-tauri/src/api.rs` ligne 1003
 
 ```rust
 #[tauri::command]
@@ -8386,7 +8465,7 @@ pub fn save_antenna(
 
 Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 1010
+`app/src-tauri/src/api.rs` ligne 1027
 
 ```rust
 #[tauri::command]
@@ -8408,7 +8487,7 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
 
 Appareils MIDI disponibles et ouverts.
 
-`app/src-tauri/src/api.rs` ligne 1034
+`app/src-tauri/src/api.rs` ligne 1051
 
 ```rust
 #[tauri::command]
@@ -8421,7 +8500,7 @@ pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::Mid
 
 Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 1040
+`app/src-tauri/src/api.rs` ligne 1057
 
 ```rust
 #[tauri::command]
@@ -8443,7 +8522,7 @@ pub fn save_midi(
 
 Envoie au plus 256 messages aux voyants.
 
-`app/src-tauri/src/api.rs` ligne 1057
+`app/src-tauri/src/api.rs` ligne 1074
 
 ```rust
 #[tauri::command]
@@ -8462,7 +8541,7 @@ pub fn midi_send(
 
 Renvoie à l'interface les crêtes de l'onde du titre chargé sur une platine, en binaire brut.
 
-`app/src-tauri/src/api.rs` ligne 311
+`app/src-tauri/src/api.rs` ligne 313
 
 ```rust
 #[tauri::command]
@@ -8478,6 +8557,25 @@ pub async fn deck_wave(
     let peaks = tauri::async_runtime::spawn_blocking(move || {
         rx.recv_timeout(std::time::Duration::from_secs(2))
 …
+```
+
+### [APP-62] Commande save_voicetrack
+
+Enregistre les réglages du voice tracking après les avoir bornés.
+
+`app/src-tauri/src/api.rs` ligne 1015
+
+```rust
+#[tauri::command]
+pub fn save_voicetrack(
+    state: tauri::State<'_, App>,
+    voicetrack: crate::config::VoiceTrackSettings,
+) -> Result<SettingsView, String> {
+    let mut voicetrack = voicetrack;
+    voicetrack.sanitize();
+    state.commit(move |cfg| cfg.voicetrack = voicetrack)?;
+    Ok(state.view(None))
+}
 ```
 
 
@@ -8615,7 +8713,7 @@ Contenu de config.toml ; aucun mot de passe n'y figure.
 
 Lit config.toml ; un fichier illisible est mis de côté et remplacé par les valeurs par défaut.
 
-`app/src-tauri/src/config.rs` ligne 708
+`app/src-tauri/src/config.rs` ligne 736
 
 ```rust
 pub fn load(path: &Path) -> (AppConfig, Option<String>) {
@@ -8637,7 +8735,7 @@ pub fn load(path: &Path) -> (AppConfig, Option<String>) {
 
 Écrit config.toml via un fichier temporaire renommé, pour ne jamais laisser de fichier à moitié écrit.
 
-`app/src-tauri/src/config.rs` ligne 729
+`app/src-tauri/src/config.rs` ligne 757
 
 ```rust
 pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
@@ -8775,7 +8873,7 @@ pub struct ChatSettings {
 
 Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko.
 
-`app/src-tauri/src/config.rs` ligne 699
+`app/src-tauri/src/config.rs` ligne 727
 
 ```rust
 pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
@@ -8785,7 +8883,7 @@ pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
 
 Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés.
 
-`app/src-tauri/src/config.rs` ligne 702
+`app/src-tauri/src/config.rs` ligne 730
 
 ```rust
 pub fn valid_layout(json: &str) -> bool {
@@ -8798,7 +8896,7 @@ pub fn valid_layout(json: &str) -> bool {
 
 Action, combinaison en touches physiques (indépendante du clavier AZERTY/QWERTY), libellé affiché et option globale.
 
-`app/src-tauri/src/config.rs` ligne 609
+`app/src-tauri/src/config.rs` ligne 637
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -8815,7 +8913,7 @@ pub struct Binding {
 
 F1 à F12 pour les emplacements de pads, Espace pour parler, M pour le verrou, Ctrl+1/2/3 pour les bureaux.
 
-`app/src-tauri/src/config.rs` ligne 619
+`app/src-tauri/src/config.rs` ligne 647
 
 ```rust
 pub fn default_shortcuts() -> Vec<Binding> {
@@ -8837,7 +8935,7 @@ pub fn default_shortcuts() -> Vec<Binding> {
 
 256 raccourcis au plus.
 
-`app/src-tauri/src/config.rs` ligne 643
+`app/src-tauri/src/config.rs` ligne 671
 
 ```rust
 pub const SHORTCUTS_MAX: usize = 256;
@@ -8847,7 +8945,7 @@ pub const SHORTCUTS_MAX: usize = 256;
 
 Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants, jingles (par chemin) et commandes OBS / LENS (scènes 1 à 9).
 
-`app/src-tauri/src/config.rs` ligne 646
+`app/src-tauri/src/config.rs` ligne 674
 
 ```rust
 pub fn valid_action(action: &str) -> bool {
@@ -8869,7 +8967,7 @@ pub fn valid_action(action: &str) -> bool {
 
 Actions connues, combinaisons courtes faites de lettres, chiffres et +, pas de raccourci global sans touche physique.
 
-`app/src-tauri/src/config.rs` ligne 685
+`app/src-tauri/src/config.rs` ligne 713
 
 ```rust
 pub fn valid_bindings(list: &[Binding]) -> bool {
@@ -9013,7 +9111,7 @@ pub fn normalize_target(&self) -> Option<f32> {
 
 Alarme de silence (seuil, délai, action, secours, seulement en diffusion), codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau) et carte son de l'émetteur.
 
-`app/src-tauri/src/config.rs` ligne 480
+`app/src-tauri/src/config.rs` ligne 508
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -9035,7 +9133,7 @@ pub struct AntennaSettings {
 
 Actions en cas de silence (alerte, titre suivant, secours) et vitesses du port série.
 
-`app/src-tauri/src/config.rs` ligne 527
+`app/src-tauri/src/config.rs` ligne 555
 
 ```rust
 pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
@@ -9045,7 +9143,7 @@ pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
 
 Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, vide une sortie émetteur sans nom, refuse un réglage incomplet.
 
-`app/src-tauri/src/config.rs` ligne 532
+`app/src-tauri/src/config.rs` ligne 560
 
 ```rust
 pub fn sanitize(&mut self) -> Result<(), String> {
@@ -9067,7 +9165,7 @@ pub fn sanitize(&mut self) -> Result<(), String> {
 
 Liaison au codeur quand le RDS est activé.
 
-`app/src-tauri/src/config.rs` ligne 589
+`app/src-tauri/src/config.rs` ligne 617
 
 ```rust
 pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
@@ -9089,7 +9187,7 @@ pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
 
 Entrée, sortie, voyants et liste des liaisons.
 
-`app/src-tauri/src/config.rs` ligne 418
+`app/src-tauri/src/config.rs` ligne 446
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -9106,7 +9204,7 @@ pub struct MidiSettings {
 
 Action de BLAST liée à une note ou un CC sur un canal.
 
-`app/src-tauri/src/config.rs` ligne 439
+`app/src-tauri/src/config.rs` ligne 467
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -9122,7 +9220,7 @@ pub struct MidiBinding {
 
 512 liaisons.
 
-`app/src-tauri/src/config.rs` ligne 448
+`app/src-tauri/src/config.rs` ligne 476
 
 ```rust
 pub const MIDI_BINDINGS_MAX: usize = 512;
@@ -9132,7 +9230,7 @@ pub const MIDI_BINDINGS_MAX: usize = 512;
 
 Noms d'appareils sans caractère de contrôle, liaisons valides et sans doublon.
 
-`app/src-tauri/src/config.rs` ligne 452
+`app/src-tauri/src/config.rs` ligne 480
 
 ```rust
 pub fn sanitize(&mut self) {
@@ -9148,6 +9246,22 @@ pub fn sanitize(&mut self) {
             .filter(|s| !s.trim().is_empty());
     };
 …
+```
+
+### [CFG-41] Réglages du voice tracking
+
+Avance de la voix sur la fin du titre, avance du titre suivant sur la fin de la voix, dossier des voix ; bornés de 0 à 30 s.
+
+`app/src-tauri/src/config.rs` ligne 419
+
+```rust
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VoiceTrackSettings {
+    pub lead_s: f32,
+    pub next_s: f32,
+    pub dir: Option<String>,
+}
 ```
 
 
@@ -10868,12 +10982,15 @@ Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliot
 
 Ce dont le contrôleur a besoin côté interface : émettre un événement et connaître le dossier des images. Remplaçable dans les tests.
 
-`app/src-tauri/src/controller/mod.rs` ligne 58
+`app/src-tauri/src/controller/mod.rs` ligne 60
 
 ```rust
 pub trait Ui: Send + 'static {
     fn emit(&self, event: &'static str, payload: serde_json::Value);
     fn pictures_dir(&self) -> PathBuf;
+    fn voice_dir(&self) -> PathBuf {
+        std::env::temp_dir().join("BLAST").join("VOIX")
+    }
 }
 ```
 
@@ -10881,7 +10998,7 @@ pub trait Ui: Send + 'static {
 
 Implémentation réelle : émet vers la fenêtre, journalise les échecs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 64
+`app/src-tauri/src/controller/mod.rs` ligne 69
 
 ```rust
 struct TauriUi(AppHandle);
@@ -10891,7 +11008,7 @@ struct TauriUi(AppHandle);
 
 Moteur démarré (ou erreur), nom de la sortie et fréquence.
 
-`app/src-tauri/src/controller/mod.rs` ligne 82
+`app/src-tauri/src/controller/mod.rs` ligne 97
 
 ```rust
 pub struct Audio {
@@ -10906,7 +11023,7 @@ pub struct Audio {
 
 Démarre le moteur sur la sortie choisie, se replie sur la sortie par défaut et journalise l'échec.
 
-`app/src-tauri/src/controller/mod.rs` ligne 121
+`app/src-tauri/src/controller/mod.rs` ligne 136
 
 ```rust
 impl Audio {
@@ -10928,7 +11045,7 @@ impl Audio {
 
 Résultats rendus par les fils de fond : scan, décodage d'un titre ou d'un pad, relevé d'auditeurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 174
+`app/src-tauri/src/controller/mod.rs` ligne 189
 
 ```rust
 enum Work {
@@ -10950,7 +11067,7 @@ enum Work {
 
 Horodatage Unix en millisecondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 214
+`app/src-tauri/src/controller/mod.rs` ligne 242
 
 ```rust
 pub fn now_ms() -> u64 {
@@ -10965,7 +11082,7 @@ pub fn now_ms() -> u64 {
 
 Horodatage Unix en secondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 222
+`app/src-tauri/src/controller/mod.rs` ligne 250
 
 ```rust
 pub fn now_secs() -> i64 {
@@ -10977,7 +11094,7 @@ pub fn now_secs() -> i64 {
 
 Démarre le fil du contrôleur avec audio et bibliothèque, renvoie le canal de commandes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 227
+`app/src-tauri/src/controller/mod.rs` ligne 255
 
 ```rust
 pub fn spawn(
@@ -10999,7 +11116,7 @@ pub fn spawn(
 
 Ouvre la base ; en cas d'échec, désactive historique et règles et prévient l'utilisateur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 260
+`app/src-tauri/src/controller/mod.rs` ligne 288
 
 ```rust
 fn open_library(
@@ -11021,7 +11138,7 @@ fn open_library(
 
 État central : platines, playlist, diffusion, pads, micro, OBS et automation.
 
-`app/src-tauri/src/controller/mod.rs` ligne 283
+`app/src-tauri/src/controller/mod.rs` ligne 311
 
 ```rust
 struct Controller {
@@ -11043,7 +11160,7 @@ struct Controller {
 
 Applique les réglages au moteur, connecte OBS si demandé, charge les pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 325
+`app/src-tauri/src/controller/mod.rs` ligne 354
 
 ```rust
 fn new(
@@ -11057,7 +11174,7 @@ fn new(
 ) -> Self {
     let (work_tx, work_rx) = unbounded();
     let mic = MicState::from_engine(audio.engine.as_ref());
-    let mut c = Self {
+    let voice_dir = ui.voice_dir();
 …
 ```
 
@@ -11065,7 +11182,7 @@ fn new(
 
 Toutes les 15 ms : commandes de l'interface, travaux de fond, événements du moteur, prise antenne, OBS, sorties, statistiques et entretien.
 
-`app/src-tauri/src/controller/mod.rs` ligne 392
+`app/src-tauri/src/controller/mod.rs` ligne 423
 
 ```rust
 fn run(mut self) {
@@ -11087,7 +11204,7 @@ fn run(mut self) {
 
 Applique les résultats des fils de fond.
 
-`app/src-tauri/src/controller/mod.rs` ligne 418
+`app/src-tauri/src/controller/mod.rs` ligne 449
 
 ```rust
 fn drain_work(&mut self) {
@@ -11101,7 +11218,7 @@ fn drain_work(&mut self) {
 
 Lit jusqu'à 64 événements par tour et ne garde que le dernier tick.
 
-`app/src-tauri/src/controller/mod.rs` ligne 425
+`app/src-tauri/src/controller/mod.rs` ligne 456
 
 ```rust
 fn pump_engine(&mut self) {
@@ -11123,7 +11240,7 @@ fn pump_engine(&mut self) {
 
 Transmet une commande au mixeur si le moteur tourne.
 
-`app/src-tauri/src/controller/mod.rs` ligne 445
+`app/src-tauri/src/controller/mod.rs` ligne 476
 
 ```rust
 fn send(&self, cmd: Command) {
@@ -11137,7 +11254,7 @@ fn send(&self, cmd: Command) {
 
 Sérialise une vue et l'envoie à l'interface.
 
-`app/src-tauri/src/controller/mod.rs` ligne 452
+`app/src-tauri/src/controller/mod.rs` ligne 483
 
 ```rust
 fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
@@ -11152,7 +11269,7 @@ fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
 
 Affiche un message à l'utilisateur et journalise avertissements et erreurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 460
+`app/src-tauri/src/controller/mod.rs` ligne 491
 
 ```rust
 fn notice(&self, level: &'static str, message: impl Into<String>) {
@@ -11168,7 +11285,7 @@ fn notice(&self, level: &'static str, message: impl Into<String>) {
 
 Dirige chaque commande de l'interface vers son traitement, puis publie l'état.
 
-`app/src-tauri/src/controller/mod.rs` ligne 469
+`app/src-tauri/src/controller/mod.rs` ligne 500
 
 ```rust
 fn handle(&mut self, cmd: UiCommand) {
@@ -11190,7 +11307,7 @@ fn handle(&mut self, cmd: UiCommand) {
 
 Republie toutes les vues et l'avertissement de démarrage éventuel.
 
-`app/src-tauri/src/controller/mod.rs` ligne 631
+`app/src-tauri/src/controller/mod.rs` ligne 664
 
 ```rust
 fn refresh(&mut self) {
@@ -11212,7 +11329,7 @@ fn refresh(&mut self) {
 
 Applique traitement antenne, automation, OBS, voix, pads et sorties modifiés.
 
-`app/src-tauri/src/controller/mod.rs` ligne 648
+`app/src-tauri/src/controller/mod.rs` ligne 681
 
 ```rust
 fn apply_config(&mut self, cfg: AppConfig) {
@@ -11234,7 +11351,7 @@ fn apply_config(&mut self, cfg: AppConfig) {
 
 Dirige chaque résultat de fond vers son traitement.
 
-`app/src-tauri/src/controller/mod.rs` ligne 673
+`app/src-tauri/src/controller/mod.rs` ligne 707
 
 ```rust
 fn on_work(&mut self, w: Work) {
@@ -11256,7 +11373,7 @@ fn on_work(&mut self, w: Work) {
 
 Met à jour platines, vumètres et micro à chaque tick ; gère fin de titre, fondus et fin des sons de pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 713
+`app/src-tauri/src/controller/mod.rs` ligne 752
 
 ```rust
 fn on_event(&mut self, e: Event) {
@@ -11278,7 +11395,7 @@ fn on_event(&mut self, e: Event) {
 
 Platine désignée par la position du crossfader.
 
-`app/src-tauri/src/controller/mod.rs` ligne 761
+`app/src-tauri/src/controller/mod.rs` ligne 802
 
 ```rust
 fn on_air_side(&self) -> usize {
@@ -11496,7 +11613,7 @@ Platines, crossfader, vumètres, auto-mix, platine à l'antenne, sortie audio, m
 
 Entrées avec motif d'attente et durée totale.
 
-`app/src-tauri/src/controller/views.rs` ligne 179
+`app/src-tauri/src/controller/views.rs` ligne 181
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11510,7 +11627,7 @@ pub struct PlaylistView<'a> {
 
 État, cible, auditeurs, pic et heure de passage en direct.
 
-`app/src-tauri/src/controller/views.rs` ligne 186
+`app/src-tauri/src/controller/views.rs` ligne 188
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11531,7 +11648,7 @@ pub struct CastOutputView {
 
 Diffusion en cours, titre, sorties, auditeurs, pic de session et début.
 
-`app/src-tauri/src/controller/views.rs` ligne 200
+`app/src-tauri/src/controller/views.rs` ligne 202
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -11549,7 +11666,7 @@ pub struct CastView {
 
 Tampons mémoire envoyés à l'interface : flux global, morceaux, jingles et pubs, avec statistiques, passage en cours et taille des tampons.
 
-`app/src-tauri/src/controller/views.rs` ligne 211
+`app/src-tauri/src/controller/views.rs` ligne 213
 
 ```rust
 #[derive(Serialize, Clone, Default)]
@@ -11597,14 +11714,15 @@ pub struct DeckMeta {
     pub format: Option<AudioFormat>,
     pub cover: Option<(u64, Arc<Cover>)>,
     pub track: Option<(u64, Arc<Track>)>,
-}
+    pub slot: Option<playlist::SlotTag>,
+…
 ```
 
 ### [CTL-42] Platine
 
 Titre et dernier état publié par le mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 34
+`app/src-tauri/src/controller/decks.rs` ligne 35
 
 ```rust
 #[derive(Debug, Clone)]
@@ -11618,7 +11736,7 @@ pub struct DeckSide {
 
 En lecture, prête, active (chargement, lecture ou en attente), libellé et remise à zéro.
 
-`app/src-tauri/src/controller/decks.rs` ligne 50
+`app/src-tauri/src/controller/decks.rs` ligne 51
 
 ```rust
 impl DeckSide {
@@ -11640,7 +11758,7 @@ impl DeckSide {
 
 Décode un titre en arrière-plan ; seul le dernier chargement demandé est retenu.
 
-`app/src-tauri/src/controller/decks.rs` ligne 91
+`app/src-tauri/src/controller/decks.rs` ligne 92
 
 ```rust
 pub(super) fn request_load(&mut self, deck: Deck, entry: Entry, play: bool) {
@@ -11662,7 +11780,7 @@ pub(super) fn request_load(&mut self, deck: Deck, entry: Entry, play: bool) {
 
 Charge le titre dans le mixeur, le lance si demandé, déclenche un fondu en attente ou signale l'erreur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 120
+`app/src-tauri/src/controller/decks.rs` ligne 122
 
 ```rust
 pub(super) fn on_decoded(
@@ -11684,7 +11802,7 @@ pub(super) fn on_decoded(
 
 Marque la platine comme terminée.
 
-`app/src-tauri/src/controller/decks.rs` ligne 180
+`app/src-tauri/src/controller/decks.rs` ligne 182
 
 ```rust
 pub(super) fn on_ended(&mut self, i: usize) {
@@ -11699,7 +11817,7 @@ pub(super) fn on_ended(&mut self, i: usize) {
 
 Remet au début une platine terminée avant de la relancer.
 
-`app/src-tauri/src/controller/decks.rs` ligne 188
+`app/src-tauri/src/controller/decks.rs` ligne 190
 
 ```rust
 fn rewind_if_finished(&mut self, deck: Deck) {
@@ -11715,7 +11833,7 @@ fn rewind_if_finished(&mut self, deck: Deck) {
 
 Lance la platine cible et le fondu du crossfader vers elle.
 
-`app/src-tauri/src/controller/decks.rs` ligne 197
+`app/src-tauri/src/controller/decks.rs` ligne 199
 
 ```rust
 pub(super) fn crossfade_to(&mut self, to: Deck) {
@@ -11735,7 +11853,7 @@ pub(super) fn crossfade_to(&mut self, to: Deck) {
 
 Fait le fondu si la platine cible a un titre, sinon charge le suivant de la playlist puis fait le fondu.
 
-`app/src-tauri/src/controller/decks.rs` ligne 210
+`app/src-tauri/src/controller/decks.rs` ligne 212
 
 ```rust
 pub(super) fn fade_or_fetch(&mut self, to: Deck) {
@@ -11757,7 +11875,7 @@ pub(super) fn fade_or_fetch(&mut self, to: Deck) {
 
 Sur une platine en lecture : fondu vers l'autre. Sur une platine arrêtée : charge le titre suivant.
 
-`app/src-tauri/src/controller/decks.rs` ligne 226
+`app/src-tauri/src/controller/decks.rs` ligne 228
 
 ```rust
 pub(super) fn next(&mut self, deck: Deck) {
@@ -11779,7 +11897,7 @@ pub(super) fn next(&mut self, deck: Deck) {
 
 Remet en tête de la file À suivre un titre chargé mais jamais lu qu'on remplace.
 
-`app/src-tauri/src/controller/decks.rs` ligne 242
+`app/src-tauri/src/controller/decks.rs` ligne 244
 
 ```rust
 pub(super) fn return_cued(&mut self, deck: Deck) {
@@ -11798,7 +11916,7 @@ pub(super) fn return_cued(&mut self, deck: Deck) {
 
 Garde les deux platines garnies : démarre la première, prépare la suivante.
 
-`app/src-tauri/src/controller/decks.rs` ligne 254
+`app/src-tauri/src/controller/decks.rs` ligne 256
 
 ```rust
 pub(super) fn fill_automix(&mut self) {
@@ -11820,7 +11938,7 @@ pub(super) fn fill_automix(&mut self) {
 
 Charge une entrée sur une platine, sauf si celle-ci est à l'antenne ou le fichier illisible.
 
-`app/src-tauri/src/controller/decks.rs` ligne 281
+`app/src-tauri/src/controller/decks.rs` ligne 283
 
 ```rust
 pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
@@ -11842,7 +11960,7 @@ pub(super) fn load_entry(&mut self, id: u64, deck: Deck) {
 
 Lance une platine prête.
 
-`app/src-tauri/src/controller/decks.rs` ligne 306
+`app/src-tauri/src/controller/decks.rs` ligne 308
 
 ```rust
 pub(super) fn play(&mut self, deck: Deck) {
@@ -11857,7 +11975,7 @@ pub(super) fn play(&mut self, deck: Deck) {
 
 Arrête une platine et la remet au début.
 
-`app/src-tauri/src/controller/decks.rs` ligne 314
+`app/src-tauri/src/controller/decks.rs` ligne 316
 
 ```rust
 pub(super) fn stop(&mut self, deck: Deck) {
@@ -11870,7 +11988,7 @@ pub(super) fn stop(&mut self, deck: Deck) {
 
 Vide une platine qui n'est pas en lecture.
 
-`app/src-tauri/src/controller/decks.rs` ligne 320
+`app/src-tauri/src/controller/decks.rs` ligne 322
 
 ```rust
 pub(super) fn eject(&mut self, deck: Deck) {
@@ -11886,7 +12004,7 @@ pub(super) fn eject(&mut self, deck: Deck) {
 
 Place la lecture à une fraction du titre.
 
-`app/src-tauri/src/controller/decks.rs` ligne 329
+`app/src-tauri/src/controller/decks.rs` ligne 331
 
 ```rust
 pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
@@ -11908,7 +12026,7 @@ pub(super) fn seek(&mut self, deck: Deck, fraction: f32) {
 
 Transmet l'activation et la durée de fondu au mixeur.
 
-`app/src-tauri/src/controller/decks.rs` ligne 344
+`app/src-tauri/src/controller/decks.rs` ligne 346
 
 ```rust
 pub(super) fn send_automix(&self) {
@@ -11923,7 +12041,7 @@ pub(super) fn send_automix(&self) {
 
 Convertit trames en secondes pour l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 352
+`app/src-tauri/src/controller/decks.rs` ligne 354
 
 ```rust
 fn deck_view(&self, i: usize) -> DeckView {
@@ -11945,7 +12063,7 @@ fn deck_view(&self, i: usize) -> DeckView {
 
 Envoie la vue d'état à l'interface.
 
-`app/src-tauri/src/controller/decks.rs` ligne 380
+`app/src-tauri/src/controller/decks.rs` ligne 382
 
 ```rust
 pub(super) fn emit_state(&self) {
@@ -12081,7 +12199,7 @@ pub(super) fn take_next_auto(&mut self) -> Option<Entry> {
         .upnext
         .entries()
         .iter()
-        .find(|e| e.error.is_none())
+        .find(|e| e.error.is_none() && !super::voicetrack::is_voice(&e.path))
         .map(|e| e.id)
     {
         return self.upnext.remove(id);
@@ -12949,7 +13067,7 @@ pub(super) fn finish_play(&mut self, id: i64, duration: f64) {
 
 Nom, fichier, durée, prêt, en erreur ou en cours de lecture.
 
-`app/src-tauri/src/controller/views.rs` ligne 224
+`app/src-tauri/src/controller/views.rs` ligne 226
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -12968,7 +13086,7 @@ pub struct JingleView {
 
 Jingles du dossier, dossier choisi et lecture en cours du dossier.
 
-`app/src-tauri/src/controller/views.rs` ligne 236
+`app/src-tauri/src/controller/views.rs` ligne 238
 
 ```rust
 #[derive(Serialize, Clone)]
@@ -13132,7 +13250,7 @@ pub(super) fn on_cart_ended(&mut self, index: usize) {
 
 Envoie la vue de la box à jingles.
 
-`app/src-tauri/src/controller/jingles.rs` ligne 222
+`app/src-tauri/src/controller/jingles.rs` ligne 225
 
 ```rust
 pub(super) fn emit_jingles(&self) {
@@ -13371,7 +13489,7 @@ fn pick_from(&mut self, cat: &RotationCategory, pending: &[Entry]) -> Option<Ent
 
 Envoie dossiers, nombre de titres et état du scan.
 
-`app/src-tauri/src/controller/rotation.rs` ligne 461
+`app/src-tauri/src/controller/rotation.rs` ligne 471
 
 ```rust
 pub(super) fn emit_library(&self) {
@@ -14152,7 +14270,7 @@ pub(super) fn chat_broadcast(&mut self, text: &str) {
 
 Applique le volume de chaque platine en dB (de -60, coupé, à +6) quand il change, à la reprise des réglages comme pendant un glissement du curseur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 577
+`app/src-tauri/src/controller/mod.rs` ligne 610
 
 ```rust
 fn apply_deck_gains(&mut self, gains: [f32; 2]) {
@@ -14174,7 +14292,7 @@ fn apply_deck_gains(&mut self, gains: [f32; 2]) {
 
 Volume minimal (-60 dB, platine coupée) et maximal (+6 dB) d'une platine.
 
-`app/src-tauri/src/controller/mod.rs` ligne 52
+`app/src-tauri/src/controller/mod.rs` ligne 54
 
 ```rust
 const DECK_GAIN_MIN_DB: f32 = -60.0;
@@ -14184,7 +14302,7 @@ const DECK_GAIN_MIN_DB: f32 = -60.0;
 
 Texte affiché sous la platine : codec · bits · kHz · kbps · mono/stéréo.
 
-`app/src-tauri/src/controller/decks.rs` ligne 434
+`app/src-tauri/src/controller/decks.rs` ligne 442
 
 ```rust
 pub fn format_label(f: &AudioFormat) -> String {
@@ -14206,7 +14324,7 @@ pub fn format_label(f: &AudioFormat) -> String {
 
 Borne le pitch à ±16 %, l'arrondit au dixième et envoie la vitesse au mixeur s'il a changé.
 
-`app/src-tauri/src/controller/mod.rs` ligne 607
+`app/src-tauri/src/controller/mod.rs` ligne 640
 
 ```rust
 fn set_pitch(&mut self, deck: Deck, percent: f32) {
@@ -14228,7 +14346,7 @@ fn set_pitch(&mut self, deck: Deck, percent: f32) {
 
 Écart maximal de vitesse autorisé depuis l'interface (±16 %).
 
-`app/src-tauri/src/controller/mod.rs` ligne 55
+`app/src-tauri/src/controller/mod.rs` ligne 57
 
 ```rust
 const DECK_PITCH_MAX: f32 = 16.0;
@@ -14238,7 +14356,7 @@ const DECK_PITCH_MAX: f32 = 16.0;
 
 Sortie casque des réglages, ignorée si vide ou identique à la sortie principale.
 
-`app/src-tauri/src/controller/mod.rs` ligne 90
+`app/src-tauri/src/controller/mod.rs` ligne 105
 
 ```rust
 fn cue_device(config: &AppConfig) -> Option<String> {
@@ -14269,7 +14387,7 @@ pub struct CueView {
 
 Diffusion en cours, micro ouvert ou platine en lecture ; aucune sinon.
 
-`app/src-tauri/src/controller/mod.rs` ligne 594
+`app/src-tauri/src/controller/mod.rs` ligne 627
 
 ```rust
 pub(super) fn busy_reason(&self) -> Option<String> {
@@ -14544,7 +14662,7 @@ pub(super) fn emit_antenna(&self) {
 
 Émetteur et OBS / LENS, chacune sur une sortie distincte de la principale, du casque et de l'autre.
 
-`app/src-tauri/src/controller/mod.rs` ligne 99
+`app/src-tauri/src/controller/mod.rs` ligne 114
 
 ```rust
 pub const AIR_TRANSMITTER: &str = "émetteur";
@@ -14562,6 +14680,449 @@ pub struct AirOutView {
     pub device: Option<String>,
     pub error: Option<String>,
 }
+```
+
+
+## VTR
+
+Voice tracking et départ à l'heure pile (contrôleur)
+
+### [VTR-01] Fenêtre de l'heure pile
+
+Délai laissé au titre qui déborde sur la nouvelle heure avant le fondu forcé (30 s).
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 20
+
+```rust
+const HOUR_WINDOW: Duration = Duration::from_secs(30);
+```
+
+### [VTR-02] Approche de l'heure
+
+Durée avant une heure pile (20 min) pendant laquelle l'auto-mix préfère les titres qui tiennent dans le temps restant.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 22
+
+```rust
+const HOUR_FIT_WINDOW: f64 = 1200.0;
+```
+
+### [VTR-03] Voix minimale
+
+En dessous d'une demi-seconde, l'enregistrement est jeté.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 24
+
+```rust
+const MIN_VOICE_SECS: f64 = 0.5;
+```
+
+### [VTR-04] Pad du jingle de l'heure
+
+Numéro de voix du jingle de l'heure pile, juste après celui des voix enregistrées.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 26
+
+```rust
+const HOUR_PAD: u16 = VOICE_BASE + 1;
+```
+
+### [VTR-05] Reconnaissance d'une voix
+
+Un fichier est une voix s'il est rangé dans un dossier nommé VOIX (casse ignorée).
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 29
+
+```rust
+pub fn is_voice(path: &Path) -> bool {
+    path.parent()
+        .and_then(|p| p.file_name())
+        .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("VOIX"))
+}
+```
+
+### [VTR-06] Enregistrement en cours
+
+Drapeaux d'arrêt et de conservation partagés avec le fil d'écriture, heure de départ pour le compteur affiché.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 36
+
+```rust
+pub struct Recording {
+    stop: Arc<AtomicBool>,
+    keep: Arc<AtomicBool>,
+    pub started: Instant,
+}
+```
+
+### [VTR-07] Voix à l'antenne
+
+Heure de départ et durée de la voix qui joue, et si le titre suivant est déjà lancé.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 43
+
+```rust
+pub struct ActiveVoice {
+    started: Instant,
+    secs: f64,
+    next_started: bool,
+}
+```
+
+### [VTR-08] État de l'heure pile
+
+Heure courante vue par le contrôleur, échéance du fondu forcé, platine à l'antenne au changement d'heure, jingle décodé et jingle à jouer.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 50
+
+```rust
+#[derive(Default)]
+pub struct HourState {
+    key: Option<(u32, u32)>,
+    deadline: Option<Instant>,
+    air_at_cut: usize,
+    jingle: Option<(String, Arc<Track>)>,
+    jingle_wanted: Option<String>,
+}
+```
+
+### [VTR-09] État du voice tracking
+
+Réglages, dossier par défaut, enregistrement, voix décodée prête, voix à l'antenne, auto-mix retenu et heure pile.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 60
+
+```rust
+pub struct VoiceTrackState {
+    pub settings: VoiceTrackSettings,
+    pub default_dir: PathBuf,
+    pub recording: Option<Recording>,
+    armed: Option<(u64, Arc<Track>)>,
+    decoding: Option<u64>,
+    active: Option<ActiveVoice>,
+    pub(super) held: bool,
+    hour: HourState,
+}
+```
+
+### [VTR-10] Écriture WAV
+
+Écrit un WAV mono 16 bits au fil de l'eau et corrige les tailles de l'en-tête à la fin.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 99
+
+```rust
+struct Wav {
+    out: BufWriter<File>,
+    frames: u32,
+}
+```
+
+### [VTR-11] Fil d'enregistrement
+
+Vide l'anneau du micro toutes les 20 ms dans le fichier, attend la fin des derniers échantillons après l'arrêt, puis prévient le contrôleur.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 141
+
+```rust
+fn record(
+    ring: Arc<Mutex<blast_core::rtrb::Consumer<f32>>>,
+    path: PathBuf,
+    rate: u32,
+    stop: Arc<AtomicBool>,
+    keep: Arc<AtomicBool>,
+    tx: Sender<Work>,
+) {
+    let result = (|| -> Result<f64, String> {
+        let mut rx = ring.lock().map_err(|_| "micro indisponible".to_string())?;
+        let mut wav = Wav::create(&path, rate).map_err(|e| e.to_string())?;
+        let drain =
+…
+```
+
+### [VTR-12] Application des réglages
+
+Prend en compte les nouveaux réglages du voice tracking.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 181
+
+```rust
+pub(super) fn apply_voicetrack(&mut self, settings: VoiceTrackSettings) {
+    self.vt.settings = settings;
+}
+```
+
+### [VTR-13] Début d'enregistrement
+
+Crée le dossier des voix, lance le fil d'écriture puis demande au mixeur de copier le micro ; prévient s'il n'y a pas de micro.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 186
+
+```rust
+pub(super) fn voice_record_start(&mut self) {
+    if self.vt.recording.is_some() {
+        return;
+    }
+    let Some(ring) = self.engine.as_ref().and_then(|e| e.mic_recorder()) else {
+        self.notice(
+            "warn",
+            "Aucun micro disponible : vérifie Réglages → Audio, puis redémarre BLAST.",
+        );
+        return;
+    };
+    let dir = self.vt.dir();
+…
+```
+
+### [VTR-14] Fin d'enregistrement
+
+Arrête la copie du micro, puis signale au fil s'il faut garder ou jeter le fichier.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 231
+
+```rust
+pub(super) fn voice_record_stop(&mut self, keep: bool) {
+    let Some(rec) = self.vt.recording.take() else {
+        return;
+    };
+    self.send(Command::SetMicRecord(false));
+    rec.keep.store(keep, Ordering::Release);
+    rec.stop.store(true, Ordering::Release);
+    self.emit_state();
+}
+```
+
+### [VTR-15] Voix enregistrée
+
+Place la voix en tête de la file À suivre (type jingle, titre « Voix HH:MM »), ou supprime le fichier s'il est annulé, trop court ou raté.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 242
+
+```rust
+pub(super) fn on_voice_recorded(
+    &mut self,
+    path: PathBuf,
+    keep: bool,
+    result: Result<f64, String>,
+) {
+    match result {
+        Err(e) => {
+            let _ = std::fs::remove_file(&path);
+            self.notice("error", format!("Enregistrement de la voix raté : {e}"));
+        }
+        Ok(secs) if !keep || secs < MIN_VOICE_SECS => {
+…
+```
+
+### [VTR-16] Voix décodée
+
+Garde la voix décodée prête à partir ; si elle est illisible, la retire de la file.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 277
+
+```rust
+pub(super) fn on_voice_decoded(&mut self, id: u64, result: Result<Track, String>) {
+    if self.vt.decoding == Some(id) {
+        self.vt.decoding = None;
+    }
+    match result {
+        Ok(t) => self.vt.armed = Some((id, Arc::new(t))),
+        Err(e) => {
+            self.upnext.remove(id);
+            self.notice("error", format!("Voix illisible, retirée : {e}"));
+            self.emit_playlist();
+        }
+    }
+…
+```
+
+### [VTR-17] Fin audible restante
+
+Secondes restantes avant la fin audible du titre à l'antenne, ou rien si aucun titre ne joue.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 292
+
+```rust
+fn air_remaining(&self) -> Option<f64> {
+    let d = &self.decks[self.on_air_side()];
+    if !d.is_playing() {
+        return None;
+    }
+    let end = d
+        .meta
+        .track
+        .as_ref()
+        .filter(|(_, t)| t.frames() > 0)
+        .map_or(1.0, |(_, t)| t.audible_end() as f64 / t.frames() as f64);
+    let left = d.status.frames as f64 * end - d.status.position as f64;
+…
+```
+
+### [VTR-18] Pilotage des voix
+
+À chaque tick : retient l'auto-mix tant qu'une voix attend ou joue, décode la voix en tête de file, la lance quand la fin audible du titre approche, puis lance le titre suivant avant la fin de la voix.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 323
+
+```rust
+pub(super) fn voice_tick(&mut self) {
+    let head = self
+        .upnext
+        .entries()
+        .first()
+        .filter(|e| e.error.is_none() && is_voice(&e.path))
+        .map(|e| (e.id, e.path.clone()));
+    if let Some(a) = self.vt.active.as_mut() {
+        let el = a.started.elapsed().as_secs_f64();
+        let start_next =
+            !a.next_started && el >= (a.secs - self.vt.settings.next_s as f64).max(0.0);
+        if start_next {
+…
+```
+
+### [VTR-19] Titre après la voix
+
+Fondu vers l'autre platine si le titre précédent joue encore, sinon départ direct.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 390
+
+```rust
+fn start_after_voice(&mut self) {
+    let other = Deck::from_index(1 - self.on_air_side());
+    if self.is_playing(self.on_air_side()) {
+        self.fade_or_fetch(other);
+    } else {
+        self.play_now(other);
+    }
+}
+```
+
+### [VTR-20] Départ direct
+
+Met à l'antenne la platine prête, ou y charge le titre suivant en lecture, ou attend la fin de son chargement.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 400
+
+```rust
+fn play_now(&mut self, deck: Deck) {
+    let side = &self.decks[deck.index()];
+    if side.is_ready() && !side.is_playing() {
+        if side.meta.finished {
+            self.decks[deck.index()].meta.finished = false;
+            self.send(Command::Stop(deck.id()));
+        }
+        self.crossfader = deck.id().crossfader_side();
+        self.send(Command::SetCrossfader(self.crossfader));
+        self.send(Command::Play(deck.id()));
+    } else if side.meta.loading.is_none() {
+        if let Some(e) = self.take_next_auto() {
+…
+```
+
+### [VTR-21] Surveillance de l'heure pile
+
+Au changement d'heure, déclenche le départ de la nouvelle grille si elle démarre à l'heure pile ; joue le jingle quand le titre suivant part, ou force le fondu après 30 s.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 421
+
+```rust
+pub(super) fn hour_tick(&mut self) {
+    let now = Local::now();
+    let key = (now.weekday().num_days_from_monday(), now.hour());
+    if self.vt.hour.key != Some(key) {
+        let first = self.vt.hour.key.is_none();
+        self.vt.hour.key = Some(key);
+        let jingle = scheduled(&self.rot.rotation, key.0 as usize, key.1 as usize)
+            .and_then(|s| s.on_hour().map(String::from));
+        if let (false, true, Some(j)) = (first, self.automix, jingle) {
+            self.start_hour_cut(j);
+        }
+    }
+…
+```
+
+### [VTR-22] Départ de la nouvelle heure
+
+Retire de la file les titres tirés par la grille précédente, éjecte la platine en attente si elle venait de la grille, décode le jingle et remplit la file avec la nouvelle grille.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 453
+
+```rust
+fn start_hour_cut(&mut self, jingle: String) {
+    let stale: Vec<u64> = self
+        .upnext
+        .entries()
+        .iter()
+        .filter(|e| e.slot.is_some() && !is_voice(&e.path))
+        .map(|e| e.id)
+        .collect();
+    for id in stale {
+        self.upnext.remove(id);
+    }
+    let air = self.on_air_side();
+…
+```
+
+### [VTR-23] Jingle de l'heure décodé
+
+Garde le jingle décodé en mémoire pour les heures suivantes, ou prévient s'il est illisible.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 492
+
+```rust
+pub(super) fn on_hour_jingle_decoded(&mut self, path: String, result: Result<Track, String>) {
+    match result {
+        Ok(t) => self.vt.hour.jingle = Some((path, Arc::new(t))),
+        Err(e) => self.notice(
+            "warn",
+            format!("Jingle de l'heure pile illisible ({path}) : {e}"),
+        ),
+    }
+}
+```
+
+### [VTR-24] Jingle de l'heure
+
+Joue le jingle de l'heure pile par-dessus la musique baissée, s'il est décodé.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 503
+
+```rust
+fn play_hour_jingle(&mut self) {
+    let Some(wanted) = self.vt.hour.jingle_wanted.take() else {
+        return;
+    };
+    if let Some((p, t)) = &self.vt.hour.jingle {
+        if *p == wanted {
+            let track = t.clone();
+            self.send(Command::PlaySfx {
+                pad: HOUR_PAD,
+                track,
+                looped: false,
+            });
+…
+```
+
+### [VTR-25] Temps avant l'heure pile
+
+Dans les 20 min avant une heure pile, temps encore libre une fois joués le titre en cours, la platine en attente et la file, plus la fenêtre de 30 s.
+
+`app/src-tauri/src/controller/voicetrack.rs` ligne 520
+
+```rust
+pub(super) fn hour_budget(&self, pending: &[Entry]) -> Option<f64> {
+    let now = Local::now();
+    let next = now + chrono::Duration::hours(1);
+    let wd = next.weekday().num_days_from_monday() as usize;
+    scheduled(&self.rot.rotation, wd, next.hour() as usize)?.on_hour()?;
+    let to_hour = 3600.0 - (now.minute() * 60 + now.second()) as f64;
+    if to_hour > HOUR_FIT_WINDOW {
+        return None;
+    }
+    let rate = self.sample_rate as f64;
+    let idle = &self.decks[1 - self.on_air_side()];
+    let idle_secs = if idle.is_cued() && !idle.is_playing() {
+…
 ```
 
 
@@ -14814,6 +15375,7 @@ async function subscribe() {
   await listen("blast://state", (e) => {
     S.state = e.payload;
     decks.renderState();
+    queue.renderVoiceRec(e.payload);
     midi.syncLeds();
   });
   await listen("blast://playlist", (e) => {
@@ -14821,7 +15383,6 @@ async function subscribe() {
     playlist.renderPlaylist(e.payload.total);
   });
   await listen("blast://upnext", (e) => queue.renderQueue(e.payload));
-  await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
 …
 ```
 
@@ -14829,7 +15390,7 @@ async function subscribe() {
 
 Initialise les modules, s'abonne, charge thèmes et voix, active le glisser-déposer puis vérifie les mises à jour.
 
-`app/ui/js/main.js` ligne 59
+`app/ui/js/main.js` ligne 60
 
 ```js
 async function start() {
@@ -15380,7 +15941,7 @@ function applySettings(view, keepSelection = true) {
 
 Enregistre, rafraîchit la vue et affiche le résultat.
 
-`app/ui/js/settings.js` ligne 182
+`app/ui/js/settings.js` ligne 184
 
 ```js
 export async function saveForm(resultId, run) {
@@ -15398,7 +15959,7 @@ export async function saveForm(resultId, run) {
 
 Affiche l'attente puis le résultat d'un test.
 
-`app/ui/js/settings.js` ligne 193
+`app/ui/js/settings.js` ligne 195
 
 ```js
 export async function testForm(resultId, busy, run) {
@@ -15415,7 +15976,7 @@ export async function testForm(resultId, busy, run) {
 
 Charge les réglages et ouvre la fenêtre, éventuellement sur un onglet.
 
-`app/ui/js/settings.js` ligne 250
+`app/ui/js/settings.js` ligne 252
 
 ```js
 export async function openSettings(tab) {
@@ -15434,7 +15995,7 @@ export async function openSettings(tab) {
 
 Affiche l'onglet choisi.
 
-`app/ui/js/settings.js` ligne 268
+`app/ui/js/settings.js` ligne 270
 
 ```js
 function showTab(tab) {
@@ -15449,7 +16010,7 @@ function showTab(tab) {
 
 Demande confirmation puis supprime.
 
-`app/ui/js/settings.js` ligne 276
+`app/ui/js/settings.js` ligne 278
 
 ```js
 async function deleteOutput() {
@@ -16041,7 +16602,7 @@ function openExportMenu(anchor) {
 
 Lit les mots-clés séparés par des virgules.
 
-`app/ui/js/settings.js` ligne 243
+`app/ui/js/settings.js` ligne 245
 
 ```js
 function categoryValues() {
@@ -16253,7 +16814,7 @@ function renderClocks() {
 
 Catégorie de chaque case, montée, descente et retrait.
 
-`app/ui/js/rotation.js` ligne 197
+`app/ui/js/rotation.js` ligne 198
 
 ```js
 function renderSlots(clock) {
@@ -16275,7 +16836,7 @@ function renderSlots(clock) {
 
 Palette des grilles et des émissions (hachurées) et tableau des 7 jours × 24 heures, à peindre au clic ou au glisser.
 
-`app/ui/js/rotation.js` ligne 276
+`app/ui/js/rotation.js` ligne 283
 
 ```js
 function renderSchedule() {
@@ -16297,7 +16858,7 @@ function renderSchedule() {
 
 Copie de travail des grilles à l'ouverture des réglages.
 
-`app/ui/js/rotation.js` ligne 335
+`app/ui/js/rotation.js` ligne 342
 
 ```js
 export function applySettingsView(view) {
@@ -16318,7 +16879,7 @@ export function applySettingsView(view) {
 
 Envoie la copie de travail ; une erreur de validation s'affiche sans rien perdre.
 
-`app/ui/js/rotation.js` ligne 349
+`app/ui/js/rotation.js` ligne 356
 
 ```js
 async function save() {
@@ -16462,7 +17023,7 @@ async function saveM3u() {
 
 Liste des émissions et formulaire de l'émission choisie.
 
-`app/ui/js/rotation.js` ligne 238
+`app/ui/js/rotation.js` ligne 239
 
 ```js
 function renderPrograms() {
@@ -16484,7 +17045,7 @@ function renderPrograms() {
 
 Recopie le nom, la couleur et le chemin du M3U depuis le formulaire.
 
-`app/ui/js/rotation.js` ligne 258
+`app/ui/js/rotation.js` ligne 262
 
 ```js
 function readProgram() {
@@ -16494,11 +17055,11 @@ function readProgram() {
   prog.name = v.name.trim();
   prog.color = v.color;
   prog.path = v.path.trim();
+  prog.on_hour = !!v.on_hour;
+  prog.hour_jingle = v.hour_jingle.trim();
+  syncHourBox($("#prog-form"));
   const item = $("#prog-list .rot-item.active");
   if (item) {
-    $(".rot-name", item).textContent = prog.name || "Sans nom";
-    $(".rot-dot", item).style.background = prog.color;
-  }
 …
 ```
 
@@ -17082,7 +17643,7 @@ function sourceLabel(name, v) {
 
 Lit le formulaire des réglages du chat, avec le jeton saisi ou l'oubli du jeton.
 
-`app/ui/js/settings.js` ligne 203
+`app/ui/js/settings.js` ligne 205
 
 ```js
 function chatValues(forget) {
@@ -17661,7 +18222,7 @@ export function apply(saved) {
 
 Numéro, titre avec son origine (grille, demande), artiste, durée et boutons : charger sur A ou B, renvoyer en playlist, retirer.
 
-`app/ui/js/queue.js` ligne 8
+`app/ui/js/queue.js` ligne 11
 
 ```js
 function queueRow(i) {
@@ -17683,7 +18244,7 @@ function queueRow(i) {
 
 Met à jour la liste, le nombre de titres, la durée totale et l'aide quand la file est vide.
 
-`app/ui/js/queue.js` ligne 46
+`app/ui/js/queue.js` ligne 50
 
 ```js
 export function renderQueue(payload) {
@@ -18104,7 +18665,7 @@ export function init() {
 
 Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé.
 
-`app/ui/js/settings.js` ligne 334
+`app/ui/js/settings.js` ligne 336
 
 ```js
 const auraForm = $("#aura-form").elements;
@@ -18573,6 +19134,80 @@ function secs(v) {
 }
 ```
 
+### [UI-226] Voix dans la file
+
+Reconnaît une voix à son dossier VOIX pour lui donner l'étiquette « Voix ».
+
+`app/ui/js/queue.js` ligne 7
+
+```js
+const isVoice = (path) => /[\\/]voix[\\/][^\\/]+$/i.test(path || "");
+```
+
+### [UI-227] État de l'enregistrement
+
+Compteur et bouton Stop pendant l'enregistrement d'une voix, bouton d'annulation visible.
+
+`app/ui/js/queue.js` ligne 60
+
+```js
+export function renderVoiceRec(st) {
+  const btn = $("#voice-rec");
+  const rec = st.voice_rec;
+  const on = rec != null;
+  btn.classList.toggle("recording", on);
+  btn.lastChild.textContent = on ? ` ${fmt(Math.floor(rec))} · Stop` : " Voix";
+  btn.title = on ? "Arrêter et placer la voix en tête de la file" : btn.dataset.idle;
+  $("#voice-cancel").hidden = !on;
+}
+```
+
+### [UI-228] Encadré heure pile
+
+Active ou grise le choix du jingle selon la case « Démarrer à l'heure pile ».
+
+`app/ui/js/rotation.js` ligne 372
+
+```js
+function syncHourBox(form) {
+  $(".hour-box", form).classList.toggle("on", form.elements.on_hour.checked);
+}
+```
+
+### [UI-229] Choix du jingle de l'heure
+
+Ouvre le sélecteur de fichier audio et reporte le chemin dans le formulaire.
+
+`app/ui/js/rotation.js` ligne 377
+
+```js
+async function pickHourJingle(form) {
+  const [f] = await pickAudio(false, "Jingle de l'heure pile");
+  if (!f) return;
+  form.elements.hour_jingle.value = f;
+  form.dispatchEvent(new Event("input", { bubbles: true }));
+}
+```
+
+### [UI-230] Enregistrement des réglages de voice tracking
+
+Vérifie que le dossier choisi s'appelle VOIX, puis enregistre les avances et le dossier.
+
+`app/ui/js/settings.js` ligne 363
+
+```js
+$("#voicetrack-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = formValues($("#voicetrack-form"));
+  const dir = v.dir.trim();
+  if (dir && !/(^|[\\/])voix[\\/]?$/i.test(dir)) {
+    setResult("#voicetrack-result", "err", "Le dossier doit s'appeler VOIX : BLAST reconnaît les voix à leur dossier.");
+    return;
+  }
+  saveForm("#voicetrack-result", () => invoke("save_voicetrack", { voicetrack: { lead_s: v.lead_s, next_s: v.next_s, dir: dir || null } }));
+});
+```
+
 
 ## STY
 
@@ -18701,7 +19336,7 @@ Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique
 
 Étiquette qui suit le pointeur et curseur pendant le glisser.
 
-`app/ui/style.css` ligne 501
+`app/ui/style.css` ligne 511
 
 ```css
 .drag-ghost {
@@ -18723,7 +19358,7 @@ Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique
 
 Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
-`app/ui/style.css` ligne 520
+`app/ui/style.css` ligne 530
 
 ```css
 .fx { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -18733,7 +19368,7 @@ Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
 VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
-`app/ui/style.css` ligne 538
+`app/ui/style.css` ligne 548
 
 ```css
 .vfx-main { display: grid; grid-template-columns: 78px 1fr 60px; gap: 8px; height: 48px; }
@@ -18743,7 +19378,7 @@ VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
 Grille de pads, état de lecture et menu de pad.
 
-`app/ui/style.css` ligne 577
+`app/ui/style.css` ligne 587
 
 ```css
 .soundfx { flex: 1 0 196px; min-height: 196px; overflow: hidden; }
@@ -18753,7 +19388,7 @@ Grille de pads, état de lecture et menu de pad.
 
 Boutons matériels, scènes et sources audio.
 
-`app/ui/style.css` ligne 619
+`app/ui/style.css` ligne 629
 
 ```css
 .obs-status { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -18763,7 +19398,7 @@ Boutons matériels, scènes et sources audio.
 
 Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À propos.
 
-`app/ui/style.css` ligne 647
+`app/ui/style.css` ligne 657
 
 ```css
 .about-head { display: flex; flex-direction: column; gap: 4px; }
@@ -18773,7 +19408,7 @@ Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À pro
 
 Pile des notifications et notification de mise à jour.
 
-`app/ui/style.css` ligne 843
+`app/ui/style.css` ligne 853
 
 ```css
 .toasts { position: fixed; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -18783,7 +19418,7 @@ Pile des notifications et notification de mise à jour.
 
 Sortie audio et résumé de la diffusion.
 
-`app/ui/style.css` ligne 862
+`app/ui/style.css` ligne 872
 
 ```css
 .statusbar {
@@ -18801,7 +19436,7 @@ Sortie audio et résumé de la diffusion.
 
 Masque un élément quel que soit son style.
 
-`app/ui/style.css` ligne 899
+`app/ui/style.css` ligne 909
 
 ```css
 .hidden { display: none !important; }
@@ -18811,7 +19446,7 @@ Masque un élément quel que soit son style.
 
 Image de fond assombrie sous la page ; barre du haut, platines, mix, groupes de panneaux et menus translucides qui floutent ce qui est derrière eux (backdrop-filter).
 
-`app/ui/style.css` ligne 873
+`app/ui/style.css` ligne 883
 
 ```css
 html.glass body {
@@ -18825,7 +19460,7 @@ html.glass body {
 
 Mise en page de l'onglet dans les Réglages : liste des serveurs, en-tête, tuiles, graphique, tableaux, formulaires, journal et barre d'enregistrement.
 
-`app/ui/style.css` ligne 752
+`app/ui/style.css` ligne 762
 
 ```css
 .tab-page.ice-tab { padding: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); overflow: hidden; }
@@ -18865,7 +19500,7 @@ Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, 
 
 Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrandissement plein écran.
 
-`app/ui/style.css` ligne 902
+`app/ui/style.css` ligne 912
 
 ```css
 .deck-id { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -18875,7 +19510,7 @@ Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrand
 
 Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitch n'est pas à 0 %.
 
-`app/ui/style.css` ligne 941
+`app/ui/style.css` ligne 951
 
 ```css
 .deck-pitch { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 210px; }
@@ -18885,7 +19520,7 @@ Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitc
 
 Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
-`app/ui/style.css` ligne 959
+`app/ui/style.css` ligne 969
 
 ```css
 .deck-head .cue-btn {
@@ -18907,7 +19542,7 @@ Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
 Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et menu de disposition.
 
-`app/ui/style.css` ligne 980
+`app/ui/style.css` ligne 990
 
 ```css
 .dock { display: flex; min-height: 0; min-width: 0; }
@@ -18917,7 +19552,7 @@ Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et
 
 Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
-`app/ui/style.css` ligne 1021
+`app/ui/style.css` ligne 1031
 
 ```css
 .pg-body > .panel { container-type: inline-size; }
@@ -18927,7 +19562,7 @@ Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
 Repère du premier titre de la file À suivre.
 
-`app/ui/style.css` ligne 1040
+`app/ui/style.css` ligne 1050
 
 ```css
 #qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
@@ -18937,7 +19572,7 @@ Repère du premier titre de la file À suivre.
 
 Sections, lignes action / touche / global / effacer, touche en cours de capture, encadré d'avertissement.
 
-`app/ui/style.css` ligne 1046
+`app/ui/style.css` ligne 1056
 
 ```css
 .sc-list { display: flex; flex-direction: column; gap: 4px; }
@@ -18947,7 +19582,7 @@ Sections, lignes action / touche / global / effacer, touche en cours de capture,
 
 Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et maintenu sur les pads, curseurs désactivés.
 
-`app/ui/style.css` ligne 1058
+`app/ui/style.css` ligne 1068
 
 ```css
 .vfx-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -18957,7 +19592,7 @@ Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et 
 
 Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, survol, groupes, verre dépoli en mode glassmorphisme.
 
-`app/ui/style.css` ligne 1076
+`app/ui/style.css` ligne 1086
 
 ```css
 .select-menu { position: fixed; z-index: 300; max-width: min(420px, 90vw); overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); outline: none; }
@@ -18967,7 +19602,7 @@ Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, su
 
 Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne ou erreur.
 
-`app/ui/style.css` ligne 1086
+`app/ui/style.css` ligne 1096
 
 ```css
 .antenna-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
@@ -18977,7 +19612,7 @@ Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne o
 
 Colonnes de la liste des liaisons MIDI.
 
-`app/ui/style.css` ligne 1094
+`app/ui/style.css` ligne 1104
 
 ```css
 .midi-row { grid-template-columns: minmax(0, 1fr) 170px 96px 34px; }
@@ -18991,6 +19626,26 @@ Canevas plein cadre, repli sur le remplissage sans onde, repère de fin audible 
 
 ```css
 .progress .wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+```
+
+### [STY-34] Style des voix
+
+Étiquette « Voix » dans la file et bouton Voix clignotant pendant l'enregistrement.
+
+`app/ui/style.css` ligne 494
+
+```css
+.kind-tag.voix { border-color: var(--accent); color: var(--accent); }
+```
+
+### [STY-35] Cadre de l'heure pile
+
+Encadré du réglage d'heure pile ; le jingle est grisé tant que la case n'est pas cochée.
+
+`app/ui/style.css` ligne 487
+
+```css
+.hour-box { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); }
 ```
 
 
@@ -19086,7 +19741,7 @@ Outils (ajout, mélange, M3U, vider), en-tête et lignes de la playlist, aide qu
 
 Préréglage de voix, VERROU, PARLER, ducking, curseurs et égaliseur.
 
-`app/ui/index.html` ligne 301
+`app/ui/index.html` ligne 304
 
 ```html
 <section class="panel fx voicefx" id="voicefx" data-panel="voicefx" data-title="Voice FX" data-selfhead>
@@ -19101,7 +19756,7 @@ Préréglage de voix, VERROU, PARLER, ducking, curseurs et égaliseur.
 
 Pads et panneau de pilotage d'OBS.
 
-`app/ui/index.html` ligne 354
+`app/ui/index.html` ligne 357
 
 ```html
 <section class="panel fx soundfx" id="soundfx" data-panel="soundfx" data-title="Sound FX" data-selfhead>
@@ -19116,7 +19771,7 @@ Pads et panneau de pilotage d'OBS.
 
 Renommer, choisir un son, vider.
 
-`app/ui/index.html` ligne 406
+`app/ui/index.html` ligne 409
 
 ```html
 <div id="pad-menu" class="pad-menu hidden">
@@ -19130,7 +19785,7 @@ Renommer, choisir un son, vider.
 
 Sortie audio et résumé de diffusion.
 
-`app/ui/index.html` ligne 457
+`app/ui/index.html` ligne 460
 
 ```html
 <footer class="statusbar">
@@ -19143,7 +19798,7 @@ Sortie audio et résumé de diffusion.
 
 Fenêtre des réglages et ses onglets.
 
-`app/ui/index.html` ligne 468
+`app/ui/index.html` ligne 471
 
 ```html
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true">
@@ -19158,7 +19813,7 @@ Fenêtre des réglages et ses onglets.
 
 Liste et formulaire des sorties Icecast / Shoutcast.
 
-`app/ui/index.html` ligne 490
+`app/ui/index.html` ligne 493
 
 ```html
 <section class="tab-page" data-page="cast">
@@ -19173,7 +19828,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 551
+`app/ui/index.html` ligne 554
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -19186,7 +19841,7 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 614
+`app/ui/index.html` ligne 617
 
 ```html
 <section class="tab-page hidden" data-page="automation">
@@ -19201,7 +19856,7 @@ Règles de séparation et conservation de l'historique.
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 648
+`app/ui/index.html` ligne 667
 
 ```html
 
@@ -19211,7 +19866,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 946
+`app/ui/index.html` ligne 983
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -19226,7 +19881,7 @@ Version, mises à jour et diagnostic.
 
 Dossier, relecture, volume, arrêt et grille des jingles.
 
-`app/ui/index.html` ligne 361
+`app/ui/index.html` ligne 364
 
 ```html
 <div class="fx-head" data-fxpage="jingles" hidden>
@@ -19241,7 +19896,7 @@ Dossier, relecture, volume, arrêt et grille des jingles.
 
 Tout, Morceaux, Jingles, Pubs.
 
-`app/ui/index.html` ligne 259
+`app/ui/index.html` ligne 262
 
 ```html
 <div class="hfilters">
@@ -19256,7 +19911,7 @@ Tout, Morceaux, Jingles, Pubs.
 
 Catégorie et période de l'export CSV de l'historique.
 
-`app/ui/index.html` ligne 433
+`app/ui/index.html` ligne 436
 
 ```html
 <div id="export-menu" class="pad-menu export-menu hidden">
@@ -19271,7 +19926,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 633
+`app/ui/index.html` ligne 652
 
 ```html
 <form class="form" id="categories-form">
@@ -19286,7 +19941,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 888
+`app/ui/index.html` ligne 925
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -19301,7 +19956,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 766
+`app/ui/index.html` ligne 785
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -19316,7 +19971,7 @@ Bibliothèque, catégories, grilles et planning de la semaine.
 
 Actions de mélange et de nettoyage de la playlist.
 
-`app/ui/index.html` ligne 450
+`app/ui/index.html` ligne 453
 
 ```html
 <div id="shuffle-menu" class="pad-menu shuffle-menu hidden">
@@ -19330,7 +19985,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 856
+`app/ui/index.html` ligne 884
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -19345,7 +20000,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Égaliseur micro et temps du ducking ; repliés sur une même ligne, une section ouverte prend toute la largeur.
 
-`app/ui/index.html` ligne 320
+`app/ui/index.html` ligne 323
 
 ```html
 <div class="vfx-more">
@@ -19360,7 +20015,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 975
+`app/ui/index.html` ligne 1012
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -19375,7 +20030,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 983
+`app/ui/index.html` ligne 1020
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -19390,7 +20045,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 996
+`app/ui/index.html` ligne 1033
 
 ```html
 <header class="ice-head">
@@ -19405,7 +20060,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 1018
+`app/ui/index.html` ligne 1055
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -19420,7 +20075,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1045
+`app/ui/index.html` ligne 1082
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -19435,7 +20090,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1110
+`app/ui/index.html` ligne 1147
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -19450,7 +20105,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1161
+`app/ui/index.html` ligne 1198
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -19465,7 +20120,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1178
+`app/ui/index.html` ligne 1215
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -19480,7 +20135,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1191
+`app/ui/index.html` ligne 1228
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -19495,7 +20150,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1243
+`app/ui/index.html` ligne 1280
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -19510,7 +20165,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1271
+`app/ui/index.html` ligne 1308
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -19520,7 +20175,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1258
+`app/ui/index.html` ligne 1295
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -19535,7 +20190,7 @@ Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et bo
 
 Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'historique.
 
-`app/ui/index.html` ligne 285
+`app/ui/index.html` ligne 288
 
 ```html
 <div class="chat-page">
@@ -19550,7 +20205,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 577
+`app/ui/index.html` ligne 580
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -19655,7 +20310,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 735
+`app/ui/index.html` ligne 754
 
 ```html
 <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -19691,7 +20346,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 955
+`app/ui/index.html` ligne 992
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -19734,15 +20389,13 @@ File des titres qui passent avant la playlist : outils, en-tête, lignes, aide q
   <div class="ptools">
     <span id="queue-info" class="muted">vide</span>
     <div class="spacer"></div>
-    <button id="queue-clear" class="btn ghost small">Vider</button>
-  </div>
 ```
 
 ### [HTM-53] Panneau Historique
 
 Filtres, export, effacement et lignes de l'historique de diffusion.
 
-`app/ui/index.html` ligne 255
+`app/ui/index.html` ligne 258
 
 ```html
 <section class="panel history" id="history" data-panel="history" data-title="Historique">
@@ -19754,7 +20407,7 @@ Filtres, export, effacement et lignes de l'historique de diffusion.
 
 État de la connexion, réglages, messages, saisie et demandes des viewers ; pastille des messages non lus.
 
-`app/ui/index.html` ligne 276
+`app/ui/index.html` ligne 279
 
 ```html
 <section class="panel chat" id="chat" data-panel="chat" data-title="Chat" data-badge="chat-unread">
@@ -19784,7 +20437,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1274
+`app/ui/index.html` ligne 1311
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -19799,7 +20452,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 913
+`app/ui/index.html` ligne 950
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -19814,7 +20467,7 @@ Explications, avertissements, liste des raccourcis et retour aux raccourcis d'or
 
 Repli « Porte et compresseur » des effets de voix : case réglage automatique, seuil de porte, dose de compression, enregistrement et suppression d'un preset perso.
 
-`app/ui/index.html` ligne 331
+`app/ui/index.html` ligne 334
 
 ```html
 <details class="eq">
@@ -19829,7 +20482,7 @@ Repli « Porte et compresseur » des effets de voix : case réglage automatique,
 
 Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleur.
 
-`app/ui/index.html` ligne 412
+`app/ui/index.html` ligne 415
 
 ```html
 <div class="menu-title">Lecture</div>
@@ -19844,7 +20497,7 @@ Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleu
 
 Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio.
 
-`app/ui/index.html` ligne 745
+`app/ui/index.html` ligne 764
 
 ```html
 <div class="grid2">
@@ -19859,7 +20512,7 @@ Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les régl
 
 Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
-`app/ui/index.html` ligne 556
+`app/ui/index.html` ligne 559
 
 ```html
 <label class="span2">Logiciel
@@ -19874,7 +20527,7 @@ Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
 Alarme de silence et codeur RDS dans la barre d'état.
 
-`app/ui/index.html` ligne 462
+`app/ui/index.html` ligne 465
 
 ```html
   <span id="antenna-silence" class="antenna-pill hidden"></span>
@@ -19887,7 +20540,7 @@ Alarme de silence et codeur RDS dans la barre d'état.
 
 Alarme de silence et codeur RDS dans les réglages.
 
-`app/ui/index.html` ligne 649
+`app/ui/index.html` ligne 668
 
 ```html
 <section class="tab-page hidden" data-page="antenna">
@@ -19902,7 +20555,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 925
+`app/ui/index.html` ligne 962
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -19917,7 +20570,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1206
+`app/ui/index.html` ligne 1243
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -19932,7 +20585,7 @@ Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, s
 
 Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
-`app/ui/index.html` ligne 696
+`app/ui/index.html` ligne 715
 
 ```html
 <div class="form-section">Sortie émetteur</div>
@@ -19947,7 +20600,7 @@ Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
 Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
 
-`app/ui/index.html` ligne 515
+`app/ui/index.html` ligne 518
 
 ```html
 <label>Format
@@ -19962,7 +20615,7 @@ Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
 
 Choix de la sortie dédiée à OBS ou LENS dans les réglages audio, avec son état.
 
-`app/ui/index.html` ligne 739
+`app/ui/index.html` ligne 758
 
 ```html
   <label class="span2">Son antenne vers OBS / LENS
@@ -20006,7 +20659,7 @@ Même barre que HTM-69 pour la platine B.
 
 Genres et artistes exclus, durée minimale et maximale, temps de repos avant de rejouer un titre.
 
-`app/ui/index.html` ligne 807
+`app/ui/index.html` ligne 826
 
 ```html
 <div class="grid2">
@@ -20015,4 +20668,64 @@ Genres et artistes exclus, durée minimale et maximale, temps de repos avant de 
 </div>
 <div class="grid4">
   <label>Année de<input type="number" name="year_min" min="1900" max="2100"></label>
+```
+
+### [HTM-72] Bouton Voix
+
+Enregistrement d'une voix depuis le panneau À suivre, avec bouton d'annulation.
+
+`app/ui/index.html` ligne 243
+
+```html
+  <button id="voice-rec" class="btn ghost small" title="Enregistrer une voix, placée en tête de la file : elle passe entre le titre en cours et le suivant"><svg class="ico"><use href="#i-mic"/></svg> Voix</button>
+  <button id="voice-cancel" class="btn ghost small" hidden title="Annuler l'enregistrement">&#10005;</button>
+  <button id="queue-clear" class="btn ghost small">Vider</button>
+</div>
+<div class="playlist-head row-grid queue-grid">
+  <span>#</span><span>Titre</span><span>Artiste</span><span class="right">Durée</span><span class="right">Charger</span>
+```
+
+### [HTM-73] Heure pile d'une grille
+
+Case « Démarrer à l'heure pile » et jingle de l'heure d'une grille.
+
+`app/ui/index.html` ligne 872
+
+```html
+<div class="hour-box">
+  <label class="check"><input type="checkbox" name="on_hour"> Démarrer à l'heure pile</label>
+  <p class="muted">À l'heure où elle commence, la file de l'heure précédente est remplacée. Si le titre en cours déborde, BLAST attend jusqu'à 30 s puis enchaîne en fondu ; sinon elle démarre à la fin du titre. Juste avant l'heure, l'auto-mix choisit des titres qui tiennent dans le temps restant.</p>
+  <div class="hour-jingle">
+    <label>Jingle ou voix de l'heure, joué par-dessus la musique baissée (facultatif)<input name="hour_jingle" placeholder="Chemin d'un fichier audio"></label>
+    <button type="button" class="btn ghost small" id="clock-hour-pick">Choisir…</button>
+```
+
+### [HTM-74] Heure pile d'une émission
+
+Même réglage que HTM-73 pour une émission.
+
+`app/ui/index.html` ligne 896
+
+```html
+<div class="hour-box">
+  <label class="check"><input type="checkbox" name="on_hour"> Démarrer à l'heure pile</label>
+  <p class="muted">À l'heure où elle commence, la file de l'heure précédente est remplacée. Si le titre en cours déborde, BLAST attend jusqu'à 30 s puis enchaîne en fondu ; sinon elle démarre à la fin du titre. Juste avant l'heure, l'auto-mix choisit des titres qui tiennent dans le temps restant.</p>
+  <div class="hour-jingle">
+    <label>Jingle ou voix de l'heure, joué par-dessus la musique baissée (facultatif)<input name="hour_jingle" placeholder="Chemin d'un fichier audio"></label>
+    <button type="button" class="btn ghost small" id="prog-hour-pick">Choisir…</button>
+```
+
+### [HTM-75] Réglages du voice tracking
+
+Avances de la voix et du titre suivant, dossier des voix.
+
+`app/ui/index.html` ligne 636
+
+```html
+<form class="form" id="voicetrack-form">
+  <p class="muted">Bouton <b>Voix</b> du panneau À suivre : enregistre ta voix (micro coupé de l'antenne) et la place en tête de la file. Avec l'auto-mix, elle démarre quelques secondes avant la fin du titre en cours, la musique baissée sous la voix, et le titre suivant démarre avant la fin de la voix.</p>
+  <div class="grid2">
+    <label>La voix démarre avant la fin du titre (s)<input type="number" name="lead_s" min="0" max="30" step="0.5"></label>
+    <label>Le titre suivant démarre avant la fin de la voix (s)<input type="number" name="next_s" min="0" max="30" step="0.5"></label>
+    <label class="span2">Dossier des voix (vide = dossier Musique/BLAST/VOIX)<input name="dir" placeholder="Le dossier doit s'appeler VOIX"></label>
 ```

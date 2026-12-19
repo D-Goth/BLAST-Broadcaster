@@ -158,6 +158,10 @@ pub enum UiCommand {
     },
     CastStart,
     CastStop,
+    VoiceRecord,
+    VoiceStop {
+        keep: bool,
+    },
     Next {
         deck: Deck,
     },

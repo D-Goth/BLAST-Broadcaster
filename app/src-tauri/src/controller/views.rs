@@ -163,6 +163,8 @@ pub struct StateView {
     pub deck_pitch: [f32; 2],
     pub cue: CueView,
     pub obs_out: AirOutView,
+    pub voice_rec: Option<f64>,
+    pub talking: bool,
     pub automix: bool,
     pub fade: f32,
     pub on_air: Option<Deck>,

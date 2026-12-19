@@ -1,4 +1,4 @@
-import { $, $$, T, send, invoke, toast, setResult, formValues, fillForm } from "./core.js";
+import { $, $$, T, send, invoke, toast, setResult, formValues, fillForm, pickAudio } from "./core.js";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const PALETTE = ["#FF1654", "#1F6FEB", "#D9730D", "#0E9F6E", "#7A5AF8", "#E5B800", "#00B3C7", "#B4436C"];
@@ -190,7 +190,8 @@ function renderClocks() {
   const clock = rot.clocks.find((k) => k.id === selClock);
   $("#clock-form").hidden = !clock;
   if (!clock) return;
-  fillForm($("#clock-form"), { name: clock.name, color: clock.color || "#1F6FEB" });
+  fillForm($("#clock-form"), { name: clock.name, color: clock.color || "#1F6FEB", on_hour: !!clock.on_hour, hour_jingle: clock.hour_jingle || "" });
+  syncHourBox($("#clock-form"));
   renderSlots(clock);
 }
 
@@ -252,7 +253,10 @@ function renderPrograms() {
   }
   const prog = rot.programs.find((p) => p.id === selProg);
   $("#prog-form").hidden = !prog;
-  if (prog) fillForm($("#prog-form"), { name: prog.name, color: prog.color || "#7A5AF8", path: prog.path });
+  if (prog) {
+    fillForm($("#prog-form"), { name: prog.name, color: prog.color || "#7A5AF8", path: prog.path, on_hour: !!prog.on_hour, hour_jingle: prog.hour_jingle || "" });
+    syncHourBox($("#prog-form"));
+  }
 }
 
 // [UI-107]
@@ -263,6 +267,9 @@ function readProgram() {
   prog.name = v.name.trim();
   prog.color = v.color;
   prog.path = v.path.trim();
+  prog.on_hour = !!v.on_hour;
+  prog.hour_jingle = v.hour_jingle.trim();
+  syncHourBox($("#prog-form"));
   const item = $("#prog-list .rot-item.active");
   if (item) {
     $(".rot-name", item).textContent = prog.name || "Sans nom";
@@ -362,6 +369,19 @@ async function pickM3u(title) {
   return picked || null;
 }
 
+// [UI-228]
+function syncHourBox(form) {
+  $(".hour-box", form).classList.toggle("on", form.elements.on_hour.checked);
+}
+
+// [UI-229]
+async function pickHourJingle(form) {
+  const [f] = await pickAudio(false, "Jingle de l'heure pile");
+  if (!f) return;
+  form.elements.hour_jingle.value = f;
+  form.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 async function pickDir(title) {
   const picked = await T.dialog.open({ directory: true, multiple: false, title });
   return picked || null;
@@ -407,6 +427,8 @@ export function init() {
     renderPrograms();
   });
   $("#prog-form").addEventListener("input", readProgram);
+  $("#prog-hour-pick").addEventListener("click", () => pickHourJingle($("#prog-form")));
+  $("#clock-hour-pick").addEventListener("click", () => pickHourJingle($("#clock-form")));
   $("#prog-form").addEventListener("submit", (e) => e.preventDefault());
   $("#prog-pick").addEventListener("click", async () => {
     const f = await pickM3u("Playlist de l'émission");
@@ -444,6 +466,9 @@ export function init() {
     const v = formValues($("#clock-form"));
     clock.name = v.name.trim();
     clock.color = v.color;
+    clock.on_hour = !!v.on_hour;
+    clock.hour_jingle = v.hour_jingle.trim();
+    syncHourBox($("#clock-form"));
     const item = $("#clock-list .rot-item.active");
     if (item) {
       $(".rot-name", item).textContent = `${clock.name || "Sans nom"} · ${clock.slots.length} case(s)`;

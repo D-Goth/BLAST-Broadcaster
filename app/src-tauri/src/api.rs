@@ -65,6 +65,7 @@ pub struct SettingsView {
     shortcuts: Vec<crate::config::Binding>,
     antenna: crate::config::AntennaSettings,
     midi: crate::config::MidiSettings,
+    voicetrack: crate::config::VoiceTrackSettings,
     warning: Option<String>,
 }
 
@@ -90,6 +91,7 @@ impl App {
                 .unwrap_or_else(crate::config::default_shortcuts),
             antenna: cfg.antenna.clone(),
             midi: cfg.midi.clone(),
+            voicetrack: cfg.voicetrack.clone(),
             layout: cfg
                 .layout
                 .clone()
@@ -1007,6 +1009,18 @@ pub fn save_antenna(
     let mut antenna = antenna;
     antenna.sanitize()?;
     state.commit(move |cfg| cfg.antenna = antenna)?;
+    Ok(state.view(None))
+}
+
+// [APP-62]
+#[tauri::command]
+pub fn save_voicetrack(
+    state: tauri::State<'_, App>,
+    voicetrack: crate::config::VoiceTrackSettings,
+) -> Result<SettingsView, String> {
+    let mut voicetrack = voicetrack;
+    voicetrack.sanitize();
+    state.commit(move |cfg| cfg.voicetrack = voicetrack)?;
     Ok(state.view(None))
 }
 

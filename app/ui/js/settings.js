@@ -1,4 +1,4 @@
-import { $, $$, S, invoke, toast, formValues, fillForm, setResult } from "./core.js";
+import { $, $$, S, T, invoke, toast, formValues, fillForm, setResult } from "./core.js";
 import { cast, statusOf, STATUS_LABEL } from "./cast.js";
 import { renderAbout } from "./update.js";
 import { applySettingsView as applyRotation } from "./rotation.js";
@@ -165,6 +165,8 @@ function applySettings(view, keepSelection = true) {
     history_days: view.automation.history_days,
     memory_size: view.automation.memory_size,
   });
+  const vt = view.voicetrack || {};
+  fillForm($("#voicetrack-form"), { lead_s: vt.lead_s ?? 3, next_s: vt.next_s ?? 2, dir: vt.dir || "" });
   fillForm($("#categories-form"), {
     jingle_keywords: view.categories.jingle_keywords.join(", "),
     pub_keywords: view.categories.pub_keywords.join(", "),
@@ -357,6 +359,21 @@ export function init() {
   $("#automation-form").addEventListener("submit", (e) => {
     e.preventDefault();
     saveForm("#automation-result", () => invoke("save_automation", { automation: automationValues() }));
+  });
+  // [UI-230]
+  $("#voicetrack-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = formValues($("#voicetrack-form"));
+    const dir = v.dir.trim();
+    if (dir && !/(^|[\\/])voix[\\/]?$/i.test(dir)) {
+      setResult("#voicetrack-result", "err", "Le dossier doit s'appeler VOIX : BLAST reconnaît les voix à leur dossier.");
+      return;
+    }
+    saveForm("#voicetrack-result", () => invoke("save_voicetrack", { voicetrack: { lead_s: v.lead_s, next_s: v.next_s, dir: dir || null } }));
+  });
+  $("#voicetrack-dir").addEventListener("click", async () => {
+    const picked = await T.dialog.open({ directory: true, multiple: false, title: "Dossier des voix (VOIX)" });
+    if (picked) $("#voicetrack-form").elements.dir.value = picked;
   });
   $("#categories-form").addEventListener("submit", (e) => {
     e.preventDefault();

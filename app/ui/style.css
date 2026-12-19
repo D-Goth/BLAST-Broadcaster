@@ -484,6 +484,16 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
 .kind-tag { display: inline-block; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 1px 5px; margin-right: 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-muted); vertical-align: 1px; }
 .kind-tag.jingle { border-color: var(--deck-b); color: var(--deck-b); }
 .kind-tag.pub { border-color: var(--meter-mid); color: var(--meter-mid); }
+/* [STY-35] */
+.hour-box { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); }
+.hour-box .muted { margin: 0; font-size: 12px; }
+.hour-jingle { display: flex; align-items: flex-end; gap: 8px; }
+.hour-jingle label { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.hour-jingle input { width: 100%; }
+.hour-box:not(.on) .hour-jingle { opacity: .5; pointer-events: none; }
+/* [STY-34] */
+.kind-tag.voix { border-color: var(--accent); color: var(--accent); }
+#voice-rec.recording { color: var(--accent); border-color: var(--accent); animation: blink 1s steps(2) infinite; }
 .hrow .k .kind-tag { margin-right: 0; }
 .export-menu label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-muted); }
 .export-menu select, .export-menu input { -webkit-appearance: none; appearance: none; font: inherit; color: var(--text); background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }

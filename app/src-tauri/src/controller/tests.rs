@@ -514,6 +514,7 @@ fn clockwheel_fills_the_playlist_from_the_library() {
             name: "Journée".into(),
             color: "#0000ff".into(),
             slots: vec!["ident".into(), "rock".into(), "rock".into()],
+            ..Default::default()
         }],
         programs: Vec::new(),
         schedule: Vec::new(),
@@ -683,12 +684,14 @@ fn m3u_programs_and_categories_drive_the_clock() {
                 name: "Journée".into(),
                 color: "#0000ff".into(),
                 slots: vec!["theme".into()],
+                ..Default::default()
             }],
             programs: vec![blast_library::Program {
                 id: "show".into(),
                 name: "Spécial".into(),
                 color: "#00ff00".into(),
                 path: show.to_string_lossy().into_owned(),
+                ..Default::default()
             }],
             schedule: vec!["show".into(); blast_library::SCHEDULE_SLOTS],
             default_clock: Some("jour".into()),
@@ -926,4 +929,46 @@ fn ssn_replies_go_back_to_their_platform() {
             .unwrap(),
     );
     assert_eq!(h.c.chat.history.len(), 3);
+}
+
+#[test]
+fn voice_track_plays_over_the_end_and_starts_the_next_track() {
+    let mut h = Harness::new("voix");
+    let a = h.wav("a.wav");
+    let b = h.wav("b.wav");
+    std::fs::create_dir_all(h.dir.join("VOIX")).unwrap();
+    let v = h.dir.join("VOIX").join("voix-1.wav");
+    write_wav(&v, 44_100, 4_410);
+    let cats = h.c.categories.clone();
+    h.c.upnext.insert(
+        vec![
+            crate::playlist::make_entry(&a, &cats),
+            crate::playlist::make_entry(&v, &cats),
+            crate::playlist::make_entry(&b, &cats),
+        ],
+        None,
+    );
+    h.c.automix = true;
+    h.c.fill_automix();
+    h.work(2);
+    assert_eq!(h.c.decks[0].meta.path.as_deref(), Some(a.as_path()));
+    assert_eq!(
+        h.c.decks[1].meta.path.as_deref(),
+        Some(b.as_path()),
+        "la voix n'est jamais chargée sur une platine"
+    );
+    h.tick(DeckState::Playing, DeckState::Loaded);
+    assert!(h.c.vt.held, "auto-mix retenu tant qu'une voix attend");
+    h.work(1);
+    h.tick(DeckState::Playing, DeckState::Loaded);
+    assert!(
+        h.c.vt.talking(),
+        "voix lancée dans les dernières secondes de A"
+    );
+    assert!(h.c.upnext.entries().is_empty());
+    h.tick(DeckState::Playing, DeckState::Loaded);
+    assert!(
+        !h.c.vt.held,
+        "B part avant la fin de la voix, l'auto-mix est relâché"
+    );
 }

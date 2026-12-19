@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -11,6 +11,8 @@ use crate::{Command, Event, Mixer, Track};
 const SCRATCH_FRAMES: usize = 4096;
 // [ENG-02]
 const TAP_SECONDS: usize = 2;
+// [ENG-27]
+const MIC_REC_SECONDS: usize = 10;
 
 // [ENG-03]
 #[derive(Debug)]
@@ -102,6 +104,7 @@ pub struct Engine {
     ticks: Receiver<Event>,
     trash: Receiver<Arc<Track>>,
     tap: rtrb::Consumer<f32>,
+    mic_rec: Option<Arc<Mutex<rtrb::Consumer<f32>>>>,
     sample_rate: u32,
     channels: u16,
     device_name: String,
@@ -181,6 +184,11 @@ impl Engine {
             )
             .collect();
         let (tap_tx, tap_rx) = rtrb::RingBuffer::<f32>::new(sample_rate as usize * 2 * TAP_SECONDS);
+        let mic_rec = input.as_ref().map(|_| {
+            let (tx, rx) = rtrb::RingBuffer::<f32>::new(sample_rate as usize * MIC_REC_SECONDS);
+            mixer.attach_mic_rec(tx);
+            Arc::new(Mutex::new(rx))
+        });
         let parts = Parts {
             tap: tap_tx,
             mixer,
@@ -225,6 +233,7 @@ impl Engine {
             ticks: tick_rx,
             trash: trash_rx,
             tap: tap_rx,
+            mic_rec,
             sample_rate,
             channels,
             device_name,
@@ -241,6 +250,11 @@ impl Engine {
 
     pub fn device_name(&self) -> &str {
         &self.device_name
+    }
+
+    // [ENG-26]
+    pub fn mic_recorder(&self) -> Option<Arc<Mutex<rtrb::Consumer<f32>>>> {
+        self.mic_rec.clone()
     }
 
     pub fn input_name(&self) -> Option<&str> {
