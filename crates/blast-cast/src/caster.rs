@@ -7,7 +7,7 @@ use std::time::Duration;
 use crossbeam_channel::{bounded, unbounded, Receiver, RecvTimeoutError, Sender};
 use serde::Serialize;
 
-use crate::encoder::Mp3Encoder;
+use crate::encoder::new_encoder;
 use crate::protocol::{open_source, update_metadata};
 use crate::OutputConfig;
 
@@ -217,13 +217,22 @@ impl Worker {
     }
 
     fn stream(&mut self, mut sock: std::net::TcpStream) -> Outcome {
-        let mut enc = match Mp3Encoder::new(self.sample_rate, self.cfg.bitrate, self.cfg.mono) {
+        let mut enc = match new_encoder(
+            self.cfg.codec,
+            self.sample_rate,
+            self.cfg.bitrate,
+            self.cfg.mono,
+            &self.song,
+        ) {
             Ok(e) => e,
             Err(e) => return Outcome::Fatal(e),
         };
+        let in_band = enc.in_band_metadata();
         while self.pcm.try_recv().is_ok() {}
         self.report(OutputStatus::Live);
-        self.send_metadata();
+        if !in_band {
+            self.send_metadata();
+        }
         loop {
             if self.stopped() {
                 let _ = sock.shutdown(std::net::Shutdown::Both);
@@ -235,7 +244,17 @@ impl Worker {
             }
             if let Some(s) = new_song {
                 self.song = s;
-                self.send_metadata();
+                if in_band {
+                    let bytes = match enc.set_song(&self.song) {
+                        Ok(b) => b,
+                        Err(e) => return Outcome::Fatal(e),
+                    };
+                    if let Err(e) = sock.write_all(bytes) {
+                        return Outcome::Lost(format!("connexion interrompue ({e})"));
+                    }
+                } else {
+                    self.send_metadata();
+                }
             }
             match self.pcm.recv_timeout(Duration::from_millis(200)) {
                 Ok(chunk) => {

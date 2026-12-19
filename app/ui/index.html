@@ -506,7 +506,15 @@
                 <label data-for="icecast">Identifiant<input name="user" placeholder="source"></label>
                 <label data-for="shoutcast_v2">Stream ID (SID)<input name="sid" type="number" min="1"></label>
                 <label>Mot de passe<input name="password" type="password" placeholder=""></label>
-                <label>Débit MP3
+                <!-- [HTM-67] -->
+                <label>Format
+                  <select name="codec">
+                    <option value="mp3">MP3 (tous serveurs)</option>
+                    <option value="opus">Opus (Icecast)</option>
+                    <option value="vorbis">Ogg Vorbis (Icecast)</option>
+                  </select>
+                </label>
+                <label>Débit
                   <select name="bitrate"></select>
                 </label>
                 <label>Canaux

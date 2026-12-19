@@ -8,6 +8,7 @@ CAST = "Sorties de diffusion, encodage MP3 et fils d'envoi (blast-cast)"
 PROT = "Protocoles Icecast / Shoutcast et statistiques (blast-cast)"
 SSH = "Administration d'un Icecast distant par le client OpenSSH du système"
 MID = "Contrôleurs MIDI : entrée, voyants"
+OGG = "Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast)"
 RDS = "Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast)"
 AURA = "Pilotage d'OBS par obs-websocket (blast-aura)"
 LIB = "Bibliothèque SQLite, historique et règles de séparation (blast-library)"
@@ -306,11 +307,11 @@ definition = "Convertit le micro en stéréo f32 et le pousse dans la file sans 
 
 [codes.CAST-01]
 titre = "Débits proposés"
-definition = "Débits MP3 proposés dans les réglages d'une sortie."
+definition = "Débits proposés pour chaque format : MP3 de 32 à 320 kb/s, Opus de 16 à 256, Vorbis de 48 à 320."
 
 [codes.CAST-02]
 titre = "Codec de diffusion"
-definition = "Format envoyé au serveur et son type MIME."
+definition = "Format envoyé au serveur (MP3, Opus, Ogg Vorbis), son type MIME, son nom et ses débits."
 
 [codes.CAST-03]
 titre = "Type de serveur"
@@ -318,11 +319,11 @@ definition = "Icecast 2, Shoutcast v1 ou Shoutcast v2."
 
 [codes.CAST-04]
 titre = "Sortie de diffusion"
-definition = "Serveur, point de montage ou SID, identifiant, débit, canaux et informations de la station, sans mot de passe."
+definition = "Serveur, point de montage ou SID, identifiant, format, débit, canaux et informations de la station, sans mot de passe."
 
 [codes.CAST-05]
 titre = "Règles d'une sortie"
-definition = "Point de montage normalisé, nombre de canaux et validation des champs avant enregistrement."
+definition = "Point de montage normalisé, nombre de canaux et validation des champs avant enregistrement (Opus et Vorbis seulement vers Icecast, débit permis pour le format)."
 
 [codes.CAST-06]
 titre = "Encodeur MP3"
@@ -426,7 +427,7 @@ definition = "Ouvre la connexion source selon le type de serveur."
 
 [codes.PROT-13]
 titre = "Source Icecast"
-definition = "Requête PUT avec Expect: 100-continue et authentification Basic."
+definition = "Requête PUT avec Expect: 100-continue, authentification Basic et type MIME du format choisi."
 
 [codes.PROT-14]
 titre = "Source Shoutcast"
@@ -1600,7 +1601,7 @@ definition = "Chronomètre depuis le passage en direct."
 
 [codes.UI-41]
 titre = "Constantes des réglages"
-definition = "Débits, libellés des serveurs et sortie par défaut."
+definition = "Débits par format, noms des formats et des serveurs, sortie par défaut."
 
 [codes.UI-42]
 titre = "Liste des sorties"
@@ -1608,11 +1609,11 @@ definition = "Sorties avec état, auditeurs et mot de passe manquant."
 
 [codes.UI-43]
 titre = "Sélection d'une sortie"
-definition = "Remplit le formulaire de la sortie choisie ou d'une nouvelle."
+definition = "Remplit le formulaire de la sortie choisie ou d'une nouvelle, avec les débits de son format."
 
 [codes.UI-44]
 titre = "Sortie saisie"
-definition = "Lit le formulaire en réglages de sortie et mot de passe."
+definition = "Lit le formulaire en réglages de sortie (format compris) et mot de passe."
 
 [codes.UI-45]
 titre = "Liste de périphériques"
@@ -4326,3 +4327,55 @@ definition = "Choix de la carte son de l'émetteur dans l'onglet Antenne FM, ave
 [codes.UI-216]
 titre = "État de la sortie émetteur"
 definition = "Affiche la sortie émetteur en service ou son erreur."
+
+[codes.CAST-19]
+titre = "Encodeur de diffusion"
+definition = "Interface commune aux encodeurs : encoder un bloc, changer de titre, et dire si le titre voyage dans le flux (Ogg) ou par la requête de métadonnées du serveur (MP3)."
+
+[codes.CAST-20]
+titre = "Choix de l'encodeur"
+definition = "Crée l'encodeur MP3, Opus ou Vorbis d'une sortie, avec le titre en cours pour les formats Ogg."
+
+[codes.OGG-01]
+titre = "Constantes Ogg"
+definition = "Nom de l'encodeur dans les étiquettes, fréquence Opus (48 kHz), trame Opus de 20 ms (960 échantillons), page Ogg toutes les 5 trames (100 ms) pour garder une faible latence."
+
+[codes.OGG-02]
+titre = "Tampon de sortie"
+definition = "Reçoit les pages Ogg écrites par l'encodeur, vidé à chaque bloc."
+
+[codes.OGG-03]
+titre = "Étiquettes du titre"
+definition = "Découpe « Artiste - Titre » en ARTIST et TITLE (sinon TITLE seul), sans caractère de contrôle, 512 caractères au plus."
+
+[codes.OGG-04]
+titre = "Numéro de flux"
+definition = "Numéro de série Ogg différent pour chaque flux chaîné, tiré de l'horloge au départ."
+
+[codes.OGG-05]
+titre = "Séparation des canaux"
+definition = "Passe un bloc stéréo entrelacé en canaux séparés, ou en mono par moyenne."
+
+[codes.OGG-06]
+titre = "Encodeur Vorbis"
+definition = "Ogg Vorbis en débit moyen (ABR) ; à chaque titre, termine le flux et en ouvre un nouveau avec les nouvelles étiquettes (flux chaînés, lus par Icecast et les lecteurs)."
+
+[codes.OGG-07]
+titre = "En-tête OpusHead"
+definition = "Paquet d'identification Opus (RFC 7845) : version, canaux, pré-saut, fréquence d'origine, gain nul, famille 0."
+
+[codes.OGG-08]
+titre = "Étiquettes OpusTags"
+definition = "Paquet de commentaires Opus : nom de l'encodeur, ARTIST et TITLE."
+
+[codes.OGG-09]
+titre = "Encodeur Opus"
+definition = "Rééchantillonne à 48 kHz si besoin (FFT), encode par trames de 20 ms, numérote les positions d'échantillons ; à chaque titre, ferme le flux sur la trame suivante et en ouvre un nouveau avec ses en-têtes."
+
+[codes.HTM-67]
+titre = "Format d'une sortie"
+definition = "Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie."
+
+[codes.UI-217]
+titre = "Débits du format"
+definition = "Propose les débits du format choisi en gardant le plus proche de l'ancien ; Opus et Vorbis grisés hors Icecast."

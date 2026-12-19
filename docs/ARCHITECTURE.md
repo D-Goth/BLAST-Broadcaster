@@ -176,18 +176,30 @@ le contrôleur y charge le titre suivant (file À suivre, sinon playlist). Si le
 
 ```
  thread audio ──(tampon circulaire rtrb, 2 s)──▶ contrôleur ──Arc<[f32]>──▶ Caster
-                                                                          ├─ sortie 1 : encodeur LAME → TCP (Icecast PUT)
+                                                                          ├─ sortie 1 : encodeur LAME, Opus ou Vorbis → TCP (Icecast PUT)
                                                                           └─ sortie 2 : encodeur LAME → TCP (Shoutcast)
 ```
 
 | Fichier | Rôle |
 |---|---|
-| `blast-cast/src/encoder.rs` | Encodage MP3 (LAME), stéréo ou mono, 32 à 320 kb/s |
+| `blast-cast/src/encoder.rs` | Encodage MP3 (LAME), stéréo ou mono, 32 à 320 kb/s ; choix de l'encodeur d'une sortie |
+| `blast-cast/src/ogg_enc.rs` | Opus (libopus, 48 kHz, trames de 20 ms) et Ogg Vorbis (libvorbis aoTuV, débit moyen) dans un conteneur Ogg |
 | `blast-cast/src/protocol.rs` | Connexion source Icecast (`PUT` + `Expect: 100-continue`), Shoutcast v1 (mot de passe sur port+1), Shoutcast v2 (`motdepasse:#SID`), mise à jour du titre (`/admin/metadata`, `/admin.cgi`), test de connexion |
 | `blast-cast/src/caster.rs` | Un thread par sortie : connexion, encodage, envoi, reconnexion toutes les 5 s, arrêt définitif sur mot de passe refusé |
 | `blast-aura/src/lib.rs` | Test de connexion obs-websocket v5 (Hello, authentification SHA-256, GetVersion) |
 | `app/src-tauri/src/config.rs` | Réglages en TOML (sans aucun mot de passe) |
 | `app/src-tauri/src/secrets.rs` | Mots de passe dans le trousseau système (`keyring`), repli en mémoire si indisponible |
+
+**Titres en Opus et Vorbis** : Icecast ne met pas à jour le titre d'un flux Ogg par la requête de métadonnées
+(réservée au MP3). Le titre voyage donc dans le flux : à chaque changement, l'encodeur ferme le flux Ogg en cours
+et en ouvre un nouveau (nouveau numéro de série, nouvelles étiquettes ARTIST et TITLE) : ce sont des flux chaînés,
+que lisent VLC, les navigateurs et la plupart des lecteurs. Icecast 2.4 affiche le titre d'un flux Vorbis dans ses
+pages d'état, mais pas encore celui d'un flux Opus (les auditeurs le reçoivent quand même). Opus n'encode qu'à 48 kHz :
+le son antenne est rééchantillonné par FFT si la carte tourne à 44,1 kHz.
+
+libopus est compilé par CMake depuis les sources fournies avec `audiopus_sys`. Leur `CMakeLists.txt` demande une
+version de CMake trop ancienne pour CMake 4 : `.cargo/config.toml` fixe `CMAKE_POLICY_VERSION_MINIMUM=3.5` pour que
+la compilation passe avec toutes les versions.
 
 Le thread audio ne fait qu'écrire dans le tampon circulaire, sans verrou ni allocation. Si une sortie
 est lente, ses blocs en attente sont abandonnés (128 blocs, environ 1,5 s) : elle ne peut jamais bloquer
@@ -423,6 +435,9 @@ Le gain de la chaîne antenne est calculé sur le mélange antenne et appliqué 
 | WebSocket (OBS, chat) | `tokio-tungstenite` | MIT |
 | Files temps réel | `crossbeam-channel`, `rtrb` | MIT / Apache-2.0 |
 | Encodage MP3 | `mp3lame-encoder` (LAME compilé avec le projet) | LGPL (LAME), MIT |
+| Encodage Opus | `opus` (libopus compilé avec le projet) | MIT / Apache-2.0, BSD-3 (libopus) |
+| Encodage Vorbis | `vorbis_rs` (libvorbis aoTuV compilé avec le projet) | BSD-3 |
+| Conteneur Ogg, rééchantillonnage | `ogg`, `rubato` | BSD-3, MIT |
 | Trousseau | `keyring` | MIT / Apache-2.0 |
 | icecast.xml | `xmltree`, `xml-rs` | MIT |
 | Mots de passe aléatoires | `getrandom` | MIT / Apache-2.0 |
