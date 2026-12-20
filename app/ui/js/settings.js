@@ -165,6 +165,7 @@ function applySettings(view, keepSelection = true) {
     history_days: view.automation.history_days,
     memory_size: view.automation.memory_size,
   });
+  fillDatabase(view);
   const vt = view.voicetrack || {};
   fillForm($("#voicetrack-form"), { lead_s: vt.lead_s ?? 3, next_s: vt.next_s ?? 2, dir: vt.dir || "" });
   fillForm($("#categories-form"), {
@@ -189,6 +190,58 @@ export async function saveForm(resultId, run) {
     setResult(resultId, "ok", "Enregistré.");
   } catch (err) {
     setResult(resultId, "err", String(err));
+  }
+}
+
+// [UI-234]
+function setBackend(backend) {
+  const form = $("#database-form");
+  form.dataset.backend = backend;
+  $$("#db-backend [data-backend]").forEach((b) => b.classList.toggle("active", b.dataset.backend === backend));
+}
+
+function dbArgs() {
+  const form = $("#database-form");
+  const v = formValues(form);
+  return {
+    database: {
+      backend: form.dataset.backend,
+      host: v.host.trim(),
+      port: Number(v.port) || 3306,
+      database: v.database.trim(),
+      user: v.user.trim(),
+      tls: v.tls,
+      accept_invalid_certs: v.accept_invalid_certs,
+    },
+    password: v.password || null,
+  };
+}
+
+function fillDatabase(view) {
+  const d = view.database || {};
+  fillForm($("#database-form"), {
+    host: d.host || "",
+    port: d.port || 3306,
+    database: d.database || "blast",
+    user: d.user || "blast",
+    password: "",
+    tls: d.tls !== false,
+    accept_invalid_certs: !!d.accept_invalid_certs,
+  });
+  $("#database-form").elements.password.placeholder = view.database_has_password ? "Enregistré (laisser vide pour le garder)" : "";
+  setBackend(d.backend || "sqlite");
+  const lib = view.library;
+  const st = $("#db-status");
+  st.classList.remove("ok", "err");
+  if (!lib) {
+    st.textContent = "";
+  } else if (d.backend === "mysql") {
+    st.classList.add(lib.shared ? "ok" : "err");
+    st.textContent = lib.shared
+      ? `En service : ${lib.backend} — ${lib.tracks} titres, ${lib.plays} diffusions.`
+      : `${lib.backend}. BLAST continue avec l'historique local et réessaie chaque minute.`;
+  } else {
+    st.textContent = `En service : ${lib.backend} — ${lib.tracks} titres, ${lib.plays} diffusions.`;
   }
 }
 
@@ -359,6 +412,35 @@ export function init() {
   $("#automation-form").addEventListener("submit", (e) => {
     e.preventDefault();
     saveForm("#automation-result", () => invoke("save_automation", { automation: automationValues() }));
+  });
+  // [UI-235]
+  $$("#db-backend [data-backend]").forEach((b) =>
+    b.addEventListener("click", () => setBackend(b.dataset.backend)),
+  );
+  $("#db-test").addEventListener("click", () => {
+    testForm("#db-test-result", "Connexion…", () => invoke("test_database", dbArgs()));
+  });
+  $("#db-copy").addEventListener("click", () => {
+    testForm("#db-copy-result", "Copie en cours…", () => invoke("copy_to_mysql", dbArgs()));
+  });
+  $("#db-script-btn").addEventListener("click", async () => {
+    const pre = $("#db-script");
+    if (!pre.hidden) {
+      pre.hidden = true;
+      return;
+    }
+    pre.textContent = await invoke("database_script");
+    pre.hidden = false;
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      toast("info", "Script copié : remplace CHANGE_MOI par un vrai mot de passe avant de le lancer.");
+    } catch {
+      toast("info", "Remplace CHANGE_MOI par un vrai mot de passe avant de lancer le script.");
+    }
+  });
+  $("#database-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveForm("#database-result", () => invoke("save_database", dbArgs()));
   });
   // [UI-230]
   $("#voicetrack-form").addEventListener("submit", (e) => {

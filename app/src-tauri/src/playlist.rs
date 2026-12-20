@@ -312,6 +312,9 @@ fn folder_matches(folder: &str, keywords: &[String]) -> bool {
 
 // [PL-09]
 pub fn classify(path: &Path, cats: &CategorySettings) -> Kind {
+    if let Some(k) = cats.overrides.get(path.to_string_lossy().as_ref()) {
+        return *k;
+    }
     let folders: Vec<String> = path
         .parent()
         .into_iter()
@@ -609,6 +612,7 @@ mod tests {
         let custom = CategorySettings {
             jingle_keywords: vec!["Habillage".into()],
             pub_keywords: vec![],
+            ..Default::default()
         };
         assert_eq!(
             classify(Path::new("/r/habillage/a.mp3"), &custom),

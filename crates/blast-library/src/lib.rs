@@ -1,17 +1,31 @@
 mod cache;
+mod failover;
 mod history;
+mod mysql_store;
 mod rotation;
 mod sqlite;
 
 use serde::{Deserialize, Serialize};
 
 pub use cache::HistoryCache;
+pub use failover::{copy_store, FailoverStore, LOCAL_ID_BASE};
 pub use history::History;
+pub use mysql_store::{MysqlConfig, MysqlStore, MYSQL_SCRIPT};
 pub use rotation::{
     default_clock, path_key, pick_weighted, scheduled, weight, CategoryRule, Clock, PlaylistSets,
     Program, Rotation, RotationCategory, Scheduled, SCHEDULE_SLOTS,
 };
 pub use sqlite::SqliteStore;
+
+// [LIB-66]
+pub fn path_hash(path: &str) -> i64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in path.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h as i64
+}
 
 // [LIB-21]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -189,6 +203,21 @@ pub trait HistoryStore: PlayLookup + Send {
     fn stats(&self) -> Result<LibraryStats, StoreError>;
     fn tracks(&self) -> Result<Vec<LibraryTrack>, StoreError>;
     fn track_mtimes(&self) -> Result<std::collections::HashMap<String, i64>, StoreError>;
+    fn set_kind(
+        &mut self,
+        path: &str,
+        kind: Option<Kind>,
+        effective: Kind,
+        now: i64,
+    ) -> Result<(), StoreError>;
+    fn kind_overrides(&self) -> Result<std::collections::HashMap<String, Kind>, StoreError>;
+    fn import_plays(&mut self, rows: &[HistoryRow]) -> Result<usize, StoreError>;
+    fn shared(&self) -> bool {
+        false
+    }
+    fn poll(&mut self, _now: i64) -> Option<String> {
+        None
+    }
 }
 
 // [LIB-26]

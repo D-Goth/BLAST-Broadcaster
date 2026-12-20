@@ -68,6 +68,7 @@ impl Controller {
         let cats = CategorySettings {
             jingle_keywords: Vec::new(),
             pub_keywords: Vec::new(),
+            ..Default::default()
         };
         let rate = self.sample_rate;
         let tx = self.work_tx.clone();

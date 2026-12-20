@@ -23,6 +23,7 @@ pub struct App {
     pub config_path: PathBuf,
     pub db_path: PathBuf,
     pub secrets: Arc<Secrets>,
+    pub lib_info: crate::database::SharedLibInfo,
     pub ice: crate::icecast::IceManager,
 }
 
@@ -49,7 +50,9 @@ pub struct SettingsView {
     jingles: JingleSettings,
     library_dirs: Vec<PathBuf>,
     rotation: blast_library::Rotation,
-    library: Option<blast_library::LibraryStats>,
+    library: Option<crate::database::LibInfo>,
+    database: crate::config::DatabaseSettings,
+    database_has_password: bool,
     db_path: String,
     voice: VoiceSettings,
     soundboard: SoundboardSettings,
@@ -104,9 +107,9 @@ impl App {
             jingles: cfg.jingles,
             library_dirs: cfg.library.dirs,
             rotation: cfg.rotation,
-            library: blast_library::SqliteStore::open(&self.db_path)
-                .ok()
-                .and_then(|l| l.stats().ok()),
+            library: self.lib_info.lock().ok().map(|i| i.clone()),
+            database: cfg.database.clone(),
+            database_has_password: self.secrets.has(crate::secrets::DB_KEY),
             db_path: self.db_path.display().to_string(),
             voice: cfg.voice,
             soundboard: cfg.soundboard,
@@ -542,6 +545,7 @@ pub fn save_categories(
     let categories = CategorySettings {
         jingle_keywords: clean(categories.jingle_keywords),
         pub_keywords: clean(categories.pub_keywords),
+        ..Default::default()
     };
     state.commit(move |cfg| cfg.categories = categories)?;
     Ok(state.view(None))
@@ -582,10 +586,19 @@ pub fn export_history(
         None | Some("") | Some("all") => None,
         Some(k) => Some(Kind::parse(k).ok_or_else(|| format!("Catégorie inconnue : {k}"))?),
     };
-    let lib = blast_library::SqliteStore::open(&state.db_path).map_err(|e| e.to_string())?;
-    let rows = lib
-        .history_between(from.unwrap_or(0), to.unwrap_or(i64::MAX), kind, u32::MAX)
+    let (reply, rx) = crossbeam_channel::bounded(1);
+    state
+        .tx
+        .send(UiCommand::HistoryRows {
+            from: from.unwrap_or(0),
+            to: to.unwrap_or(i64::MAX),
+            kind,
+            reply,
+        })
         .map_err(|e| e.to_string())?;
+    let rows = rx
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .map_err(|_| "La base n'a pas répondu à temps.".to_string())??;
     let csv = blast_library::history_csv(&rows, |t| {
         chrono::DateTime::from_timestamp(t, 0)
             .map(|d| {
@@ -967,10 +980,14 @@ pub async fn rotation_counts(
     state: tauri::State<'_, App>,
     rules: Vec<blast_library::CategoryRule>,
 ) -> Result<Vec<[usize; 2]>, String> {
-    let db = state.db_path.clone();
+    let (reply, rx) = crossbeam_channel::bounded(1);
+    state
+        .tx
+        .send(UiCommand::RotationTracks { reply })
+        .map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let tracks = blast_library::SqliteStore::open(&db)
-            .and_then(|l| l.tracks())
+        let tracks = rx
+            .recv_timeout(std::time::Duration::from_secs(10))
             .map_err(|e| e.to_string())?;
         let lists: blast_library::PlaylistSets = rules
             .iter()
@@ -1010,6 +1027,91 @@ pub fn save_antenna(
     antenna.sanitize()?;
     state.commit(move |cfg| cfg.antenna = antenna)?;
     Ok(state.view(None))
+}
+
+// [APP-63]
+#[tauri::command]
+pub fn save_database(
+    state: tauri::State<'_, App>,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<SettingsView, String> {
+    let mut database = database;
+    database.validate()?;
+    let warning = state.store_password(crate::secrets::DB_KEY, password);
+    state.commit(move |cfg| cfg.database = database)?;
+    Ok(state.view(warning))
+}
+
+// [APP-64]
+fn mysql_config(
+    state: &App,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<blast_library::MysqlConfig, String> {
+    let mut database = database;
+    database.backend = crate::config::DbBackend::Mysql;
+    database.validate()?;
+    let password = password
+        .filter(|p| !p.is_empty())
+        .or_else(|| state.secrets.get(crate::secrets::DB_KEY))
+        .unwrap_or_default();
+    Ok(database.mysql(password))
+}
+
+// [APP-65]
+#[tauri::command]
+pub async fn test_database(
+    state: tauri::State<'_, App>,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<String, String> {
+    let cfg = mysql_config(&state, database, password)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = blast_library::MysqlStore::connect(&cfg, std::time::Duration::from_secs(5))
+            .map_err(|e| e.to_string())?;
+        let stats = store.stats().map_err(|e| e.to_string())?;
+        Ok(format!(
+            "Connecté : {}, tables prêtes ({} titres, {} diffusions).",
+            store.server_version(),
+            stats.tracks,
+            stats.plays
+        ))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// [APP-66]
+#[tauri::command]
+pub async fn copy_to_mysql(
+    state: tauri::State<'_, App>,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<String, String> {
+    let cfg = mysql_config(&state, database, password)?;
+    let db_path = state.db_path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let local = blast_library::SqliteStore::open(&db_path).map_err(|e| e.to_string())?;
+        let mut remote =
+            blast_library::MysqlStore::connect(&cfg, std::time::Duration::from_secs(5))
+                .map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp();
+        blast_library::copy_store(&local, &mut remote, now).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let _ = state.tx.send(UiCommand::LibraryReload);
+    Ok(format!(
+        "Copie terminée : {} titres envoyés, {} diffusions ajoutées (celles déjà présentes sont ignorées).",
+        result.0, result.1
+    ))
+}
+
+// [APP-67]
+#[tauri::command]
+pub fn database_script() -> &'static str {
+    blast_library::MYSQL_SCRIPT
 }
 
 // [APP-62]

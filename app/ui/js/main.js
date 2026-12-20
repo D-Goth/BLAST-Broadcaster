@@ -21,6 +21,7 @@ import * as queue from "./queue.js";
 import * as selectmenu from "./selectmenu.js";
 import * as antenna from "./antenna.js";
 import * as midi from "./midi.js";
+import * as kindmenu from "./kindmenu.js";
 
 // [UI-15]
 function tickClock() {
@@ -59,7 +60,7 @@ async function subscribe() {
 
 // [UI-17]
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi, kindmenu]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");

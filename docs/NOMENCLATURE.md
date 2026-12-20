@@ -35,13 +35,13 @@ ne pas le modifier à la main.
 | [`OGG`](#ogg) | Encodage Opus et Ogg Vorbis, titres dans le flux (blast-cast) | 9 |
 | [`RDS`](#rds) | Codeur RDS : RadioText et nom de station par TCP ou port série, texte simple ou UECP (blast-cast) | 21 |
 | [`AURA`](#aura) | Pilotage d'OBS par obs-websocket (blast-aura) | 24 |
-| [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 63 |
+| [`LIB`](#lib) | Bibliothèque SQLite, historique et règles de séparation (blast-library) | 92 |
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 62 |
-| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 41 |
-| [`SEC`](#sec) | Mots de passe dans le trousseau du système | 9 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 67 |
+| [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 44 |
+| [`SEC`](#sec) | Mots de passe dans le trousseau du système | 10 |
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 32 |
 | [`JRN`](#jrn) | Journal de diagnostic (blast.log) | 8 |
 | [`UPD`](#upd) | Vérification et installation des mises à jour | 11 |
@@ -50,9 +50,11 @@ ne pas le modifier à la main.
 | [`THM`](#thm) | Thèmes de couleurs | 3 |
 | [`CTL`](#ctl) | Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque | 201 |
 | [`VTR`](#vtr) | Voice tracking et départ à l'heure pile (contrôleur) | 25 |
-| [`UI`](#ui) | Interface : modules JavaScript | 229 |
-| [`STY`](#sty) | Interface : feuille de style | 35 |
-| [`HTM`](#htm) | Interface : structure de la page | 75 |
+| [`DBS`](#dbs) | Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur) | 12 |
+| [`SQL`](#sql) | Script SQL de création de la base MariaDB / MySQL | 3 |
+| [`UI`](#ui) | Interface : modules JavaScript | 234 |
+| [`STY`](#sty) | Interface : feuille de style | 36 |
+| [`HTM`](#htm) | Interface : structure de la page | 77 |
 
 ## CORE
 
@@ -4580,7 +4582,7 @@ Numéro de version de la base (2 : type des passages et des titres), enregistré
 `crates/blast-library/src/sqlite.rs` ligne 10
 
 ```rust
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 ```
 
 ### [LIB-02] Schéma SQLite
@@ -4601,7 +4603,7 @@ CREATE TABLE IF NOT EXISTS meta (
 
 Chemin, titre, artiste, album, genre, année, durée et type enregistrés.
 
-`crates/blast-library/src/lib.rs` ligne 58
+`crates/blast-library/src/lib.rs` ligne 72
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -4623,7 +4625,7 @@ pub struct TrackMeta {
 
 Activation et délais minimaux entre deux passages d'un même artiste ou d'un même titre.
 
-`crates/blast-library/src/lib.rs` ligne 100
+`crates/blast-library/src/lib.rs` ligne 114
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -4639,7 +4641,7 @@ pub struct SeparationRules {
 
 Artiste ou titre passé trop récemment, avec le délai restant ; décrite en français pour la playlist.
 
-`crates/blast-library/src/lib.rs` ligne 119
+`crates/blast-library/src/lib.rs` ligne 133
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -4654,7 +4656,7 @@ pub enum Violation {
 
 Un passage : début, type, titre, artiste, durée diffusée, diffusion en direct et auditeurs.
 
-`crates/blast-library/src/lib.rs` ligne 140
+`crates/blast-library/src/lib.rs` ligne 154
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -4675,7 +4677,7 @@ pub struct HistoryRow {
 
 Nombre de titres connus et de passages enregistrés.
 
-`crates/blast-library/src/lib.rs` ligne 154
+`crates/blast-library/src/lib.rs` ligne 168
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -4722,7 +4724,7 @@ pub fn open(path: &Path) -> Result<Self, StoreError> {
 
 Ajoute ou met à jour les titres scannés.
 
-`crates/blast-library/src/sqlite.rs` ligne 184
+`crates/blast-library/src/sqlite.rs` ligne 185
 
 ```rust
 fn upsert_tracks(&mut self, tracks: &[TrackMeta], now: i64) -> Result<usize, StoreError> {
@@ -4744,7 +4746,7 @@ fn upsert_tracks(&mut self, tracks: &[TrackMeta], now: i64) -> Result<usize, Sto
 
 Inscrit un passage dans historique_diffusion et renvoie son identifiant.
 
-`crates/blast-library/src/sqlite.rs` ligne 220
+`crates/blast-library/src/sqlite.rs` ligne 221
 
 ```rust
 fn record_play(&mut self, p: &NewPlay) -> Result<i64, StoreError> {
@@ -4766,7 +4768,7 @@ fn record_play(&mut self, p: &NewPlay) -> Result<i64, StoreError> {
 
 Enregistre la durée réellement écoutée.
 
-`crates/blast-library/src/sqlite.rs` ligne 259
+`crates/blast-library/src/sqlite.rs` ligne 260
 
 ```rust
 fn finish_play(&mut self, id: i64, duration_played: f64) -> Result<(), StoreError> {
@@ -4784,7 +4786,7 @@ fn finish_play(&mut self, id: i64, duration_played: f64) -> Result<(), StoreErro
 
 Dernier passage d'un titre ou d'un artiste depuis une date, morceaux seulement, par requêtes indexées.
 
-`crates/blast-library/src/sqlite.rs` ligne 147
+`crates/blast-library/src/sqlite.rs` ligne 148
 
 ```rust
 impl PlayLookup for SqliteStore {
@@ -4810,7 +4812,7 @@ Renvoyait les derniers passages ; remplacé par les tampons mémoire [LIB-36].
 
 Renvoie les passages entre deux instants, éventuellement d'une seule catégorie.
 
-`crates/blast-library/src/sqlite.rs` ligne 270
+`crates/blast-library/src/sqlite.rs` ligne 271
 
 ```rust
 fn history_between(
@@ -4832,7 +4834,7 @@ fn history_between(
 
 Supprime les passages plus anciens qu'une date.
 
-`crates/blast-library/src/sqlite.rs` ligne 293
+`crates/blast-library/src/sqlite.rs` ligne 294
 
 ```rust
 fn purge_older_than(&mut self, cutoff: i64) -> Result<usize, StoreError> {
@@ -4849,7 +4851,7 @@ fn purge_older_than(&mut self, cutoff: i64) -> Result<usize, StoreError> {
 
 Vide tout l'historique.
 
-`crates/blast-library/src/sqlite.rs` ligne 303
+`crates/blast-library/src/sqlite.rs` ligne 304
 
 ```rust
 fn clear_history(&mut self) -> Result<usize, StoreError> {
@@ -4863,7 +4865,7 @@ fn clear_history(&mut self) -> Result<usize, StoreError> {
 
 Compte les titres et les passages.
 
-`crates/blast-library/src/sqlite.rs` ligne 351
+`crates/blast-library/src/sqlite.rs` ligne 436
 
 ```rust
 fn stats(&self) -> Result<LibraryStats, StoreError> {
@@ -4879,7 +4881,7 @@ fn stats(&self) -> Result<LibraryStats, StoreError> {
 
 Met un champ entre guillemets si nécessaire.
 
-`crates/blast-library/src/lib.rs` ligne 233
+`crates/blast-library/src/lib.rs` ligne 262
 
 ```rust
 fn csv_field(s: &str) -> String {
@@ -4895,7 +4897,7 @@ fn csv_field(s: &str) -> String {
 
 Produit l'historique au format CSV avec le type et des dates lisibles.
 
-`crates/blast-library/src/lib.rs` ligne 242
+`crates/blast-library/src/lib.rs` ligne 271
 
 ```rust
 pub fn history_csv(rows: &[HistoryRow], format_time: impl Fn(i64) -> String) -> String {
@@ -4917,7 +4919,7 @@ pub fn history_csv(rows: &[HistoryRow], format_time: impl Fn(i64) -> String) -> 
 
 Morceau, jingle ou pub ; morceau par défaut.
 
-`crates/blast-library/src/lib.rs` ligne 16
+`crates/blast-library/src/lib.rs` ligne 30
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -4934,7 +4936,7 @@ pub enum Kind {
 
 Erreur d'une base, quelle qu'elle soit, décrite en texte.
 
-`crates/blast-library/src/lib.rs` ligne 46
+`crates/blast-library/src/lib.rs` ligne 60
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -4945,7 +4947,7 @@ pub struct StoreError(pub String);
 
 Ce qu'on enregistre au début d'un passage : fichier, titre, artiste, type, heure, diffusion en direct et auditeurs.
 
-`crates/blast-library/src/lib.rs` ligne 88
+`crates/blast-library/src/lib.rs` ligne 102
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -4964,7 +4966,7 @@ pub struct NewPlay {
 
 Ce que les règles de séparation demandent à une source : dernier passage d'un titre, dernier passage d'un artiste.
 
-`crates/blast-library/src/lib.rs` ligne 161
+`crates/blast-library/src/lib.rs` ligne 175
 
 ```rust
 pub trait PlayLookup {
@@ -4984,7 +4986,7 @@ pub trait PlayLookup {
 
 Opérations attendues d'une base d'historique ; SQLite aujourd'hui, MariaDB ou MySQL pourront s'y brancher.
 
-`crates/blast-library/src/lib.rs` ligne 174
+`crates/blast-library/src/lib.rs` ligne 188
 
 ```rust
 pub trait HistoryStore: PlayLookup + Send {
@@ -5006,7 +5008,7 @@ pub trait HistoryStore: PlayLookup + Send {
 
 Vérifie titre puis artiste sur n'importe quelle source (tampons mémoire ou base).
 
-`crates/blast-library/src/lib.rs` ligne 194
+`crates/blast-library/src/lib.rs` ligne 223
 
 ```rust
 pub fn check_rules<L: PlayLookup + ?Sized>(
@@ -5052,8 +5054,8 @@ fn migrate(conn: &Connection) -> Result<(), rusqlite::Error> {
         ),
         ("tracks", "bpm", "REAL"),
         ("tracks", "mtime", "INTEGER"),
+        ("tracks", "kind_override", "TEXT"),
     ];
-    for (table, column, decl) in columns {
 …
 ```
 
@@ -5205,7 +5207,7 @@ pub fn new(store: Box<dyn HistoryStore>, capacity: usize) -> Result<Self, StoreE
 
 Écrit en base et dans les tampons ; si la base échoue, le passage reste en mémoire avec un identifiant provisoire.
 
-`crates/blast-library/src/history.rs` ligne 60
+`crates/blast-library/src/history.rs` ligne 91
 
 ```rust
 pub fn record(&mut self, play: NewPlay) -> (i64, Option<StoreError>) {
@@ -5227,7 +5229,7 @@ pub fn record(&mut self, play: NewPlay) -> (i64, Option<StoreError>) {
 
 En mémoire quand les tampons couvrent la fenêtre des règles, sinon en base (règles de plusieurs jours).
 
-`crates/blast-library/src/history.rs` ligne 92
+`crates/blast-library/src/history.rs` ligne 123
 
 ```rust
 pub fn check(
@@ -5238,7 +5240,7 @@ pub fn check(
     now: i64,
     rules: &SeparationRules,
 ) -> Result<Option<Violation>, StoreError> {
-    if self.cache.covers(Kind::Morceau, now - rules_window(rules)) {
+    if !self.store.shared() && self.cache.covers(Kind::Morceau, now - rules_window(rules)) {
         check_rules(&self.cache, path, title, artist, now, rules)
     } else {
         self.store_lookups.set(self.store_lookups.get() + 1);
@@ -5249,7 +5251,7 @@ pub fn check(
 
 Lit dans la base tout l'historique d'une période et d'une catégorie, sans limite.
 
-`crates/blast-library/src/history.rs` ligne 117
+`crates/blast-library/src/history.rs` ligne 148
 
 ```rust
 pub fn between(
@@ -5266,7 +5268,7 @@ pub fn between(
 
 Ce que les grilles savent d'un titre : tags, BPM, durée, type, nombre de passages et dernier passage.
 
-`crates/blast-library/src/lib.rs` ligne 73
+`crates/blast-library/src/lib.rs` ligne 87
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -5288,21 +5290,21 @@ pub struct LibraryTrack {
 
 Tous les titres connus de la base, pour les grilles.
 
-`crates/blast-library/src/sqlite.rs` ligne 310
+`crates/blast-library/src/sqlite.rs` ligne 311
 
 ```rust
 fn tracks(&self) -> Result<Vec<LibraryTrack>, StoreError> {
     let mut st = self
         .conn
         .prepare_cached(
-            "SELECT path, title, artist, genre, year, bpm, duration, kind, play_count, last_played
+            "SELECT path, title, artist, genre, year, bpm, duration, COALESCE(kind_override, kind),
+                    play_count, last_played
              FROM tracks ORDER BY path",
         )
         .map_err(err)?;
     let rows = st
         .query_map([], |r| {
             let kind: String = r.get(7)?;
-            Ok(LibraryTrack {
 …
 ```
 
@@ -5310,7 +5312,7 @@ fn tracks(&self) -> Result<Vec<LibraryTrack>, StoreError> {
 
 Date de modification enregistrée pour chaque fichier, pour ne relire que ce qui a changé.
 
-`crates/blast-library/src/sqlite.rs` ligne 339
+`crates/blast-library/src/sqlite.rs` ligne 341
 
 ```rust
 fn track_mtimes(&self) -> Result<std::collections::HashMap<String, i64>, StoreError> {
@@ -5680,6 +5682,536 @@ pub fn on_hour(&self) -> Option<&str> {
         Scheduled::Program(p) => (p.on_hour, &p.hour_jingle),
     };
     on.then_some(jingle.trim())
+}
+```
+
+### [LIB-66] Empreinte d'un chemin
+
+Hachage FNV-1a 64 bits d'un chemin de fichier : clé d'unicité des titres et des diffusions dans MariaDB, où un chemin TEXT ne peut pas être indexé en entier.
+
+`crates/blast-library/src/lib.rs` ligne 20
+
+```rust
+pub fn path_hash(path: &str) -> i64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in path.as_bytes() {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h as i64
+}
+```
+
+### [LIB-67] Correction du type (SQLite)
+
+Enregistre ou efface le type forcé d'un titre (créé s'il est inconnu) et met le type effectif sur ses diffusions passées.
+
+`crates/blast-library/src/sqlite.rs` ligne 353
+
+```rust
+fn set_kind(
+    &mut self,
+    path: &str,
+    kind: Option<Kind>,
+    effective: Kind,
+    now: i64,
+) -> Result<(), StoreError> {
+    let tx = self.conn.transaction().map_err(err)?;
+    tx.execute(
+        "INSERT INTO tracks(path, kind, kind_override, added_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(path) DO UPDATE SET kind_override = excluded.kind_override",
+        params![path, effective.as_str(), kind.map(Kind::as_str), now],
+…
+```
+
+### [LIB-68] Types forcés (SQLite)
+
+Rend les titres dont le type a été corrigé à la main, avec ce type.
+
+`crates/blast-library/src/sqlite.rs` ligne 376
+
+```rust
+fn kind_overrides(&self) -> Result<std::collections::HashMap<String, Kind>, StoreError> {
+    let mut st = self
+        .conn
+        .prepare_cached(
+            "SELECT path, kind_override FROM tracks WHERE kind_override IS NOT NULL",
+        )
+        .map_err(err)?;
+    let rows = st
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_err(err)?;
+    let mut out = std::collections::HashMap::new();
+    for r in rows {
+…
+```
+
+### [LIB-69] Import de diffusions (SQLite)
+
+Ajoute des diffusions venant d'une autre base en ignorant celles déjà présentes (même fichier, même heure de départ).
+
+`crates/blast-library/src/sqlite.rs` ligne 397
+
+```rust
+fn import_plays(&mut self, rows: &[HistoryRow]) -> Result<usize, StoreError> {
+    let tx = self.conn.transaction().map_err(err)?;
+    let mut added = 0;
+    {
+        let mut exists = tx
+            .prepare_cached(
+                "SELECT 1 FROM historique_diffusion WHERE path = ?1 AND started_at = ?2",
+            )
+            .map_err(err)?;
+        let mut insert = tx
+            .prepare_cached(
+                "INSERT INTO historique_diffusion(path, title, artist, kind, started_at, duration_played, on_air, listeners)
+…
+```
+
+### [LIB-70] Version du schéma MariaDB
+
+Numéro de version du schéma, écrit dans blast_meta.
+
+`crates/blast-library/src/mysql_store.rs` ligne 13
+
+```rust
+const SCHEMA_VERSION: &str = "1";
+```
+
+### [LIB-71] Tables MariaDB
+
+blast_meta, tracks et historique_diffusion en InnoDB utf8mb4 (comparaisons sans tenir compte de la casse), créées si elles manquent ; unicité par empreinte de chemin et par diffusion.
+
+`crates/blast-library/src/mysql_store.rs` ligne 16
+
+```rust
+const TABLES: [&str; 3] = [
+    "CREATE TABLE IF NOT EXISTS blast_meta (
+        k VARCHAR(64) NOT NULL PRIMARY KEY,
+        v VARCHAR(255) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    "CREATE TABLE IF NOT EXISTS tracks (
+        id            BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        path_hash     BIGINT NOT NULL,
+        path          TEXT NOT NULL,
+        title         VARCHAR(500) NOT NULL DEFAULT '',
+        artist        VARCHAR(500) NOT NULL DEFAULT '',
+        album         VARCHAR(500) NOT NULL DEFAULT '',
+…
+```
+
+### [LIB-72] Script de création
+
+Script SQL livré avec BLAST pour créer la base et l'utilisateur, affiché et copié depuis les réglages.
+
+`crates/blast-library/src/mysql_store.rs` ligne 60
+
+```rust
+pub const MYSQL_SCRIPT: &str = include_str!("../sql/mariadb.sql");
+```
+
+### [LIB-73] Paramètres de connexion MariaDB
+
+Serveur, port, base, utilisateur, mot de passe, TLS et acceptation d'un certificat auto-signé.
+
+`crates/blast-library/src/mysql_store.rs` ligne 63
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MysqlConfig {
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub user: String,
+    pub password: String,
+    pub tls: bool,
+    pub accept_invalid_certs: bool,
+}
+```
+
+### [LIB-74] Magasin MariaDB / MySQL
+
+Connexion unique sous RefCell (le magasin n'est utilisé que par le contrôleur), libellé, version du serveur et drapeau de connexion rompue.
+
+`crates/blast-library/src/mysql_store.rs` ligne 84
+
+```rust
+pub struct MysqlStore {
+    conn: RefCell<Conn>,
+    label: String,
+    version: String,
+    broken: Cell<bool>,
+}
+```
+
+### [LIB-75] Coupe d'un texte
+
+Tronque un texte au nombre de caractères de sa colonne pour ne pas être refusé en mode strict.
+
+`crates/blast-library/src/mysql_store.rs` ligne 92
+
+```rust
+fn cut(s: &str, max: usize) -> String {
+    s.chars().take(max).collect()
+}
+```
+
+### [LIB-76] Connexion MariaDB
+
+Ouvre la connexion TCP (délais de connexion, lecture et écriture bornés, TLS rustls en option), crée les tables manquantes et lit la version du serveur.
+
+`crates/blast-library/src/mysql_store.rs` ligne 98
+
+```rust
+pub fn connect(cfg: &MysqlConfig, timeout: Duration) -> Result<Self, StoreError> {
+    let mut opts = OptsBuilder::new()
+        .ip_or_hostname(Some(cfg.host.trim()))
+        .tcp_port(cfg.port)
+        .user(Some(cfg.user.trim()))
+        .pass(Some(cfg.password.as_str()))
+        .db_name(Some(cfg.database.trim()))
+        .prefer_socket(false)
+        .tcp_connect_timeout(Some(timeout))
+        .read_timeout(Some(Duration::from_secs(5)))
+        .write_timeout(Some(Duration::from_secs(5)));
+    if cfg.tls {
+…
+```
+
+### [LIB-77] Message d'erreur MariaDB
+
+Traduit les erreurs courantes (accès refusé, base absente, droits insuffisants, TLS) en message compréhensible.
+
+`crates/blast-library/src/mysql_store.rs` ligne 170
+
+```rust
+fn describe(e: mysql::Error) -> StoreError {
+    let text = match &e {
+        mysql::Error::MySqlError(m) if m.code == 1045 => {
+            "accès refusé : vérifie l'utilisateur et le mot de passe".to_string()
+        }
+        mysql::Error::MySqlError(m) if m.code == 1049 => {
+            "la base n'existe pas : lance d'abord le script SQL de création".to_string()
+        }
+        mysql::Error::MySqlError(m) if m.code == 1142 || m.code == 1044 => format!(
+            "droits insuffisants pour cet utilisateur ({}) : voir le script SQL de création",
+            m.message
+        ),
+…
+```
+
+### [LIB-78] Règles de séparation (MariaDB)
+
+Dernière diffusion du titre (par empreinte de chemin, ou titre et artiste) et de l'artiste depuis une date, sur toute la base, donc tous postes confondus.
+
+`crates/blast-library/src/mysql_store.rs` ligne 217
+
+```rust
+impl PlayLookup for MysqlStore {
+    fn last_title_play(
+        &self,
+        path: &str,
+        title: &str,
+        artist: &str,
+        since: i64,
+    ) -> Result<Option<i64>, StoreError> {
+        self.with(|c| {
+            c.exec_first::<Option<i64>, _, _>(
+                "SELECT MAX(started_at) FROM historique_diffusion
+                 WHERE started_at >= :since AND kind = 'morceau'
+…
+```
+
+### [LIB-79] Mise à jour des titres (MariaDB)
+
+Insère ou met à jour les titres scannés par lot, dans une transaction, sans toucher au type forcé.
+
+`crates/blast-library/src/mysql_store.rs` ligne 258
+
+```rust
+fn upsert_tracks(&mut self, tracks: &[TrackMeta], now: i64) -> Result<usize, StoreError> {
+    self.with(|c| {
+        let mut tx = c.start_transaction(TxOpts::default())?;
+        tx.exec_batch(
+            "INSERT INTO tracks(path_hash, path, title, artist, album, genre, year, duration, kind, bpm, mtime, added_at)
+             VALUES (:h, :path, :title, :artist, :album, :genre, :year, :duration, :kind, :bpm, :mtime, :now)
+             ON DUPLICATE KEY UPDATE
+                path = VALUES(path), title = VALUES(title), artist = VALUES(artist), album = VALUES(album),
+                genre = VALUES(genre), year = VALUES(year), duration = VALUES(duration), kind = VALUES(kind),
+                bpm = COALESCE(VALUES(bpm), bpm), mtime = COALESCE(VALUES(mtime), mtime)",
+            tracks.iter().map(|t| {
+                params! {
+…
+```
+
+### [LIB-80] Diffusion (MariaDB)
+
+Enregistre une diffusion ; si un autre poste l'a déjà enregistrée à la même seconde, reprend sa ligne sans compter deux passages.
+
+`crates/blast-library/src/mysql_store.rs` ligne 291
+
+```rust
+fn record_play(&mut self, p: &NewPlay) -> Result<i64, StoreError> {
+    let h = path_hash(&p.path);
+    self.with(|c| {
+        c.exec_drop(
+            "INSERT INTO historique_diffusion(path_hash, path, title, artist, kind, started_at, on_air, listeners)
+             VALUES (:h, :path, :title, :artist, :kind, :at, :on_air, :listeners)
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)",
+            params! {
+                "h" => h,
+                "path" => &p.path,
+                "title" => cut(&p.title, 500),
+                "artist" => cut(&p.artist, 500),
+…
+```
+
+### [LIB-81] Correction du type (MariaDB)
+
+Même rôle que LIB-67 sur MariaDB, partagé entre les postes.
+
+`crates/blast-library/src/mysql_store.rs` ligne 422
+
+```rust
+fn set_kind(
+    &mut self,
+    path: &str,
+    kind: Option<Kind>,
+    effective: Kind,
+    now: i64,
+) -> Result<(), StoreError> {
+    let h = path_hash(path);
+    self.with(|c| {
+        let mut tx = c.start_transaction(TxOpts::default())?;
+        tx.exec_drop(
+            "INSERT INTO tracks(path_hash, path, kind, kind_override, added_at)
+…
+```
+
+### [LIB-82] Import de diffusions (MariaDB)
+
+INSERT IGNORE par paquets de 500, puis recalcul du nombre de passages et du dernier passage de chaque titre ; rend le nombre de diffusions ajoutées.
+
+`crates/blast-library/src/mysql_store.rs` ligne 461
+
+```rust
+fn import_plays(&mut self, rows: &[HistoryRow]) -> Result<usize, StoreError> {
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    self.with(|c| {
+        let before: Option<i64> = c.query_first("SELECT COUNT(*) FROM historique_diffusion")?;
+        let mut tx = c.start_transaction(TxOpts::default())?;
+        for chunk in rows.chunks(500) {
+            tx.exec_batch(
+                "INSERT IGNORE INTO historique_diffusion(path_hash, path, title, artist, kind, started_at, duration_played, on_air, listeners)
+                 VALUES (:h, :path, :title, :artist, :kind, :at, :d, :on_air, :listeners)",
+                chunk.iter().map(|r| {
+…
+```
+
+### [LIB-83] Identifiants locaux en panne
+
+Décalage ajouté aux identifiants des diffusions écrites en local pendant une panne, pour les distinguer de ceux de MariaDB.
+
+`crates/blast-library/src/failover.rs` ligne 10
+
+```rust
+pub const LOCAL_ID_BASE: i64 = 1 << 40;
+```
+
+### [LIB-84] Délai entre deux essais
+
+Une minute entre deux tentatives de reconnexion à MariaDB.
+
+`crates/blast-library/src/failover.rs` ligne 12
+
+```rust
+const RETRY: Duration = Duration::from_secs(60);
+```
+
+### [LIB-85] Délai de connexion
+
+Trois secondes au plus pour joindre MariaDB à l'ouverture et aux nouveaux essais.
+
+`crates/blast-library/src/failover.rs` ligne 14
+
+```rust
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+```
+
+### [LIB-86] Magasin avec bascule
+
+MariaDB quand il répond, sinon la base SQLite du poste ; garde l'heure de début de panne et le message à remonter.
+
+`crates/blast-library/src/failover.rs` ligne 17
+
+```rust
+pub struct FailoverStore {
+    cfg: MysqlConfig,
+    remote: RefCell<Option<MysqlStore>>,
+    local: RefCell<SqliteStore>,
+    down_since: Cell<Option<i64>>,
+    last_try: Cell<Instant>,
+    message: RefCell<Option<String>>,
+}
+```
+
+### [LIB-87] Ouverture avec bascule
+
+Tente la connexion à MariaDB ; en cas d'échec, démarre en local et note la panne.
+
+`crates/blast-library/src/failover.rs` ligne 28
+
+```rust
+pub fn open(cfg: MysqlConfig, local: SqliteStore, now: i64) -> Self {
+    let store = Self {
+        cfg,
+        remote: RefCell::new(None),
+        local: RefCell::new(local),
+        down_since: Cell::new(None),
+        last_try: Cell::new(Instant::now()),
+        message: RefCell::new(None),
+    };
+    match MysqlStore::connect(&store.cfg, CONNECT_TIMEOUT) {
+        Ok(r) => *store.remote.borrow_mut() = Some(r),
+        Err(e) => store.go_down(now, &e),
+…
+```
+
+### [LIB-88] Lecture avec bascule
+
+Lit dans MariaDB ; si la connexion est rompue pendant la lecture, passe en local et relit là.
+
+`crates/blast-library/src/failover.rs` ligne 66
+
+```rust
+fn read<R>(
+    &self,
+    remote: impl FnOnce(&MysqlStore) -> Result<R, StoreError>,
+    local: impl FnOnce(&SqliteStore) -> Result<R, StoreError>,
+) -> Result<R, StoreError> {
+    let failed = {
+        let guard = self.remote.borrow();
+        match guard.as_ref() {
+            Some(r) => match remote(r) {
+                Ok(v) => return Ok(v),
+                Err(e) if r.is_broken() => e,
+                Err(e) => return Err(e),
+…
+```
+
+### [LIB-89] Écriture avec bascule
+
+Écrit dans MariaDB ; si la connexion est rompue, passe en local et écrit là ; une erreur de requête ordinaire est remontée telle quelle.
+
+`crates/blast-library/src/failover.rs` ligne 87
+
+```rust
+fn write<R>(
+    &mut self,
+    remote: impl FnOnce(&mut MysqlStore) -> Result<R, StoreError>,
+    local: impl FnOnce(&mut SqliteStore) -> Result<R, StoreError>,
+) -> Result<R, StoreError> {
+    let failed = {
+        let mut guard = self.remote.borrow_mut();
+        match guard.as_mut() {
+            Some(r) => match remote(r) {
+                Ok(v) => return Ok(v),
+                Err(e) if r.is_broken() => e,
+                Err(e) => return Err(e),
+…
+```
+
+### [LIB-90] Surveillance de la connexion
+
+Remonte le message de panne, puis chaque minute retente MariaDB ; au retour, recopie les diffusions faites en local depuis le début de la panne.
+
+`crates/blast-library/src/failover.rs` ligne 148
+
+```rust
+fn poll(&mut self, _now: i64) -> Option<String> {
+    if let Some(m) = self.message.borrow_mut().take() {
+        return Some(m);
+    }
+    let since = self.down_since.get()?;
+    if self.last_try.get().elapsed() < RETRY {
+        return None;
+    }
+    self.last_try.set(Instant::now());
+    let mut remote = MysqlStore::connect(&self.cfg, CONNECT_TIMEOUT).ok()?;
+    let pending = self
+        .local
+…
+```
+
+### [LIB-91] Diffusion avec bascule
+
+Une diffusion écrite en local reçoit un identifiant décalé, pour que sa fin soit enregistrée au bon endroit.
+
+`crates/blast-library/src/failover.rs` ligne 178
+
+```rust
+fn record_play(&mut self, play: &NewPlay) -> Result<i64, StoreError> {
+    self.write(
+        |r| r.record_play(play),
+        |l| l.record_play(play).map(|id| id + LOCAL_ID_BASE),
+    )
+}
+```
+
+### [LIB-92] Copie d'une base vers une autre
+
+Copie les titres, les types forcés et toutes les diffusions, sans doublons ; rend le nombre de titres envoyés et de diffusions ajoutées.
+
+`crates/blast-library/src/failover.rs` ligne 250
+
+```rust
+pub fn copy_store(
+    from: &dyn HistoryStore,
+    to: &mut dyn HistoryStore,
+    now: i64,
+) -> Result<(usize, usize), StoreError> {
+    let tracks: Vec<TrackMeta> = from
+        .tracks()?
+        .into_iter()
+        .map(|t| TrackMeta {
+            path: t.path,
+            title: t.title,
+            artist: t.artist,
+…
+```
+
+### [LIB-93] Surveillance de l'historique
+
+Transmet les messages de la base et, avec une base partagée, recharge régulièrement les derniers passages pour voir ceux des autres postes.
+
+`crates/blast-library/src/history.rs` ligne 56
+
+```rust
+pub fn poll(&mut self, now: i64, refresh: bool) -> (Option<String>, bool) {
+    let message = self.store.poll(now);
+    let reload = message.is_some() || (refresh && self.store.shared());
+    (message, reload && self.reload().is_ok())
+}
+```
+
+### [LIB-94] Correction du type (historique)
+
+Enregistre la correction dans la base puis recharge les derniers passages affichés.
+
+`crates/blast-library/src/history.rs` ligne 67
+
+```rust
+pub fn set_kind(
+    &mut self,
+    path: &str,
+    kind: Option<Kind>,
+    effective: Kind,
+    now: i64,
+) -> Result<(), StoreError> {
+    self.store.set_kind(path, kind, effective, now)?;
+    self.reload()
 }
 ```
 
@@ -7415,7 +7947,7 @@ Démarrage de l'application et commandes Tauri
 
 Ouvre le journal, charge les réglages, lance le contrôleur et ajoute les fichiers passés en argument.
 
-`app/src-tauri/src/main.rs` ligne 21
+`app/src-tauri/src/main.rs` ligne 22
 
 ```rust
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -7437,7 +7969,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 Construit l'application Tauri, déclare les commandes et journalise un arrêt anormal.
 
-`app/src-tauri/src/main.rs` ligne 96
+`app/src-tauri/src/main.rs` ligne 100
 
 ```rust
 fn main() {
@@ -7468,6 +8000,7 @@ pub struct App {
     pub config_path: PathBuf,
     pub db_path: PathBuf,
     pub secrets: Arc<Secrets>,
+    pub lib_info: crate::database::SharedLibInfo,
     pub ice: crate::icecast::IceManager,
 }
 ```
@@ -7476,7 +8009,7 @@ pub struct App {
 
 Réglages d'une sortie et présence d'un mot de passe enregistré.
 
-`app/src-tauri/src/api.rs` ligne 29
+`app/src-tauri/src/api.rs` ligne 30
 
 ```rust
 #[derive(Serialize)]
@@ -7491,7 +8024,7 @@ pub struct OutputView {
 
 Tout ce qu'affiche la fenêtre Réglages : sorties, OBS, audio, voix, pads, automation et périphériques.
 
-`app/src-tauri/src/api.rs` ligne 37
+`app/src-tauri/src/api.rs` ligne 38
 
 ```rust
 #[derive(Serialize)]
@@ -7513,7 +8046,7 @@ pub struct SettingsView {
 
 Construit la vue des réglages, enregistre une modification puis la transmet au contrôleur, range un mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 72
+`app/src-tauri/src/api.rs` ligne 75
 
 ```rust
 impl App {
@@ -7535,7 +8068,7 @@ impl App {
 
 Transmet une commande de l'interface au contrôleur.
 
-`app/src-tauri/src/api.rs` ligne 152
+`app/src-tauri/src/api.rs` ligne 155
 
 ```rust
 #[tauri::command]
@@ -7548,7 +8081,7 @@ pub fn blast(state: tauri::State<'_, App>, cmd: UiCommand) -> Result<(), String>
 
 Liste les thèmes intégrés et ceux de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 158
+`app/src-tauri/src/api.rs` ligne 161
 
 ```rust
 #[tauri::command]
@@ -7562,7 +8095,7 @@ pub fn themes(app: tauri::AppHandle) -> Vec<serde_json::Value> {
 
 Crée et renvoie le dossier des thèmes de l'utilisateur.
 
-`app/src-tauri/src/api.rs` ligne 165
+`app/src-tauri/src/api.rs` ligne 168
 
 ```rust
 #[tauri::command]
@@ -7577,7 +8110,7 @@ pub fn themes_dir(app: tauri::AppHandle) -> Option<String> {
 
 Renvoie la vue des réglages.
 
-`app/src-tauri/src/api.rs` ligne 173
+`app/src-tauri/src/api.rs` ligne 176
 
 ```rust
 #[tauri::command]
@@ -7590,7 +8123,7 @@ pub fn get_settings(state: tauri::State<'_, App>) -> SettingsView {
 
 Valide et enregistre une sortie, range son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 179
+`app/src-tauri/src/api.rs` ligne 182
 
 ```rust
 #[tauri::command]
@@ -7612,7 +8145,7 @@ pub fn save_output(
 
 Supprime une sortie et son mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 205
+`app/src-tauri/src/api.rs` ligne 208
 
 ```rust
 #[tauri::command]
@@ -7627,7 +8160,7 @@ pub fn delete_output(state: tauri::State<'_, App>, id: String) -> Result<Setting
 
 Teste une sortie sans l'enregistrer.
 
-`app/src-tauri/src/api.rs` ligne 213
+`app/src-tauri/src/api.rs` ligne 216
 
 ```rust
 #[tauri::command]
@@ -7649,7 +8182,7 @@ pub async fn test_output(
 
 Enregistre les réglages OBS et leur mot de passe.
 
-`app/src-tauri/src/api.rs` ligne 232
+`app/src-tauri/src/api.rs` ligne 235
 
 ```rust
 #[tauri::command]
@@ -7671,7 +8204,7 @@ pub fn save_aura(
 
 Teste la connexion à OBS.
 
-`app/src-tauri/src/api.rs` ligne 335
+`app/src-tauri/src/api.rs` ligne 338
 
 ```rust
 #[tauri::command]
@@ -7693,7 +8226,7 @@ pub async fn test_aura(
 
 Enregistre la sortie audio, prise en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 366
+`app/src-tauri/src/api.rs` ligne 369
 
 ```rust
 #[tauri::command]
@@ -7715,7 +8248,7 @@ pub fn save_audio(
 
 Enregistre les réglages de Voice FX en conservant le choix du micro.
 
-`app/src-tauri/src/api.rs` ligne 404
+`app/src-tauri/src/api.rs` ligne 407
 
 ```rust
 #[tauri::command]
@@ -7737,7 +8270,7 @@ pub fn save_voice(state: tauri::State<'_, App>, voice: VoiceSettings) -> Result<
 
 Enregistre le micro et son activation, pris en compte au redémarrage.
 
-`app/src-tauri/src/api.rs` ligne 422
+`app/src-tauri/src/api.rs` ligne 425
 
 ```rust
 #[tauri::command]
@@ -7759,7 +8292,7 @@ pub fn save_input(
 
 Affecte un son à un pad.
 
-`app/src-tauri/src/api.rs` ligne 439
+`app/src-tauri/src/api.rs` ligne 442
 
 ```rust
 #[tauri::command]
@@ -7781,7 +8314,7 @@ pub fn save_pad(state: tauri::State<'_, App>, pad: PadConfig) -> Result<(), Stri
 
 Vide un pad.
 
-`app/src-tauri/src/api.rs` ligne 491
+`app/src-tauri/src/api.rs` ligne 494
 
 ```rust
 #[tauri::command]
@@ -7794,7 +8327,7 @@ pub fn clear_pad(state: tauri::State<'_, App>, index: u16) -> Result<(), String>
 
 Enregistre le volume de la Sound FX.
 
-`app/src-tauri/src/api.rs` ligne 497
+`app/src-tauri/src/api.rs` ligne 500
 
 ```rust
 #[tauri::command]
@@ -7807,7 +8340,7 @@ pub fn save_sfx_volume(state: tauri::State<'_, App>, volume_db: f32) -> Result<(
 
 Choisit le préréglage du traitement antenne.
 
-`app/src-tauri/src/api.rs` ligne 503
+`app/src-tauri/src/api.rs` ligne 506
 
 ```rust
 #[tauri::command]
@@ -7826,7 +8359,7 @@ pub fn save_master_preset(state: tauri::State<'_, App>, preset: String) -> Resul
 
 Enregistre les règles de séparation et la durée de conservation.
 
-`app/src-tauri/src/api.rs` ligne 515
+`app/src-tauri/src/api.rs` ligne 518
 
 ```rust
 #[tauri::command]
@@ -7848,7 +8381,7 @@ pub fn save_automation(
 
 Exporte en CSV l'historique complet de la base, filtré par catégorie et par période.
 
-`app/src-tauri/src/api.rs` ligne 572
+`app/src-tauri/src/api.rs` ligne 576
 
 ```rust
 #[tauri::command]
@@ -7870,7 +8403,7 @@ pub fn export_history(
 
 Version, dépôt, journal, dossier de réglages et préférences de mise à jour.
 
-`app/src-tauri/src/api.rs` ligne 606
+`app/src-tauri/src/api.rs` ligne 619
 
 ```rust
 #[derive(Serialize)]
@@ -7890,7 +8423,7 @@ pub struct AppInfo {
 
 Renvoie les informations de l'onglet À propos.
 
-`app/src-tauri/src/api.rs` ligne 619
+`app/src-tauri/src/api.rs` ligne 632
 
 ```rust
 #[tauri::command]
@@ -7912,7 +8445,7 @@ pub fn app_info(state: tauri::State<'_, App>) -> AppInfo {
 
 Interroge GitHub ; au démarrage, ne signale que les versions plus récentes et non ignorées.
 
-`app/src-tauri/src/api.rs` ligne 639
+`app/src-tauri/src/api.rs` ligne 652
 
 ```rust
 #[tauri::command]
@@ -7934,7 +8467,7 @@ pub async fn check_update(
 
 Enregistre la vérification au démarrage et la version ignorée.
 
-`app/src-tauri/src/api.rs` ligne 789
+`app/src-tauri/src/api.rs` ligne 802
 
 ```rust
 #[tauri::command]
@@ -7956,7 +8489,7 @@ pub fn save_updates(
 
 Ouvre dans le navigateur un lien du dépôt GitHub, et seulement celui-ci.
 
-`app/src-tauri/src/api.rs` ligne 806
+`app/src-tauri/src/api.rs` ligne 819
 
 ```rust
 #[tauri::command]
@@ -7973,7 +8506,7 @@ pub fn open_link(url: String) -> Result<(), String> {
 
 Ouvre le dossier du journal ou des réglages.
 
-`app/src-tauri/src/api.rs` ligne 816
+`app/src-tauri/src/api.rs` ligne 829
 
 ```rust
 #[tauri::command]
@@ -7993,7 +8526,7 @@ pub fn open_folder(state: tauri::State<'_, App>, which: String) -> Result<(), St
 
 Enregistre les mots-clés de dossier des jingles et des pubs ; la playlist est reclassée aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 530
+`app/src-tauri/src/api.rs` ligne 533
 
 ```rust
 #[tauri::command]
@@ -8015,7 +8548,7 @@ pub fn save_categories(
 
 Enregistre le dossier des jingles (vérifié) et leur volume.
 
-`app/src-tauri/src/api.rs` ligne 550
+`app/src-tauri/src/api.rs` ligne 554
 
 ```rust
 #[tauri::command]
@@ -8037,7 +8570,7 @@ pub fn save_jingles(
 
 JPEG, PNG, WebP et AVIF.
 
-`app/src-tauri/src/api.rs` ligne 829
+`app/src-tauri/src/api.rs` ligne 842
 
 ```rust
 const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
@@ -8047,7 +8580,7 @@ const IMAGE_EXTENSIONS: [&str; 5] = ["jpg", "jpeg", "png", "webp", "avif"];
 
 40 Mo.
 
-`app/src-tauri/src/api.rs` ligne 831
+`app/src-tauri/src/api.rs` ligne 844
 
 ```rust
 const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
@@ -8057,7 +8590,7 @@ const MAX_IMAGE_BYTES: u64 = 40 * 1024 * 1024;
 
 Réglages du verre dépoli et chemin de l'image de fond copiée.
 
-`app/src-tauri/src/api.rs` ligne 834
+`app/src-tauri/src/api.rs` ligne 847
 
 ```rust
 #[derive(Serialize)]
@@ -8071,7 +8604,7 @@ pub struct AppearanceView {
 
 Lit les réglages et vérifie que l'image de fond existe encore ; gère le dossier de BLAST où l'image est copiée et le ménage des anciennes images.
 
-`app/src-tauri/src/api.rs` ligne 849
+`app/src-tauri/src/api.rs` ligne 862
 
 ```rust
 fn appearance_view(&self) -> AppearanceView {
@@ -8093,7 +8626,7 @@ fn appearance_view(&self) -> AppearanceView {
 
 Renvoie l'apparence au démarrage de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 878
+`app/src-tauri/src/api.rs` ligne 891
 
 ```rust
 #[tauri::command]
@@ -8106,7 +8639,7 @@ pub fn get_appearance(state: tauri::State<'_, App>) -> AppearanceView {
 
 Enregistre activation, flou, opacité et assombrissement, bornés à des valeurs sûres.
 
-`app/src-tauri/src/api.rs` ligne 884
+`app/src-tauri/src/api.rs` ligne 897
 
 ```rust
 #[tauri::command]
@@ -8128,7 +8661,7 @@ pub fn save_appearance(
 
 Copie l'image choisie dans le dossier de BLAST sous un nom unique, active le verre et supprime l'image précédente.
 
-`app/src-tauri/src/api.rs` ligne 900
+`app/src-tauri/src/api.rs` ligne 913
 
 ```rust
 #[tauri::command]
@@ -8150,7 +8683,7 @@ pub fn set_background(
 
 Retire l'image de fond ; le verre s'affiche alors sur un dégradé du thème.
 
-`app/src-tauri/src/api.rs` ligne 928
+`app/src-tauri/src/api.rs` ligne 941
 
 ```rust
 #[tauri::command]
@@ -8165,7 +8698,7 @@ pub fn clear_background(state: tauri::State<'_, App>) -> Result<AppearanceView, 
 
 Enregistre les dossiers de la bibliothèque (vérifiés) ; le contrôleur les relit aussitôt.
 
-`app/src-tauri/src/api.rs` ligne 936
+`app/src-tauri/src/api.rs` ligne 949
 
 ```rust
 #[tauri::command]
@@ -8185,7 +8718,7 @@ pub fn save_library_dirs(
 
 Valide puis enregistre catégories, grilles, planning et grille hors planning.
 
-`app/src-tauri/src/api.rs` ligne 949
+`app/src-tauri/src/api.rs` ligne 962
 
 ```rust
 #[tauri::command]
@@ -8207,7 +8740,7 @@ pub fn save_rotation(
 
 Compte les titres de la bibliothèque qui correspondent à des règles de catégorie, pour l'aperçu en direct.
 
-`app/src-tauri/src/api.rs` ligne 964
+`app/src-tauri/src/api.rs` ligne 977
 
 ```rust
 #[tauri::command]
@@ -8215,13 +8748,13 @@ pub async fn rotation_counts(
     state: tauri::State<'_, App>,
     rules: Vec<blast_library::CategoryRule>,
 ) -> Result<Vec<[usize; 2]>, String> {
-    let db = state.db_path.clone();
+    let (reply, rx) = crossbeam_channel::bounded(1);
+    state
+        .tx
+        .send(UiCommand::RotationTracks { reply })
+        .map_err(|e| e.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let tracks = blast_library::SqliteStore::open(&db)
-            .and_then(|l| l.tracks())
-            .map_err(|e| e.to_string())?;
-        let lists: blast_library::PlaylistSets = rules
-            .iter()
+        let tracks = rx
 …
 ```
 
@@ -8229,7 +8762,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 183
+`app/src-tauri/src/main.rs` ligne 191
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -8243,7 +8776,7 @@ fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
 
 Enregistre les réglages du chat ; le jeton Twitch et l'identifiant de session Social Stream Ninja vont au trousseau ; refuse d'activer Social Stream Ninja sans identifiant.
 
-`app/src-tauri/src/api.rs` ligne 254
+`app/src-tauri/src/api.rs` ligne 257
 
 ```rust
 #[tauri::command]
@@ -8265,7 +8798,7 @@ pub fn save_chat(
 
 Garde le volume des deux platines dans les réglages, arrondi au demi-décibel, quand le curseur est relâché.
 
-`app/src-tauri/src/api.rs` ligne 284
+`app/src-tauri/src/api.rs` ligne 287
 
 ```rust
 #[tauri::command]
@@ -8278,7 +8811,7 @@ pub fn save_deck_gains(state: tauri::State<'_, App>, gains: [f32; 2]) -> Result<
 
 Commande deck_cover : demande au contrôleur la pochette chargée et la renvoie en binaire brut (vide s'il n'y en a pas).
 
-`app/src-tauri/src/api.rs` ligne 290
+`app/src-tauri/src/api.rs` ligne 293
 
 ```rust
 #[tauri::command]
@@ -8300,7 +8833,7 @@ pub async fn deck_cover(
 
 Refuse pendant la diffusion, micro ouvert ou platine en lecture ; télécharge le paquet signé, vérifie la signature, prépare l'arrêt, installe puis redémarre BLAST.
 
-`app/src-tauri/src/api.rs` ligne 722
+`app/src-tauri/src/api.rs` ligne 735
 
 ```rust
 #[tauri::command]
@@ -8322,7 +8855,7 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 190
+`app/src-tauri/src/main.rs` ligne 198
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
@@ -8344,7 +8877,7 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
 
 Évènement envoyé environ tous les 256 Ko : octets reçus et taille totale.
 
-`app/src-tauri/src/api.rs` ligne 786
+`app/src-tauri/src/api.rs` ligne 799
 
 ```rust
 pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
@@ -8354,7 +8887,7 @@ pub const EV_UPDATE_PROGRESS: &str = "blast://update-progress";
 
 Garde dans la configuration la disposition des bureaux A/B/C envoyée par l'interface, après vérification.
 
-`app/src-tauri/src/api.rs` ligne 674
+`app/src-tauri/src/api.rs` ligne 687
 
 ```rust
 #[tauri::command]
@@ -8370,7 +8903,7 @@ pub fn save_layout(state: tauri::State<'_, App>, layout: String) -> Result<(), S
 
 Raccourcis en vigueur, raccourcis globaux refusés et session Wayland.
 
-`app/src-tauri/src/api.rs` ligne 683
+`app/src-tauri/src/api.rs` ligne 696
 
 ```rust
 #[derive(Serialize)]
@@ -8385,7 +8918,7 @@ pub struct HotkeyStatus {
 
 Vérifie la liste, réenregistre les raccourcis globaux et la garde dans les réglages ; sans liste, revient aux raccourcis d'origine.
 
-`app/src-tauri/src/api.rs` ligne 691
+`app/src-tauri/src/api.rs` ligne 704
 
 ```rust
 #[tauri::command]
@@ -8407,7 +8940,7 @@ pub fn save_shortcuts(
 
 Raccourcis en vigueur et problèmes éventuels des raccourcis globaux.
 
-`app/src-tauri/src/api.rs` ligne 712
+`app/src-tauri/src/api.rs` ligne 725
 
 ```rust
 #[tauri::command]
@@ -8424,7 +8957,7 @@ pub fn hotkey_status(app: tauri::AppHandle, state: tauri::State<'_, App>) -> Hot
 
 Mode et couleur d'un pad, contrôlés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 471
+`app/src-tauri/src/api.rs` ligne 474
 
 ```rust
 #[tauri::command]
@@ -8446,7 +8979,7 @@ pub fn save_pad_style(
 
 Réglages contrôlés et nettoyés avant enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 1003
+`app/src-tauri/src/api.rs` ligne 1020
 
 ```rust
 #[tauri::command]
@@ -8465,7 +8998,7 @@ pub fn save_antenna(
 
 Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 1027
+`app/src-tauri/src/api.rs` ligne 1129
 
 ```rust
 #[tauri::command]
@@ -8487,7 +9020,7 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
 
 Appareils MIDI disponibles et ouverts.
 
-`app/src-tauri/src/api.rs` ligne 1051
+`app/src-tauri/src/api.rs` ligne 1153
 
 ```rust
 #[tauri::command]
@@ -8500,7 +9033,7 @@ pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::Mid
 
 Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 1057
+`app/src-tauri/src/api.rs` ligne 1159
 
 ```rust
 #[tauri::command]
@@ -8522,7 +9055,7 @@ pub fn save_midi(
 
 Envoie au plus 256 messages aux voyants.
 
-`app/src-tauri/src/api.rs` ligne 1074
+`app/src-tauri/src/api.rs` ligne 1176
 
 ```rust
 #[tauri::command]
@@ -8541,7 +9074,7 @@ pub fn midi_send(
 
 Renvoie à l'interface les crêtes de l'onde du titre chargé sur une platine, en binaire brut.
 
-`app/src-tauri/src/api.rs` ligne 313
+`app/src-tauri/src/api.rs` ligne 316
 
 ```rust
 #[tauri::command]
@@ -8563,7 +9096,7 @@ pub async fn deck_wave(
 
 Enregistre les réglages du voice tracking après les avoir bornés.
 
-`app/src-tauri/src/api.rs` ligne 1015
+`app/src-tauri/src/api.rs` ligne 1117
 
 ```rust
 #[tauri::command]
@@ -8575,6 +9108,106 @@ pub fn save_voicetrack(
     voicetrack.sanitize();
     state.commit(move |cfg| cfg.voicetrack = voicetrack)?;
     Ok(state.view(None))
+}
+```
+
+### [APP-63] Commande save_database
+
+Vérifie les réglages de la base, range le mot de passe dans le trousseau et enregistre.
+
+`app/src-tauri/src/api.rs` ligne 1032
+
+```rust
+#[tauri::command]
+pub fn save_database(
+    state: tauri::State<'_, App>,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<SettingsView, String> {
+    let mut database = database;
+    database.validate()?;
+    let warning = state.store_password(crate::secrets::DB_KEY, password);
+    state.commit(move |cfg| cfg.database = database)?;
+    Ok(state.view(warning))
+}
+```
+
+### [APP-64] Paramètres de test
+
+Construit la connexion MariaDB à partir du formulaire, avec le mot de passe saisi ou celui du trousseau.
+
+`app/src-tauri/src/api.rs` ligne 1046
+
+```rust
+fn mysql_config(
+    state: &App,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<blast_library::MysqlConfig, String> {
+    let mut database = database;
+    database.backend = crate::config::DbBackend::Mysql;
+    database.validate()?;
+    let password = password
+        .filter(|p| !p.is_empty())
+        .or_else(|| state.secrets.get(crate::secrets::DB_KEY))
+        .unwrap_or_default();
+…
+```
+
+### [APP-65] Commande test_database
+
+Se connecte, crée les tables si besoin et rend la version du serveur et le contenu de la base.
+
+`app/src-tauri/src/api.rs` ligne 1062
+
+```rust
+#[tauri::command]
+pub async fn test_database(
+    state: tauri::State<'_, App>,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<String, String> {
+    let cfg = mysql_config(&state, database, password)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = blast_library::MysqlStore::connect(&cfg, std::time::Duration::from_secs(5))
+            .map_err(|e| e.to_string())?;
+        let stats = store.stats().map_err(|e| e.to_string())?;
+        Ok(format!(
+…
+```
+
+### [APP-66] Commande copy_to_mysql
+
+Copie la base SQLite du poste vers MariaDB puis demande au contrôleur de recharger.
+
+`app/src-tauri/src/api.rs` ligne 1085
+
+```rust
+#[tauri::command]
+pub async fn copy_to_mysql(
+    state: tauri::State<'_, App>,
+    database: crate::config::DatabaseSettings,
+    password: Option<String>,
+) -> Result<String, String> {
+    let cfg = mysql_config(&state, database, password)?;
+    let db_path = state.db_path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let local = blast_library::SqliteStore::open(&db_path).map_err(|e| e.to_string())?;
+        let mut remote =
+            blast_library::MysqlStore::connect(&cfg, std::time::Duration::from_secs(5))
+…
+```
+
+### [APP-67] Commande database_script
+
+Rend le script SQL de création de la base.
+
+`app/src-tauri/src/api.rs` ligne 1111
+
+```rust
+#[tauri::command]
+pub fn database_script() -> &'static str {
+    blast_library::MYSQL_SCRIPT
 }
 ```
 
@@ -8688,7 +9321,7 @@ pub struct AutomationSettings {
 
 Vérification au démarrage et version ignorée.
 
-`app/src-tauri/src/config.rs` ligne 259
+`app/src-tauri/src/config.rs` ligne 262
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -8703,7 +9336,7 @@ pub struct UpdateSettings {
 
 Contenu de config.toml ; aucun mot de passe n'y figure.
 
-`app/src-tauri/src/config.rs` ligne 309
+`app/src-tauri/src/config.rs` ligne 312
 
 ```rust
 
@@ -8713,7 +9346,7 @@ Contenu de config.toml ; aucun mot de passe n'y figure.
 
 Lit config.toml ; un fichier illisible est mis de côté et remplacé par les valeurs par défaut.
 
-`app/src-tauri/src/config.rs` ligne 736
+`app/src-tauri/src/config.rs` ligne 819
 
 ```rust
 pub fn load(path: &Path) -> (AppConfig, Option<String>) {
@@ -8735,7 +9368,7 @@ pub fn load(path: &Path) -> (AppConfig, Option<String>) {
 
 Écrit config.toml via un fichier temporaire renommé, pour ne jamais laisser de fichier à moitié écrit.
 
-`app/src-tauri/src/config.rs` ligne 757
+`app/src-tauri/src/config.rs` ligne 840
 
 ```rust
 pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
@@ -8761,6 +9394,8 @@ Mots-clés de dossier qui classent un fichier en jingle ou en pub.
 pub struct CategorySettings {
     pub jingle_keywords: Vec<String>,
     pub pub_keywords: Vec<String>,
+    #[serde(skip)]
+    pub overrides: std::sync::Arc<std::collections::HashMap<String, blast_library::Kind>>,
 }
 ```
 
@@ -8768,7 +9403,7 @@ pub struct CategorySettings {
 
 Dossier de la box à jingles et volume des jingles.
 
-`app/src-tauri/src/config.rs` ligne 242
+`app/src-tauri/src/config.rs` ligne 245
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -8783,7 +9418,7 @@ pub struct JingleSettings {
 
 Verre dépoli activé ou non, flou, opacité des panneaux, assombrissement du fond et image de fond.
 
-`app/src-tauri/src/config.rs` ligne 317
+`app/src-tauri/src/config.rs` ligne 320
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -8801,7 +9436,7 @@ pub struct AppearanceSettings {
 
 Dossiers de musique lus pour alimenter les grilles.
 
-`app/src-tauri/src/config.rs` ligne 310
+`app/src-tauri/src/config.rs` ligne 313
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -8815,7 +9450,7 @@ pub struct LibrarySettings {
 
 Nom, local ou distant, dossier d'installation, exécutable, fichier de configuration, adresse, port, HTTPS, identifiant admin, lancement au démarrage, arrêt à la fermeture et, pour un serveur distant, connexion SSH. Le mot de passe admin est dans le trousseau.
 
-`app/src-tauri/src/config.rs` ligne 349
+`app/src-tauri/src/config.rs` ligne 352
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -8837,7 +9472,7 @@ pub struct IceServerProfile {
 
 Liste des profils de serveurs Icecast.
 
-`app/src-tauri/src/config.rs` ligne 388
+`app/src-tauri/src/config.rs` ligne 391
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -8851,7 +9486,7 @@ pub struct IcecastSettings {
 
 Sources actives (Twitch direct, Social Stream Ninja), chaîne, compte qui écrit, connexion au démarrage, annonce des titres, commandes actives et limite de demandes par viewer.
 
-`app/src-tauri/src/config.rs` ligne 276
+`app/src-tauri/src/config.rs` ligne 279
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -8873,7 +9508,7 @@ pub struct ChatSettings {
 
 Une disposition de bureaux enregistrée ne peut pas dépasser 32 Ko.
 
-`app/src-tauri/src/config.rs` ligne 727
+`app/src-tauri/src/config.rs` ligne 810
 
 ```rust
 pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
@@ -8883,7 +9518,7 @@ pub const LAYOUT_MAX_BYTES: usize = 32 * 1024;
 
 Disposition acceptée si c'est un objet JSON de taille raisonnable ; sinon les préréglages sont utilisés.
 
-`app/src-tauri/src/config.rs` ligne 730
+`app/src-tauri/src/config.rs` ligne 813
 
 ```rust
 pub fn valid_layout(json: &str) -> bool {
@@ -8896,7 +9531,7 @@ pub fn valid_layout(json: &str) -> bool {
 
 Action, combinaison en touches physiques (indépendante du clavier AZERTY/QWERTY), libellé affiché et option globale.
 
-`app/src-tauri/src/config.rs` ligne 637
+`app/src-tauri/src/config.rs` ligne 720
 
 ```rust
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -8913,7 +9548,7 @@ pub struct Binding {
 
 F1 à F12 pour les emplacements de pads, Espace pour parler, M pour le verrou, Ctrl+1/2/3 pour les bureaux.
 
-`app/src-tauri/src/config.rs` ligne 647
+`app/src-tauri/src/config.rs` ligne 730
 
 ```rust
 pub fn default_shortcuts() -> Vec<Binding> {
@@ -8935,7 +9570,7 @@ pub fn default_shortcuts() -> Vec<Binding> {
 
 256 raccourcis au plus.
 
-`app/src-tauri/src/config.rs` ligne 671
+`app/src-tauri/src/config.rs` ligne 754
 
 ```rust
 pub const SHORTCUTS_MAX: usize = 256;
@@ -8945,7 +9580,7 @@ pub const SHORTCUTS_MAX: usize = 256;
 
 Liste fermée : antenne, bureaux, platines, emplacements 1 à 12, pads existants, jingles (par chemin) et commandes OBS / LENS (scènes 1 à 9).
 
-`app/src-tauri/src/config.rs` ligne 674
+`app/src-tauri/src/config.rs` ligne 757
 
 ```rust
 pub fn valid_action(action: &str) -> bool {
@@ -8967,7 +9602,7 @@ pub fn valid_action(action: &str) -> bool {
 
 Actions connues, combinaisons courtes faites de lettres, chiffres et +, pas de raccourci global sans touche physique.
 
-`app/src-tauri/src/config.rs` ligne 713
+`app/src-tauri/src/config.rs` ligne 796
 
 ```rust
 pub fn valid_bindings(list: &[Binding]) -> bool {
@@ -9111,7 +9746,7 @@ pub fn normalize_target(&self) -> Option<f32> {
 
 Alarme de silence (seuil, délai, action, secours, seulement en diffusion), codeur RDS (liaison, protocole, PS, RadioText, nom hors morceau) et carte son de l'émetteur.
 
-`app/src-tauri/src/config.rs` ligne 508
+`app/src-tauri/src/config.rs` ligne 591
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -9133,7 +9768,7 @@ pub struct AntennaSettings {
 
 Actions en cas de silence (alerte, titre suivant, secours) et vitesses du port série.
 
-`app/src-tauri/src/config.rs` ligne 555
+`app/src-tauri/src/config.rs` ligne 638
 
 ```rust
 pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
@@ -9143,7 +9778,7 @@ pub const SILENCE_ACTIONS: &[&str] = &["alert", "next", "file"];
 
 Borne seuil (−70 à −20 dBFS) et délai (2 à 300 s), retire les caractères de contrôle, raccourcit les textes, vide une sortie émetteur sans nom, refuse un réglage incomplet.
 
-`app/src-tauri/src/config.rs` ligne 560
+`app/src-tauri/src/config.rs` ligne 643
 
 ```rust
 pub fn sanitize(&mut self) -> Result<(), String> {
@@ -9165,7 +9800,7 @@ pub fn sanitize(&mut self) -> Result<(), String> {
 
 Liaison au codeur quand le RDS est activé.
 
-`app/src-tauri/src/config.rs` ligne 617
+`app/src-tauri/src/config.rs` ligne 700
 
 ```rust
 pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
@@ -9187,7 +9822,7 @@ pub fn rds_target(&self) -> Option<blast_cast::rds::RdsTarget> {
 
 Entrée, sortie, voyants et liste des liaisons.
 
-`app/src-tauri/src/config.rs` ligne 446
+`app/src-tauri/src/config.rs` ligne 529
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -9204,7 +9839,7 @@ pub struct MidiSettings {
 
 Action de BLAST liée à une note ou un CC sur un canal.
 
-`app/src-tauri/src/config.rs` ligne 467
+`app/src-tauri/src/config.rs` ligne 550
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -9220,7 +9855,7 @@ pub struct MidiBinding {
 
 512 liaisons.
 
-`app/src-tauri/src/config.rs` ligne 476
+`app/src-tauri/src/config.rs` ligne 559
 
 ```rust
 pub const MIDI_BINDINGS_MAX: usize = 512;
@@ -9230,7 +9865,7 @@ pub const MIDI_BINDINGS_MAX: usize = 512;
 
 Noms d'appareils sans caractère de contrôle, liaisons valides et sans doublon.
 
-`app/src-tauri/src/config.rs` ligne 480
+`app/src-tauri/src/config.rs` ligne 563
 
 ```rust
 pub fn sanitize(&mut self) {
@@ -9252,7 +9887,7 @@ pub fn sanitize(&mut self) {
 
 Avance de la voix sur la fin du titre, avance du titre suivant sur la fin de la voix, dossier des voix ; bornés de 0 à 30 s.
 
-`app/src-tauri/src/config.rs` ligne 419
+`app/src-tauri/src/config.rs` ligne 502
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -9262,6 +9897,64 @@ pub struct VoiceTrackSettings {
     pub next_s: f32,
     pub dir: Option<String>,
 }
+```
+
+### [CFG-42] Type de base
+
+SQLite locale ou MariaDB / MySQL.
+
+`app/src-tauri/src/config.rs` ligne 423
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DbBackend {
+    #[default]
+    Sqlite,
+    Mysql,
+}
+```
+
+### [CFG-43] Réglages de la base
+
+Type de base, serveur, port, base, utilisateur, TLS et certificat auto-signé ; le mot de passe est dans le trousseau.
+
+`app/src-tauri/src/config.rs` ligne 432
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseSettings {
+    pub backend: DbBackend,
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub user: String,
+    pub tls: bool,
+    pub accept_invalid_certs: bool,
+}
+```
+
+### [CFG-44] Vérification des réglages de la base
+
+Exige serveur, port et utilisateur, et un nom de base fait de lettres, chiffres et _.
+
+`app/src-tauri/src/config.rs` ligne 460
+
+```rust
+pub fn validate(&mut self) -> Result<(), String> {
+    self.host = self.host.trim().to_string();
+    self.database = self.database.trim().to_string();
+    self.user = self.user.trim().to_string();
+    if self.backend == DbBackend::Sqlite {
+        return Ok(());
+    }
+    let ok = |s: &str| !s.is_empty() && s.len() <= 255 && !s.chars().any(char::is_control);
+    if !ok(&self.host) || self.port == 0 {
+        return Err("Indique l'adresse et le port du serveur MariaDB / MySQL.".into());
+    }
+    if !ok(&self.user) {
+…
 ```
 
 
@@ -9332,7 +10025,7 @@ pub const AURA_KEY: &str = "aura";
 
 Lire, tester, écrire, supprimer et décrire le lieu de rangement.
 
-`app/src-tauri/src/secrets.rs` ligne 39
+`app/src-tauri/src/secrets.rs` ligne 42
 
 ```rust
 impl Secrets {
@@ -9354,7 +10047,7 @@ impl Secrets {
 
 Nom du mot de passe admin d'un serveur Icecast dans le trousseau.
 
-`app/src-tauri/src/secrets.rs` ligne 34
+`app/src-tauri/src/secrets.rs` ligne 37
 
 ```rust
 pub fn ice_key(id: &str) -> String {
@@ -9380,6 +10073,16 @@ Nom de l'entrée du trousseau qui garde l'identifiant de session : il permet d'�
 
 ```rust
 pub const SSN_KEY: &str = "ssn";
+```
+
+### [SEC-10] Clé du mot de passe MariaDB
+
+Nom du mot de passe MariaDB dans le trousseau du système.
+
+`app/src-tauri/src/secrets.rs` ligne 34
+
+```rust
+pub const DB_KEY: &str = "mysql";
 ```
 
 
@@ -10440,7 +11143,7 @@ pub fn expand(paths: &[PathBuf]) -> Vec<PathBuf> {
 
 Sonde un fichier ; un fichier illisible devient une entrée signalée en erreur.
 
-`app/src-tauri/src/playlist.rs` ligne 366
+`app/src-tauri/src/playlist.rs` ligne 369
 
 ```rust
 pub fn make_entry(path: &Path, cats: &CategorySettings) -> Entry {
@@ -10510,6 +11213,9 @@ Jingle, pub ou morceau d'après le dossier le plus proche qui porte un mot-clé.
 
 ```rust
 pub fn classify(path: &Path, cats: &CategorySettings) -> Kind {
+    if let Some(k) = cats.overrides.get(path.to_string_lossy().as_ref()) {
+        return *k;
+    }
     let folders: Vec<String> = path
         .parent()
         .into_iter()
@@ -10518,9 +11224,6 @@ pub fn classify(path: &Path, cats: &CategorySettings) -> Kind {
         .collect();
     for folder in folders.iter().rev() {
         if folder_matches(folder, &cats.jingle_keywords) {
-            return Kind::Jingle;
-        }
-        if folder_matches(folder, &cats.pub_keywords) {
 …
 ```
 
@@ -10544,7 +11247,7 @@ pub struct SlotTag {
 
 Date de modification en secondes, pour le scan incrémental.
 
-`app/src-tauri/src/playlist.rs` ligne 332
+`app/src-tauri/src/playlist.rs` ligne 335
 
 ```rust
 pub fn file_mtime(path: &Path) -> Option<i64> {
@@ -10560,7 +11263,7 @@ pub fn file_mtime(path: &Path) -> Option<i64> {
 
 Construit une entrée de playlist à partir d'un titre de la bibliothèque, sans relire le fichier.
 
-`app/src-tauri/src/playlist.rs` ligne 341
+`app/src-tauri/src/playlist.rs` ligne 344
 
 ```rust
 pub fn from_library(t: &blast_library::LibraryTrack, slot: SlotTag) -> Entry {
@@ -10642,7 +11345,7 @@ pub fn dedupe(&mut self) -> usize {
 
 Forme d'une entrée dans playlist.json : chemin, tags, durée, type et étiquette de grille.
 
-`app/src-tauri/src/playlist.rs` ligne 399
+`app/src-tauri/src/playlist.rs` ligne 402
 
 ```rust
 #[derive(Serialize, Deserialize)]
@@ -10664,7 +11367,7 @@ struct SavedEntry {
 
 Contenu de playlist.json : version du format, titres des platines en cours, entrées de la playlist et de la file À suivre dans l'ordre.
 
-`app/src-tauri/src/playlist.rs` ligne 424
+`app/src-tauri/src/playlist.rs` ligne 427
 
 ```rust
 #[derive(Serialize, Deserialize, Default)]
@@ -10682,7 +11385,7 @@ struct SavedQueue {
 
 Écrit playlist.json dans un fichier temporaire, force l'écriture sur disque puis le renomme.
 
-`app/src-tauri/src/playlist.rs` ligne 477
+`app/src-tauri/src/playlist.rs` ligne 480
 
 ```rust
 pub fn save_queue(
@@ -10704,7 +11407,7 @@ pub fn save_queue(
 
 Relit playlist.json (playlist, file À suivre, platines) sans relire les tags des fichiers.
 
-`app/src-tauri/src/playlist.rs` ligne 504
+`app/src-tauri/src/playlist.rs` ligne 507
 
 ```rust
 pub fn load_queue(path: &Path) -> Result<Restored, String> {
@@ -10791,7 +11494,7 @@ pub const UPNEXT_FIRST_ID: u64 = 1 << 40;
 
 Playlist, file À suivre et titres des platines relus depuis playlist.json.
 
-`app/src-tauri/src/playlist.rs` ligne 435
+`app/src-tauri/src/playlist.rs` ligne 438
 
 ```rust
 #[derive(Debug, Default)]
@@ -10982,7 +11685,7 @@ Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliot
 
 Ce dont le contrôleur a besoin côté interface : émettre un événement et connaître le dossier des images. Remplaçable dans les tests.
 
-`app/src-tauri/src/controller/mod.rs` ligne 60
+`app/src-tauri/src/controller/mod.rs` ligne 61
 
 ```rust
 pub trait Ui: Send + 'static {
@@ -10998,7 +11701,7 @@ pub trait Ui: Send + 'static {
 
 Implémentation réelle : émet vers la fenêtre, journalise les échecs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 69
+`app/src-tauri/src/controller/mod.rs` ligne 70
 
 ```rust
 struct TauriUi(AppHandle);
@@ -11008,7 +11711,7 @@ struct TauriUi(AppHandle);
 
 Moteur démarré (ou erreur), nom de la sortie et fréquence.
 
-`app/src-tauri/src/controller/mod.rs` ligne 97
+`app/src-tauri/src/controller/mod.rs` ligne 98
 
 ```rust
 pub struct Audio {
@@ -11023,7 +11726,7 @@ pub struct Audio {
 
 Démarre le moteur sur la sortie choisie, se replie sur la sortie par défaut et journalise l'échec.
 
-`app/src-tauri/src/controller/mod.rs` ligne 136
+`app/src-tauri/src/controller/mod.rs` ligne 137
 
 ```rust
 impl Audio {
@@ -11045,7 +11748,7 @@ impl Audio {
 
 Résultats rendus par les fils de fond : scan, décodage d'un titre ou d'un pad, relevé d'auditeurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 189
+`app/src-tauri/src/controller/mod.rs` ligne 190
 
 ```rust
 enum Work {
@@ -11067,7 +11770,7 @@ enum Work {
 
 Horodatage Unix en millisecondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 242
+`app/src-tauri/src/controller/mod.rs` ligne 243
 
 ```rust
 pub fn now_ms() -> u64 {
@@ -11082,7 +11785,7 @@ pub fn now_ms() -> u64 {
 
 Horodatage Unix en secondes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 250
+`app/src-tauri/src/controller/mod.rs` ligne 251
 
 ```rust
 pub fn now_secs() -> i64 {
@@ -11094,7 +11797,7 @@ pub fn now_secs() -> i64 {
 
 Démarre le fil du contrôleur avec audio et bibliothèque, renvoie le canal de commandes.
 
-`app/src-tauri/src/controller/mod.rs` ligne 255
+`app/src-tauri/src/controller/mod.rs` ligne 256
 
 ```rust
 pub fn spawn(
@@ -11103,12 +11806,12 @@ pub fn spawn(
     config: AppConfig,
     warning: Option<String>,
     db_path: PathBuf,
+    lib_info: crate::database::SharedLibInfo,
 ) -> Result<Sender<UiCommand>, String> {
     let (tx, rx) = unbounded();
     thread::Builder::new()
         .name("blast-controller".into())
         .spawn(move || {
-            let audio = Audio::start(&config);
 …
 ```
 
@@ -11116,21 +11819,21 @@ pub fn spawn(
 
 Ouvre la base ; en cas d'échec, désactive historique et règles et prévient l'utilisateur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 288
+`app/src-tauri/src/controller/mod.rs` ligne 299
 
 ```rust
 fn open_library(
     db_path: &Path,
+    database: &crate::config::DatabaseSettings,
+    secrets: &Secrets,
     memory_size: u32,
     warning: Option<String>,
 ) -> (Option<History>, Option<String>) {
-    let opened = SqliteStore::open(db_path)
-        .and_then(|store| History::new(Box::new(store), memory_size as usize));
+    let opened = crate::database::open_store(db_path, database, secrets, now_secs())
+        .and_then(|store| History::new(store, memory_size as usize));
     match opened {
         Ok(h) => (Some(h), warning),
         Err(e) => {
-            journal::error(format!("base {} : {e}", db_path.display()));
-            (
 …
 ```
 
@@ -11138,7 +11841,7 @@ fn open_library(
 
 État central : platines, playlist, diffusion, pads, micro, OBS et automation.
 
-`app/src-tauri/src/controller/mod.rs` ligne 311
+`app/src-tauri/src/controller/mod.rs` ligne 324
 
 ```rust
 struct Controller {
@@ -11160,7 +11863,7 @@ struct Controller {
 
 Applique les réglages au moteur, connecte OBS si demandé, charge les pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 354
+`app/src-tauri/src/controller/mod.rs` ligne 368
 
 ```rust
 fn new(
@@ -11182,7 +11885,7 @@ fn new(
 
 Toutes les 15 ms : commandes de l'interface, travaux de fond, événements du moteur, prise antenne, OBS, sorties, statistiques et entretien.
 
-`app/src-tauri/src/controller/mod.rs` ligne 423
+`app/src-tauri/src/controller/mod.rs` ligne 439
 
 ```rust
 fn run(mut self) {
@@ -11204,7 +11907,7 @@ fn run(mut self) {
 
 Applique les résultats des fils de fond.
 
-`app/src-tauri/src/controller/mod.rs` ligne 449
+`app/src-tauri/src/controller/mod.rs` ligne 465
 
 ```rust
 fn drain_work(&mut self) {
@@ -11218,7 +11921,7 @@ fn drain_work(&mut self) {
 
 Lit jusqu'à 64 événements par tour et ne garde que le dernier tick.
 
-`app/src-tauri/src/controller/mod.rs` ligne 456
+`app/src-tauri/src/controller/mod.rs` ligne 472
 
 ```rust
 fn pump_engine(&mut self) {
@@ -11240,7 +11943,7 @@ fn pump_engine(&mut self) {
 
 Transmet une commande au mixeur si le moteur tourne.
 
-`app/src-tauri/src/controller/mod.rs` ligne 476
+`app/src-tauri/src/controller/mod.rs` ligne 492
 
 ```rust
 fn send(&self, cmd: Command) {
@@ -11254,7 +11957,7 @@ fn send(&self, cmd: Command) {
 
 Sérialise une vue et l'envoie à l'interface.
 
-`app/src-tauri/src/controller/mod.rs` ligne 483
+`app/src-tauri/src/controller/mod.rs` ligne 499
 
 ```rust
 fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
@@ -11269,7 +11972,7 @@ fn emit<T: Serialize>(&self, event: &'static str, payload: &T) {
 
 Affiche un message à l'utilisateur et journalise avertissements et erreurs.
 
-`app/src-tauri/src/controller/mod.rs` ligne 491
+`app/src-tauri/src/controller/mod.rs` ligne 507
 
 ```rust
 fn notice(&self, level: &'static str, message: impl Into<String>) {
@@ -11285,7 +11988,7 @@ fn notice(&self, level: &'static str, message: impl Into<String>) {
 
 Dirige chaque commande de l'interface vers son traitement, puis publie l'état.
 
-`app/src-tauri/src/controller/mod.rs` ligne 500
+`app/src-tauri/src/controller/mod.rs` ligne 516
 
 ```rust
 fn handle(&mut self, cmd: UiCommand) {
@@ -11307,7 +12010,7 @@ fn handle(&mut self, cmd: UiCommand) {
 
 Republie toutes les vues et l'avertissement de démarrage éventuel.
 
-`app/src-tauri/src/controller/mod.rs` ligne 664
+`app/src-tauri/src/controller/mod.rs` ligne 694
 
 ```rust
 fn refresh(&mut self) {
@@ -11329,7 +12032,7 @@ fn refresh(&mut self) {
 
 Applique traitement antenne, automation, OBS, voix, pads et sorties modifiés.
 
-`app/src-tauri/src/controller/mod.rs` ligne 681
+`app/src-tauri/src/controller/mod.rs` ligne 711
 
 ```rust
 fn apply_config(&mut self, cfg: AppConfig) {
@@ -11351,7 +12054,7 @@ fn apply_config(&mut self, cfg: AppConfig) {
 
 Dirige chaque résultat de fond vers son traitement.
 
-`app/src-tauri/src/controller/mod.rs` ligne 707
+`app/src-tauri/src/controller/mod.rs` ligne 740
 
 ```rust
 fn on_work(&mut self, w: Work) {
@@ -11373,7 +12076,7 @@ fn on_work(&mut self, w: Work) {
 
 Met à jour platines, vumètres et micro à chaque tick ; gère fin de titre, fondus et fin des sons de pads.
 
-`app/src-tauri/src/controller/mod.rs` ligne 752
+`app/src-tauri/src/controller/mod.rs` ligne 785
 
 ```rust
 fn on_event(&mut self, e: Event) {
@@ -11395,7 +12098,7 @@ fn on_event(&mut self, e: Event) {
 
 Platine désignée par la position du crossfader.
 
-`app/src-tauri/src/controller/mod.rs` ligne 802
+`app/src-tauri/src/controller/mod.rs` ligne 835
 
 ```rust
 fn on_air_side(&self) -> usize {
@@ -11411,7 +12114,7 @@ fn on_air_side(&self) -> usize {
 
 A ou B, tel que l'envoie l'interface.
 
-`app/src-tauri/src/controller/commands.rs` ligne 10
+`app/src-tauri/src/controller/commands.rs` ligne 11
 
 ```rust
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
@@ -11425,7 +12128,7 @@ pub enum Deck {
 
 Connexion, scène, stream, enregistrement, replay, capture, volume et muet.
 
-`app/src-tauri/src/controller/commands.rs` ligne 45
+`app/src-tauri/src/controller/commands.rs` ligne 46
 
 ```rust
 #[derive(Debug, Deserialize)]
@@ -11447,7 +12150,7 @@ pub enum ObsAction {
 
 Tout ce que l'interface peut demander au contrôleur ; les réglages passent par la variante Config.
 
-`app/src-tauri/src/controller/commands.rs` ligne 61
+`app/src-tauri/src/controller/commands.rs` ligne 62
 
 ```rust
 #[derive(Debug, Deserialize)]
@@ -12289,9 +12992,9 @@ pub(super) fn housekeeping(&mut self) {
         self.auto.last_purge = Some(Instant::now());
         self.purge_history();
     }
+    self.library_poll();
     if self.auto.last_rules_refresh.elapsed() > RULES_REFRESH_EVERY {
         self.auto.last_rules_refresh = Instant::now();
-        self.emit_blocked();
 …
 ```
 
@@ -12299,7 +13002,7 @@ pub(super) fn housekeeping(&mut self) {
 
 Supprime les passages plus anciens que la durée de conservation.
 
-`app/src-tauri/src/controller/automation.rs` ligne 268
+`app/src-tauri/src/controller/automation.rs` ligne 269
 
 ```rust
 fn purge_history(&mut self) {
@@ -12321,7 +13024,7 @@ fn purge_history(&mut self) {
 
 Envoie les tampons mémoire (global et par catégorie) sans interroger la base.
 
-`app/src-tauri/src/controller/automation.rs` ligne 287
+`app/src-tauri/src/controller/automation.rs` ligne 288
 
 ```rust
 pub(super) fn emit_history(&self) {
@@ -13193,7 +13896,7 @@ pub(super) fn rescan_jingles(&mut self) {
 
 Joue le jingle à l'antenne par-dessus la musique, avec son propre volume, et l'inscrit dans l'historique ; un second clic l'arrête.
 
-`app/src-tauri/src/controller/jingles.rs` ligne 144
+`app/src-tauri/src/controller/jingles.rs` ligne 145
 
 ```rust
 pub(super) fn jingle_play(&mut self, index: usize) {
@@ -13215,7 +13918,7 @@ pub(super) fn jingle_play(&mut self, index: usize) {
 
 Coupe tous les jingles en cours et clôt leurs passages.
 
-`app/src-tauri/src/controller/jingles.rs` ligne 193
+`app/src-tauri/src/controller/jingles.rs` ligne 194
 
 ```rust
 pub(super) fn jingle_stop_all(&mut self) {
@@ -13231,7 +13934,7 @@ pub(super) fn jingle_stop_all(&mut self) {
 
 Clôt le passage du jingle avec sa durée réelle ; les fins de sons de pads restent hors historique.
 
-`app/src-tauri/src/controller/jingles.rs` ligne 202
+`app/src-tauri/src/controller/jingles.rs` ligne 203
 
 ```rust
 pub(super) fn on_cart_ended(&mut self, index: usize) {
@@ -13250,7 +13953,7 @@ pub(super) fn on_cart_ended(&mut self, index: usize) {
 
 Envoie la vue de la box à jingles.
 
-`app/src-tauri/src/controller/jingles.rs` ligne 225
+`app/src-tauri/src/controller/jingles.rs` ligne 226
 
 ```rust
 pub(super) fn emit_jingles(&self) {
@@ -14270,7 +14973,7 @@ pub(super) fn chat_broadcast(&mut self, text: &str) {
 
 Applique le volume de chaque platine en dB (de -60, coupé, à +6) quand il change, à la reprise des réglages comme pendant un glissement du curseur.
 
-`app/src-tauri/src/controller/mod.rs` ligne 610
+`app/src-tauri/src/controller/mod.rs` ligne 640
 
 ```rust
 fn apply_deck_gains(&mut self, gains: [f32; 2]) {
@@ -14292,7 +14995,7 @@ fn apply_deck_gains(&mut self, gains: [f32; 2]) {
 
 Volume minimal (-60 dB, platine coupée) et maximal (+6 dB) d'une platine.
 
-`app/src-tauri/src/controller/mod.rs` ligne 54
+`app/src-tauri/src/controller/mod.rs` ligne 55
 
 ```rust
 const DECK_GAIN_MIN_DB: f32 = -60.0;
@@ -14324,7 +15027,7 @@ pub fn format_label(f: &AudioFormat) -> String {
 
 Borne le pitch à ±16 %, l'arrondit au dixième et envoie la vitesse au mixeur s'il a changé.
 
-`app/src-tauri/src/controller/mod.rs` ligne 640
+`app/src-tauri/src/controller/mod.rs` ligne 670
 
 ```rust
 fn set_pitch(&mut self, deck: Deck, percent: f32) {
@@ -14346,7 +15049,7 @@ fn set_pitch(&mut self, deck: Deck, percent: f32) {
 
 Écart maximal de vitesse autorisé depuis l'interface (±16 %).
 
-`app/src-tauri/src/controller/mod.rs` ligne 57
+`app/src-tauri/src/controller/mod.rs` ligne 58
 
 ```rust
 const DECK_PITCH_MAX: f32 = 16.0;
@@ -14356,7 +15059,7 @@ const DECK_PITCH_MAX: f32 = 16.0;
 
 Sortie casque des réglages, ignorée si vide ou identique à la sortie principale.
 
-`app/src-tauri/src/controller/mod.rs` ligne 105
+`app/src-tauri/src/controller/mod.rs` ligne 106
 
 ```rust
 fn cue_device(config: &AppConfig) -> Option<String> {
@@ -14387,7 +15090,7 @@ pub struct CueView {
 
 Diffusion en cours, micro ouvert ou platine en lecture ; aucune sinon.
 
-`app/src-tauri/src/controller/mod.rs` ligne 627
+`app/src-tauri/src/controller/mod.rs` ligne 657
 
 ```rust
 pub(super) fn busy_reason(&self) -> Option<String> {
@@ -14662,7 +15365,7 @@ pub(super) fn emit_antenna(&self) {
 
 Émetteur et OBS / LENS, chacune sur une sortie distincte de la principale, du casque et de l'autre.
 
-`app/src-tauri/src/controller/mod.rs` ligne 114
+`app/src-tauri/src/controller/mod.rs` ligne 115
 
 ```rust
 pub const AIR_TRANSMITTER: &str = "émetteur";
@@ -15126,6 +15829,267 @@ pub(super) fn hour_budget(&self, pending: &[Entry]) -> Option<f64> {
 ```
 
 
+## DBS
+
+Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur)
+
+### [DBS-01] État de la base
+
+Nombre de titres et de diffusions, libellé de la base en service et si elle est partagée ; affiché dans les réglages.
+
+`app/src-tauri/src/database.rs` ligne 10
+
+```rust
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct LibInfo {
+    pub tracks: i64,
+    pub plays: i64,
+    pub backend: String,
+    pub shared: bool,
+}
+```
+
+### [DBS-02] État partagé
+
+État de la base partagé entre le contrôleur, qui le met à jour, et les réglages, qui le lisent.
+
+`app/src-tauri/src/database.rs` ligne 19
+
+```rust
+pub type SharedLibInfo = Arc<Mutex<LibInfo>>;
+```
+
+### [DBS-03] Ouverture de la base
+
+SQLite du poste, ou MariaDB avec bascule sur le SQLite du poste ; le mot de passe vient du trousseau du système.
+
+`app/src-tauri/src/database.rs` ligne 22
+
+```rust
+pub fn open_store(
+    db_path: &Path,
+    settings: &DatabaseSettings,
+    secrets: &Secrets,
+    now: i64,
+) -> Result<Box<dyn HistoryStore>, StoreError> {
+    let local = SqliteStore::open(db_path)?;
+    Ok(match settings.backend {
+        DbBackend::Sqlite => Box::new(local),
+        DbBackend::Mysql => {
+            let password = secrets.get(DB_KEY).unwrap_or_default();
+            Box::new(FailoverStore::open(settings.mysql(password), local, now))
+…
+```
+
+### [DBS-04] Rafraîchissement partagé
+
+Toutes les 30 s, une base partagée recharge les derniers passages.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 13
+
+```rust
+const SHARED_REFRESH: Duration = Duration::from_secs(30);
+```
+
+### [DBS-05] État de la base (contrôleur)
+
+Réglages de la base, chemin du fichier SQLite, état partagé et heure du dernier rafraîchissement.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 16
+
+```rust
+pub struct DbState {
+    pub settings: DatabaseSettings,
+    pub path: PathBuf,
+    pub info: SharedLibInfo,
+    last_refresh: Instant,
+}
+```
+
+### [DBS-06] Mise à jour de l'état
+
+Recalcule l'état de la base affiché dans les réglages.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 36
+
+```rust
+pub(super) fn refresh_lib_info(&self) {
+    let info = match &self.auto.history {
+        Some(h) => {
+            let stats = h.stats().ok();
+            LibInfo {
+                tracks: stats.map_or(0, |s| s.tracks),
+                plays: stats.map_or(0, |s| s.plays),
+                backend: h.backend(),
+                shared: h.shared(),
+            }
+        }
+        None => LibInfo {
+…
+```
+
+### [DBS-07] Chargement des types forcés
+
+Lit les types forcés dans la base et reclasse la playlist et la file À suivre.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 58
+
+```rust
+pub(super) fn load_kind_overrides(&mut self) {
+    let map = self
+        .auto
+        .history
+        .as_ref()
+        .and_then(|h| h.kind_overrides().ok())
+        .unwrap_or_default();
+    self.categories.overrides = Arc::new(map);
+    let changed = self.playlist.reclassify(&self.categories);
+    let queued = self.upnext.reclassify(&self.categories);
+    if changed || queued {
+        self.emit_playlist();
+…
+```
+
+### [DBS-08] Changement de base
+
+Rouvre la base quand ses réglages changent.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 74
+
+```rust
+pub(super) fn apply_database(&mut self, settings: DatabaseSettings) {
+    if settings == self.db.settings {
+        return;
+    }
+    self.db.settings = settings;
+    self.library_reload();
+}
+```
+
+### [DBS-09] Réouverture de la base
+
+Rouvre la base, recharge les types forcés, la bibliothèque de la rotation, l'état et l'historique affiché.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 83
+
+```rust
+pub(super) fn library_reload(&mut self) {
+    if self.db.path.as_os_str().is_empty() {
+        return;
+    }
+    let (library, warning) = open_library(
+        &self.db.path,
+        &self.db.settings,
+        &self.secrets,
+        self.auto.settings.memory_size,
+        None,
+    );
+    if let Some(w) = warning {
+…
+```
+
+### [DBS-10] Surveillance de la base
+
+Transmet les messages de panne et de retour de MariaDB, et recharge l'historique d'une base partagée.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 108
+
+```rust
+pub(super) fn library_poll(&mut self) {
+    let refresh = self.db.last_refresh.elapsed() >= SHARED_REFRESH;
+    if refresh {
+        self.db.last_refresh = Instant::now();
+    }
+    let Some(h) = self.auto.history.as_mut() else {
+        return;
+    };
+    let (message, reloaded) = h.poll(now_secs(), refresh);
+    if let Some(m) = message {
+        let level = if h.shared() { "info" } else { "warn" };
+        journal::warn(&m);
+…
+```
+
+### [DBS-11] Correction du type d'un titre
+
+Applique le type choisi (ou le retour au classement par dossier) à la playlist, à la file, à la rotation et à la base.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 132
+
+```rust
+pub(super) fn set_track_kind(&mut self, path: PathBuf, kind: Option<Kind>) {
+    let key = path.to_string_lossy().into_owned();
+    let mut overrides = (*self.categories.overrides).clone();
+    match kind {
+        Some(k) => overrides.insert(key.clone(), k),
+        None => overrides.remove(&key),
+    };
+    self.categories.overrides = Arc::new(overrides);
+    let effective = classify(&path, &self.categories);
+    if let Some(h) = self.auto.history.as_mut() {
+        if let Err(e) = h.set_kind(&key, kind, effective, now_secs()) {
+            self.notice("error", format!("Type non enregistré dans la base : {e}"));
+…
+```
+
+### [DBS-12] Lecture de l'historique pour l'export
+
+Rend les diffusions d'une période depuis la base en service, pour l'export CSV.
+
+`app/src-tauri/src/controller/library_db.rs` ligne 158
+
+```rust
+pub(super) fn history_rows(
+    &self,
+    from: i64,
+    to: i64,
+    kind: Option<Kind>,
+) -> Result<Vec<HistoryRow>, String> {
+    self.auto
+        .history
+        .as_ref()
+        .ok_or_else(|| "Base de données indisponible.".to_string())?
+        .between(from, to, kind)
+        .map_err(|e| e.to_string())
+…
+```
+
+
+## SQL
+
+Script SQL de création de la base MariaDB / MySQL
+
+### [SQL-01] Création de la base
+
+Base blast en utf8mb4.
+
+`crates/blast-library/sql/mariadb.sql` ligne 1
+
+```sql
+CREATE DATABASE IF NOT EXISTS blast CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### [SQL-02] Création de l'utilisateur
+
+Utilisateur blast, joignable depuis le réseau ; CHANGE_MOI est à remplacer par un vrai mot de passe.
+
+`crates/blast-library/sql/mariadb.sql` ligne 4
+
+```sql
+CREATE USER IF NOT EXISTS 'blast'@'%' IDENTIFIED BY 'CHANGE_MOI';
+```
+
+### [SQL-03] Droits de l'utilisateur
+
+Lecture, écriture et création des tables sur la seule base blast.
+
+`crates/blast-library/sql/mariadb.sql` ligne 7
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX ON blast.* TO 'blast'@'%';
+```
+
+
 ## UI
 
 Interface : modules JavaScript
@@ -15356,7 +16320,7 @@ export async function pickAudio(multiple, title) {
 
 Met à jour l'horloge de la barre du haut.
 
-`app/ui/js/main.js` ligne 25
+`app/ui/js/main.js` ligne 26
 
 ```js
 function tickClock() {
@@ -15368,7 +16332,7 @@ function tickClock() {
 
 Relie chaque événement blast:// à son module.
 
-`app/ui/js/main.js` ligne 30
+`app/ui/js/main.js` ligne 31
 
 ```js
 async function subscribe() {
@@ -15390,11 +16354,11 @@ async function subscribe() {
 
 Initialise les modules, s'abonne, charge thèmes et voix, active le glisser-déposer puis vérifie les mises à jour.
 
-`app/ui/js/main.js` ligne 60
+`app/ui/js/main.js` ligne 61
 
 ```js
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi, kindmenu]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");
@@ -15563,7 +16527,7 @@ export function freeDeck() {
 
 Lignes, titres en attente, fichiers illisibles et durée totale.
 
-`app/ui/js/playlist.js` ligne 9
+`app/ui/js/playlist.js` ligne 10
 
 ```js
 let playlistView = null;
@@ -15573,7 +16537,7 @@ let playlistView = null;
 
 Rafraîchit la playlist ou l'historique quand son panneau devient visible.
 
-`app/ui/js/playlist.js` ligne 74
+`app/ui/js/playlist.js` ligne 76
 
 ```js
 function onPanel(e) {
@@ -15587,7 +16551,7 @@ function onPanel(e) {
 
 Heure seule aujourd'hui, date et heure sinon.
 
-`app/ui/js/playlist.js` ligne 81
+`app/ui/js/playlist.js` ligne 83
 
 ```js
 function clockTime(secs) {
@@ -15601,7 +16565,7 @@ function clockTime(secs) {
 
 Reçoit les tampons et affiche celui du filtre choisi.
 
-`app/ui/js/playlist.js` ligne 88
+`app/ui/js/playlist.js` ligne 90
 
 ```js
 export function setHistory(h) {
@@ -15614,7 +16578,7 @@ export function setHistory(h) {
 
 Exporte la catégorie et la période choisies dans un fichier CSV.
 
-`app/ui/js/playlist.js` ligne 156
+`app/ui/js/playlist.js` ligne 159
 
 ```js
 async function exportHistory() {
@@ -15941,7 +16905,7 @@ function applySettings(view, keepSelection = true) {
 
 Enregistre, rafraîchit la vue et affiche le résultat.
 
-`app/ui/js/settings.js` ligne 184
+`app/ui/js/settings.js` ligne 185
 
 ```js
 export async function saveForm(resultId, run) {
@@ -15959,7 +16923,7 @@ export async function saveForm(resultId, run) {
 
 Affiche l'attente puis le résultat d'un test.
 
-`app/ui/js/settings.js` ligne 195
+`app/ui/js/settings.js` ligne 248
 
 ```js
 export async function testForm(resultId, busy, run) {
@@ -15976,7 +16940,7 @@ export async function testForm(resultId, busy, run) {
 
 Charge les réglages et ouvre la fenêtre, éventuellement sur un onglet.
 
-`app/ui/js/settings.js` ligne 252
+`app/ui/js/settings.js` ligne 305
 
 ```js
 export async function openSettings(tab) {
@@ -15995,7 +16959,7 @@ export async function openSettings(tab) {
 
 Affiche l'onglet choisi.
 
-`app/ui/js/settings.js` ligne 270
+`app/ui/js/settings.js` ligne 323
 
 ```js
 function showTab(tab) {
@@ -16010,7 +16974,7 @@ function showTab(tab) {
 
 Demande confirmation puis supprime.
 
-`app/ui/js/settings.js` ligne 278
+`app/ui/js/settings.js` ligne 331
 
 ```js
 async function deleteOutput() {
@@ -16558,7 +17522,7 @@ async function pickDir() {
 
 Construit une ligne du filtre choisi à la demande de la liste virtuelle, avec le type du passage.
 
-`app/ui/js/playlist.js` ligne 94
+`app/ui/js/playlist.js` ligne 96
 
 ```js
 function historyRow(i) {
@@ -16580,7 +17544,7 @@ function historyRow(i) {
 
 Ouvre le choix de la catégorie et de la période, le mois en cours par défaut.
 
-`app/ui/js/playlist.js` ligne 138
+`app/ui/js/playlist.js` ligne 141
 
 ```js
 function openExportMenu(anchor) {
@@ -16602,7 +17566,7 @@ function openExportMenu(anchor) {
 
 Lit les mots-clés séparés par des virgules.
 
-`app/ui/js/settings.js` ligne 245
+`app/ui/js/settings.js` ligne 298
 
 ```js
 function categoryValues() {
@@ -16919,7 +17883,7 @@ function renderClock(clock) {
 
 Mélanger, mélanger en espaçant les artistes, retirer les doublons.
 
-`app/ui/js/playlist.js` ligne 175
+`app/ui/js/playlist.js` ligne 178
 
 ```js
 function openShuffleMenu(anchor) {
@@ -16968,7 +17932,7 @@ export function virtualList(container, rowHeight, renderRow, renderEmpty) {
 
 Construit une ligne de la playlist à la demande de la liste virtuelle.
 
-`app/ui/js/playlist.js` ligne 13
+`app/ui/js/playlist.js` ligne 14
 
 ```js
 function playlistRow(i) {
@@ -16990,7 +17954,7 @@ function playlistRow(i) {
 
 Applique les motifs d'attente reçus aux entrées et redessine seulement les lignes visibles.
 
-`app/ui/js/playlist.js` ligne 67
+`app/ui/js/playlist.js` ligne 69
 
 ```js
 export function setBlocked(list) {
@@ -17004,7 +17968,7 @@ export function setBlocked(list) {
 
 Demande l'emplacement du fichier M3U, nommé par défaut avec la date du jour.
 
-`app/ui/js/playlist.js` ligne 187
+`app/ui/js/playlist.js` ligne 190
 
 ```js
 async function saveM3u() {
@@ -17643,7 +18607,7 @@ function sourceLabel(name, v) {
 
 Lit le formulaire des réglages du chat, avec le jeton saisi ou l'oubli du jeton.
 
-`app/ui/js/settings.js` ligne 205
+`app/ui/js/settings.js` ligne 258
 
 ```js
 function chatValues(forget) {
@@ -18222,7 +19186,7 @@ export function apply(saved) {
 
 Numéro, titre avec son origine (grille, demande), artiste, durée et boutons : charger sur A ou B, renvoyer en playlist, retirer.
 
-`app/ui/js/queue.js` ligne 11
+`app/ui/js/queue.js` ligne 12
 
 ```js
 function queueRow(i) {
@@ -18244,7 +19208,7 @@ function queueRow(i) {
 
 Met à jour la liste, le nombre de titres, la durée totale et l'aide quand la file est vide.
 
-`app/ui/js/queue.js` ligne 50
+`app/ui/js/queue.js` ligne 52
 
 ```js
 export function renderQueue(payload) {
@@ -18665,7 +19629,7 @@ export function init() {
 
 Passe le port de 4455 à 4456 (ou l'inverse) quand on change de logiciel, sauf port personnalisé.
 
-`app/ui/js/settings.js` ligne 336
+`app/ui/js/settings.js` ligne 389
 
 ```js
 const auraForm = $("#aura-form").elements;
@@ -19138,7 +20102,7 @@ function secs(v) {
 
 Reconnaît une voix à son dossier VOIX pour lui donner l'étiquette « Voix ».
 
-`app/ui/js/queue.js` ligne 7
+`app/ui/js/queue.js` ligne 8
 
 ```js
 const isVoice = (path) => /[\\/]voix[\\/][^\\/]+$/i.test(path || "");
@@ -19148,7 +20112,7 @@ const isVoice = (path) => /[\\/]voix[\\/][^\\/]+$/i.test(path || "");
 
 Compteur et bouton Stop pendant l'enregistrement d'une voix, bouton d'annulation visible.
 
-`app/ui/js/queue.js` ligne 60
+`app/ui/js/queue.js` ligne 62
 
 ```js
 export function renderVoiceRec(st) {
@@ -19193,7 +20157,7 @@ async function pickHourJingle(form) {
 
 Vérifie que le dossier choisi s'appelle VOIX, puis enregistre les avances et le dossier.
 
-`app/ui/js/settings.js` ligne 363
+`app/ui/js/settings.js` ligne 445
 
 ```js
 $("#voicetrack-form").addEventListener("submit", (e) => {
@@ -19206,6 +20170,78 @@ $("#voicetrack-form").addEventListener("submit", (e) => {
   }
   saveForm("#voicetrack-result", () => invoke("save_voicetrack", { voicetrack: { lead_s: v.lead_s, next_s: v.next_s, dir: dir || null } }));
 });
+```
+
+### [UI-231] Ligne ciblée
+
+Chemin du titre visé par le menu Type ouvert.
+
+`app/ui/js/kindmenu.js` ligne 3
+
+```js
+let target = null;
+```
+
+### [UI-232] Ligne avec menu Type
+
+Marque une ligne avec son chemin et son type pour le menu du clic droit ; les voix en sont exclues.
+
+`app/ui/js/kindmenu.js` ligne 6
+
+```js
+export function tagRow(row, path, kind) {
+  if (!path || /[\\/]voix[\\/][^\\/]+$/i.test(path)) return;
+  row.dataset.kindPath = path;
+  row.dataset.kindNow = kind || "morceau";
+}
+```
+
+### [UI-233] Ouverture du menu Type
+
+Coche le type actuel et place le menu sous le pointeur sans sortir de la fenêtre.
+
+`app/ui/js/kindmenu.js` ligne 13
+
+```js
+function open(e, row) {
+  target = row.dataset.kindPath;
+  const now = row.dataset.kindNow;
+  const m = $("#kind-menu");
+  m.querySelectorAll("[data-kind]").forEach((b) => {
+    const on = b.dataset.kind === now;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  m.classList.remove("hidden");
+  const w = m.offsetWidth;
+  const h = m.offsetHeight;
+…
+```
+
+### [UI-234] Formulaire de la base
+
+Bascule SQLite / MariaDB, lecture du formulaire et affichage de l'état de la base en service.
+
+`app/ui/js/settings.js` ligne 196
+
+```js
+function setBackend(backend) {
+  const form = $("#database-form");
+  form.dataset.backend = backend;
+  $$("#db-backend [data-backend]").forEach((b) => b.classList.toggle("active", b.dataset.backend === backend));
+}
+```
+
+### [UI-235] Actions de la base
+
+Test de connexion, copie vers MariaDB, affichage et copie du script SQL, enregistrement.
+
+`app/ui/js/settings.js` ligne 416
+
+```js
+$$("#db-backend [data-backend]").forEach((b) =>
+  b.addEventListener("click", () => setBackend(b.dataset.backend)),
+);
 ```
 
 
@@ -19336,7 +20372,7 @@ Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique
 
 Étiquette qui suit le pointeur et curseur pendant le glisser.
 
-`app/ui/style.css` ligne 511
+`app/ui/style.css` ligne 521
 
 ```css
 .drag-ghost {
@@ -19358,7 +20394,7 @@ Outils de panneau, lignes, titres en attente, marqueurs de dépôt et historique
 
 Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
-`app/ui/style.css` ligne 530
+`app/ui/style.css` ligne 540
 
 ```css
 .fx { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -19368,7 +20404,7 @@ Cadre commun de Voice FX et de la Sound FX, onglets et listes de préréglages.
 
 VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
-`app/ui/style.css` ligne 548
+`app/ui/style.css` ligne 558
 
 ```css
 .vfx-main { display: grid; grid-template-columns: 78px 1fr 60px; gap: 8px; height: 48px; }
@@ -19378,7 +20414,7 @@ VERROU, PARLER, ducking, vumètre micro, curseurs et égaliseur.
 
 Grille de pads, état de lecture et menu de pad.
 
-`app/ui/style.css` ligne 587
+`app/ui/style.css` ligne 597
 
 ```css
 .soundfx { flex: 1 0 196px; min-height: 196px; overflow: hidden; }
@@ -19388,7 +20424,7 @@ Grille de pads, état de lecture et menu de pad.
 
 Boutons matériels, scènes et sources audio.
 
-`app/ui/style.css` ligne 629
+`app/ui/style.css` ligne 639
 
 ```css
 .obs-status { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -19398,7 +20434,7 @@ Boutons matériels, scènes et sources audio.
 
 Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À propos.
 
-`app/ui/style.css` ligne 657
+`app/ui/style.css` ligne 667
 
 ```css
 .about-head { display: flex; flex-direction: column; gap: 4px; }
@@ -19408,7 +20444,7 @@ Fenêtre des réglages, onglets, formulaires, liste des sorties et onglet À pro
 
 Pile des notifications et notification de mise à jour.
 
-`app/ui/style.css` ligne 853
+`app/ui/style.css` ligne 863
 
 ```css
 .toasts { position: fixed; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -19418,7 +20454,7 @@ Pile des notifications et notification de mise à jour.
 
 Sortie audio et résumé de la diffusion.
 
-`app/ui/style.css` ligne 872
+`app/ui/style.css` ligne 882
 
 ```css
 .statusbar {
@@ -19436,7 +20472,7 @@ Sortie audio et résumé de la diffusion.
 
 Masque un élément quel que soit son style.
 
-`app/ui/style.css` ligne 909
+`app/ui/style.css` ligne 919
 
 ```css
 .hidden { display: none !important; }
@@ -19446,7 +20482,7 @@ Masque un élément quel que soit son style.
 
 Image de fond assombrie sous la page ; barre du haut, platines, mix, groupes de panneaux et menus translucides qui floutent ce qui est derrière eux (backdrop-filter).
 
-`app/ui/style.css` ligne 883
+`app/ui/style.css` ligne 893
 
 ```css
 html.glass body {
@@ -19460,7 +20496,7 @@ html.glass body {
 
 Mise en page de l'onglet dans les Réglages : liste des serveurs, en-tête, tuiles, graphique, tableaux, formulaires, journal et barre d'enregistrement.
 
-`app/ui/style.css` ligne 762
+`app/ui/style.css` ligne 772
 
 ```css
 .tab-page.ice-tab { padding: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); overflow: hidden; }
@@ -19500,7 +20536,7 @@ Ligne VOL sous les boutons d'une platine : curseur à la couleur de la platine, 
 
 Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrandissement plein écran.
 
-`app/ui/style.css` ligne 912
+`app/ui/style.css` ligne 922
 
 ```css
 .deck-id { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: center; }
@@ -19510,7 +20546,7 @@ Vignette 60 px avec note de remplacement, ligne de format en police fixe, agrand
 
 Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitch n'est pas à 0 %.
 
-`app/ui/style.css` ligne 951
+`app/ui/style.css` ligne 961
 
 ```css
 .deck-pitch { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 210px; }
@@ -19520,7 +20556,7 @@ Curseur aligné à droite des boutons ; valeur encadrée en orange quand le pitc
 
 Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
-`app/ui/style.css` ligne 969
+`app/ui/style.css` ligne 979
 
 ```css
 .deck-head .cue-btn {
@@ -19542,7 +20578,7 @@ Pastille dans l'en-tête de la platine, jaune quand la pré-écoute est active.
 
 Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et menu de disposition.
 
-`app/ui/style.css` ligne 990
+`app/ui/style.css` ligne 1000
 
 ```css
 .dock { display: flex; min-height: 0; min-width: 0; }
@@ -19552,7 +20588,7 @@ Colonnes, groupes à onglets, séparateurs, repère de dépôt, boutons A/B/C et
 
 Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
-`app/ui/style.css` ligne 1031
+`app/ui/style.css` ligne 1041
 
 ```css
 .pg-body > .panel { container-type: inline-size; }
@@ -19562,7 +20598,7 @@ Tableaux, outils et chat qui se resserrent selon la largeur de leur panneau.
 
 Repère du premier titre de la file À suivre.
 
-`app/ui/style.css` ligne 1050
+`app/ui/style.css` ligne 1060
 
 ```css
 #qrows .row.next-up { box-shadow: inset 3px 0 0 var(--accent); }
@@ -19572,7 +20608,7 @@ Repère du premier titre de la file À suivre.
 
 Sections, lignes action / touche / global / effacer, touche en cours de capture, encadré d'avertissement.
 
-`app/ui/style.css` ligne 1056
+`app/ui/style.css` ligne 1066
 
 ```css
 .sc-list { display: flex; flex-direction: column; gap: 4px; }
@@ -19582,7 +20618,7 @@ Sections, lignes action / touche / global / effacer, touche en cours de capture,
 
 Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et maintenu sur les pads, curseurs désactivés.
 
-`app/ui/style.css` ligne 1068
+`app/ui/style.css` ligne 1078
 
 ```css
 .vfx-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -19592,7 +20628,7 @@ Liste des presets, boutons segmentés, pastilles de couleur, symboles boucle et 
 
 Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, survol, groupes, verre dépoli en mode glassmorphisme.
 
-`app/ui/style.css` ligne 1086
+`app/ui/style.css` ligne 1096
 
 ```css
 .select-menu { position: fixed; z-index: 300; max-width: min(420px, 90vw); overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); outline: none; }
@@ -19602,7 +20638,7 @@ Menu des listes déroulantes dessiné par BLAST : coche sur l'option choisie, su
 
 Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne ou erreur.
 
-`app/ui/style.css` ligne 1096
+`app/ui/style.css` ligne 1106
 
 ```css
 .antenna-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
@@ -19612,7 +20648,7 @@ Vert : connecté ; jaune : attention ; rouge clignotant : silence à l'antenne o
 
 Colonnes de la liste des liaisons MIDI.
 
-`app/ui/style.css` ligne 1104
+`app/ui/style.css` ligne 1114
 
 ```css
 .midi-row { grid-template-columns: minmax(0, 1fr) 170px 96px 34px; }
@@ -19632,7 +20668,7 @@ Canevas plein cadre, repli sur le remplissage sans onde, repère de fin audible 
 
 Étiquette « Voix » dans la file et bouton Voix clignotant pendant l'enregistrement.
 
-`app/ui/style.css` ligne 494
+`app/ui/style.css` ligne 504
 
 ```css
 .kind-tag.voix { border-color: var(--accent); color: var(--accent); }
@@ -19646,6 +20682,16 @@ Encadré du réglage d'heure pile ; le jingle est grisé tant que la case n'est 
 
 ```css
 .hour-box { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-alt); }
+```
+
+### [STY-36] Style du menu Type et de la base
+
+Coche du type actuel, couleurs de l'état de la base, cadre du script SQL, champs MariaDB masqués en SQLite.
+
+`app/ui/style.css` ligne 494
+
+```css
+.kind-menu .btn { justify-content: space-between; text-align: left; }
 ```
 
 
@@ -19785,7 +20831,7 @@ Renommer, choisir un son, vider.
 
 Sortie audio et résumé de diffusion.
 
-`app/ui/index.html` ligne 460
+`app/ui/index.html` ligne 469
 
 ```html
 <footer class="statusbar">
@@ -19798,7 +20844,7 @@ Sortie audio et résumé de diffusion.
 
 Fenêtre des réglages et ses onglets.
 
-`app/ui/index.html` ligne 471
+`app/ui/index.html` ligne 480
 
 ```html
 <div id="settings" class="modal hidden" role="dialog" aria-modal="true">
@@ -19813,7 +20859,7 @@ Fenêtre des réglages et ses onglets.
 
 Liste et formulaire des sorties Icecast / Shoutcast.
 
-`app/ui/index.html` ligne 493
+`app/ui/index.html` ligne 502
 
 ```html
 <section class="tab-page" data-page="cast">
@@ -19828,7 +20874,7 @@ Liste et formulaire des sorties Icecast / Shoutcast.
 
 Connexion à obs-websocket et source « Now Playing ».
 
-`app/ui/index.html` ligne 554
+`app/ui/index.html` ligne 563
 
 ```html
 <section class="tab-page hidden" data-page="aura">
@@ -19841,22 +20887,18 @@ Connexion à obs-websocket et source « Now Playing ».
 
 Règles de séparation et conservation de l'historique.
 
-`app/ui/index.html` ligne 617
+`app/ui/index.html` ligne 626
 
 ```html
 <section class="tab-page hidden" data-page="automation">
-  <form class="form" id="automation-form">
-    <p class="muted">Règles de séparation appliquées quand BLAST choisit lui-même le titre suivant (auto-mix, bouton Suivant, FONDU vers une platine vide). Les titres concernés sont marqués d'une horloge dans la playlist et passés en attendant leur tour. Si aucun titre ne respecte les règles, le premier passe quand même et BLAST te prévient.</p>
-    <div class="grid2">
-      <label class="check span2"><input type="checkbox" name="enabled"> Activer les règles de séparation</label>
-      <label>Même artiste : pas avant (minutes)<input type="number" name="artist_minutes" min="0" max="1440" step="5"></label>
+  <div class="form-section">Base de données</div>
 ```
 
 ### [HTM-15] Réglages : Audio
 
 Micro, retour et sortie audio.
 
-`app/ui/index.html` ligne 667
+`app/ui/index.html` ligne 716
 
 ```html
 
@@ -19866,7 +20908,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 983
+`app/ui/index.html` ligne 1032
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -19911,7 +20953,7 @@ Tout, Morceaux, Jingles, Pubs.
 
 Catégorie et période de l'export CSV de l'historique.
 
-`app/ui/index.html` ligne 436
+`app/ui/index.html` ligne 445
 
 ```html
 <div id="export-menu" class="pad-menu export-menu hidden">
@@ -19926,7 +20968,7 @@ Catégorie et période de l'export CSV de l'historique.
 
 Mots-clés de dossier des jingles et des pubs.
 
-`app/ui/index.html` ligne 652
+`app/ui/index.html` ligne 701
 
 ```html
 <form class="form" id="categories-form">
@@ -19941,7 +20983,7 @@ Mots-clés de dossier des jingles et des pubs.
 
 Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissement.
 
-`app/ui/index.html` ligne 925
+`app/ui/index.html` ligne 974
 
 ```html
 <section class="tab-page hidden" data-page="appearance">
@@ -19956,7 +20998,7 @@ Verre dépoli, image de fond et curseurs de flou, d'opacité et d'assombrissemen
 
 Bibliothèque, catégories, grilles et planning de la semaine.
 
-`app/ui/index.html` ligne 785
+`app/ui/index.html` ligne 834
 
 ```html
 <section class="tab-page hidden" data-page="rotation">
@@ -19971,7 +21013,7 @@ Bibliothèque, catégories, grilles et planning de la semaine.
 
 Actions de mélange et de nettoyage de la playlist.
 
-`app/ui/index.html` ligne 453
+`app/ui/index.html` ligne 462
 
 ```html
 <div id="shuffle-menu" class="pad-menu shuffle-menu hidden">
@@ -19985,7 +21027,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Émissions des grilles : nom, couleur, fichier M3U, explications.
 
-`app/ui/index.html` ligne 884
+`app/ui/index.html` ligne 933
 
 ```html
 <div class="rot-page rot-split" data-rotpage="programs" hidden>
@@ -20015,7 +21057,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 1012
+`app/ui/index.html` ligne 1061
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -20030,7 +21072,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 1020
+`app/ui/index.html` ligne 1069
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -20045,7 +21087,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 1033
+`app/ui/index.html` ligne 1082
 
 ```html
 <header class="ice-head">
@@ -20060,7 +21102,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 1055
+`app/ui/index.html` ligne 1104
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -20075,7 +21117,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1082
+`app/ui/index.html` ligne 1131
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -20090,7 +21132,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1147
+`app/ui/index.html` ligne 1196
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -20105,7 +21147,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1198
+`app/ui/index.html` ligne 1247
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -20120,7 +21162,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1215
+`app/ui/index.html` ligne 1264
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -20135,7 +21177,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1228
+`app/ui/index.html` ligne 1277
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -20150,7 +21192,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1280
+`app/ui/index.html` ligne 1329
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -20165,7 +21207,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1308
+`app/ui/index.html` ligne 1357
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -20175,7 +21217,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1295
+`app/ui/index.html` ligne 1344
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -20205,7 +21247,7 @@ Messages, champ d'envoi et file des demandes, à côté de la playlist et de l'h
 
 Sources (Twitch direct : chaîne, compte, jeton ; Social Stream Ninja : identifiant de session), connexion au démarrage, commandes des viewers.
 
-`app/ui/index.html` ligne 580
+`app/ui/index.html` ligne 589
 
 ```html
 <section class="tab-page hidden" data-page="chat">
@@ -20310,7 +21352,7 @@ Curseur PITCH (−16 à +16 %) et valeur cliquable pour revenir à 0 %.
 
 Choix de la sortie de pré-écoute : même sortie (gauche/droite) ou une sortie dédiée.
 
-`app/ui/index.html` ligne 754
+`app/ui/index.html` ligne 803
 
 ```html
 <label class="span2">Pré-écoute (bouton CUE des platines)
@@ -20346,7 +21388,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 992
+`app/ui/index.html` ligne 1041
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -20437,7 +21479,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1311
+`app/ui/index.html` ligne 1360
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -20452,7 +21494,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 950
+`app/ui/index.html` ligne 999
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -20497,7 +21539,7 @@ Dans le menu d'un pad : choix normal, boucle ou maintenu, et pastilles de couleu
 
 Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les réglages audio.
 
-`app/ui/index.html` ligne 764
+`app/ui/index.html` ligne 813
 
 ```html
 <div class="grid2">
@@ -20512,7 +21554,7 @@ Case EBU R128 et niveau visé (−14, −16, −18 ou −23 LUFS) dans les régl
 
 Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
-`app/ui/index.html` ligne 559
+`app/ui/index.html` ligne 568
 
 ```html
 <label class="span2">Logiciel
@@ -20527,7 +21569,7 @@ Liste OBS Studio ou Black-Lab LENS dans Réglages → Aura.
 
 Alarme de silence et codeur RDS dans la barre d'état.
 
-`app/ui/index.html` ligne 465
+`app/ui/index.html` ligne 474
 
 ```html
   <span id="antenna-silence" class="antenna-pill hidden"></span>
@@ -20540,7 +21582,7 @@ Alarme de silence et codeur RDS dans la barre d'état.
 
 Alarme de silence et codeur RDS dans les réglages.
 
-`app/ui/index.html` ligne 668
+`app/ui/index.html` ligne 717
 
 ```html
 <section class="tab-page hidden" data-page="antenna">
@@ -20555,7 +21597,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 962
+`app/ui/index.html` ligne 1011
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -20570,7 +21612,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1243
+`app/ui/index.html` ligne 1292
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -20585,7 +21627,7 @@ Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, s
 
 Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
-`app/ui/index.html` ligne 715
+`app/ui/index.html` ligne 764
 
 ```html
 <div class="form-section">Sortie émetteur</div>
@@ -20600,7 +21642,7 @@ Choix de la carte son de l'émetteur dans l'onglet Antenne FM, avec son état.
 
 Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
 
-`app/ui/index.html` ligne 518
+`app/ui/index.html` ligne 527
 
 ```html
 <label>Format
@@ -20615,7 +21657,7 @@ Choix MP3, Opus ou Ogg Vorbis dans les réglages d'une sortie.
 
 Choix de la sortie dédiée à OBS ou LENS dans les réglages audio, avec son état.
 
-`app/ui/index.html` ligne 758
+`app/ui/index.html` ligne 807
 
 ```html
   <label class="span2">Son antenne vers OBS / LENS
@@ -20659,7 +21701,7 @@ Même barre que HTM-69 pour la platine B.
 
 Genres et artistes exclus, durée minimale et maximale, temps de repos avant de rejouer un titre.
 
-`app/ui/index.html` ligne 826
+`app/ui/index.html` ligne 875
 
 ```html
 <div class="grid2">
@@ -20689,7 +21731,7 @@ Enregistrement d'une voix depuis le panneau À suivre, avec bouton d'annulation.
 
 Case « Démarrer à l'heure pile » et jingle de l'heure d'une grille.
 
-`app/ui/index.html` ligne 872
+`app/ui/index.html` ligne 921
 
 ```html
 <div class="hour-box">
@@ -20704,7 +21746,7 @@ Case « Démarrer à l'heure pile » et jingle de l'heure d'une grille.
 
 Même réglage que HTM-73 pour une émission.
 
-`app/ui/index.html` ligne 896
+`app/ui/index.html` ligne 945
 
 ```html
 <div class="hour-box">
@@ -20719,7 +21761,7 @@ Même réglage que HTM-73 pour une émission.
 
 Avances de la voix et du titre suivant, dossier des voix.
 
-`app/ui/index.html` ligne 636
+`app/ui/index.html` ligne 685
 
 ```html
 <form class="form" id="voicetrack-form">
@@ -20728,4 +21770,34 @@ Avances de la voix et du titre suivant, dossier des voix.
     <label>La voix démarre avant la fin du titre (s)<input type="number" name="lead_s" min="0" max="30" step="0.5"></label>
     <label>Le titre suivant démarre avant la fin de la voix (s)<input type="number" name="next_s" min="0" max="30" step="0.5"></label>
     <label class="span2">Dossier des voix (vide = dossier Musique/BLAST/VOIX)<input name="dir" placeholder="Le dossier doit s'appeler VOIX"></label>
+```
+
+### [HTM-76] Menu Type d'un titre
+
+Menu du clic droit sur une ligne de la playlist, de la file À suivre ou de l'historique.
+
+`app/ui/index.html` ligne 436
+
+```html
+<div id="kind-menu" class="pad-menu kind-menu hidden" role="menu">
+  <div class="menu-title">Type de ce titre</div>
+  <button type="button" class="btn ghost small wide" data-kind="auto" title="Revenir au classement par dossier (Réglages → Automatisation → Catégories)">Automatique (dossier)</button>
+  <button type="button" class="btn ghost small wide" data-kind="morceau">Morceau</button>
+  <button type="button" class="btn ghost small wide" data-kind="jingle">Jingle</button>
+  <button type="button" class="btn ghost small wide" data-kind="pub">Pub</button>
+```
+
+### [HTM-77] Réglages de la base de données
+
+Choix SQLite ou MariaDB, connexion, test, copie vers MariaDB, script de création et état.
+
+`app/ui/index.html` ligne 629
+
+```html
+<form class="form" id="database-form" data-backend="sqlite">
+  <p class="muted">Historique et bibliothèque. En local, un fichier SQLite sur ce poste. Avec MariaDB / MySQL, plusieurs postes d'une même radio partagent l'historique, les règles de séparation et la rotation ; grilles et catégories restent propres à chaque poste. Les postes doivent voir la musique au même chemin (lecteur ou partage réseau).</p>
+  <div class="seg" id="db-backend">
+    <button type="button" data-backend="sqlite">Locale (SQLite)</button>
+    <button type="button" data-backend="mysql">MariaDB / MySQL</button>
+  </div>
 ```

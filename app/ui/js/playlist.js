@@ -1,6 +1,7 @@
 import { $, $$, S, T, send, toast, fmt, ico, invoke, confirmClick, AUDIO_EXT } from "./core.js";
 import { freeDeck } from "./decks.js";
 import { virtualList } from "./vlist.js";
+import { tagRow } from "./kindmenu.js";
 
 const KIND_LABEL = { morceau: "Morceau", jingle: "Jingle", pub: "Pub" };
 let history = { all: [], morceau: [], jingle: [], pub: [], stats: null, current: null, capacity: 200 };
@@ -54,6 +55,7 @@ function playlistRow(i) {
     row.title = `${row.title}\nEn attente (règles de séparation) : ${e.blocked}`;
   }
   $(".artist", row).textContent = e.artist;
+  tagRow(row, e.path, e.kind);
   return row;
 }
 
@@ -108,6 +110,7 @@ function historyRow(i) {
   $(".air-dot", el).classList.toggle("on", r.on_air);
   $(".air-dot", el).title = r.on_air ? "Diffusé pendant une diffusion en direct" : "Joué hors diffusion";
   $(".n", el).textContent = r.listeners != null ? r.listeners : "–";
+  tagRow(el, r.path, r.kind);
   return el;
 }
 

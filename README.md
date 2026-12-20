@@ -23,7 +23,8 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 - ✅ Deux platines avec pochette, forme d'onde (partie jouée colorée, clic pour se déplacer, zone de fondu et fin audible), format du fichier, pitch, pré-écoute (CUE), volume et VU-mètre propres, crossfade automatique ou manuel, auto-mix, bouton Suivant
 - ✅ Playlist de plusieurs dizaines de milliers de titres, mélange (avec espacement des artistes), retrait des doublons, enregistrement et ouverture en M3U, reprise automatique après un plantage
 - ✅ Grilles horaires (clockwheels) : catégories, grilles, émissions M3U, planning de la semaine, tirage pondéré
-- ✅ Règles de séparation artiste / titre, historique typé (morceaux, jingles, pubs) exportable
+- ✅ Règles de séparation artiste / titre, historique typé (morceaux, jingles, pubs) exportable, type corrigeable titre par titre (clic droit)
+- ✅ Base locale (SQLite) ou partagée entre plusieurs postes (MariaDB / MySQL), avec repli automatique en local si le serveur ne répond plus
 - ✅ Box à jingles, Sound FX (36 pads sur 3 pages)
 - ✅ Raccourcis clavier personnalisables (combinaisons, claviers macro), globaux au choix
 - ✅ Micro avec ducking automatique (niveau, descente et remontée réglables), égaliseur, effets de voix
@@ -185,6 +186,7 @@ Les captures OBS (SNAP) vont dans `Images\BLAST`.
 | File « À suivre » | Les titres qui passent **avant** la playlist : demandes `!request` acceptées, titres des grilles, titres envoyés depuis la playlist (bouton **→** ou glisser) ou fichiers déposés dessus. Réordonner au glisser, **↩** pour renvoyer un titre en tête de playlist, **✕** pour le retirer. Quand elle est vide, l'auto-mix reprend la playlist. Gardée après un redémarrage ou un plantage |
 | Historique | Panneau **HISTORIQUE** : chaque passage avec l'heure, le type (morceau, jingle, pub), la durée réellement diffusée, l'état de la diffusion et le nombre d'auditeurs ; filtres **Tout / Morceaux / Jingles / Pubs** ; **Exporter…** par catégorie et par période (mois en cours par défaut), pour les bilans et les déclarations de droits |
 | Grilles (clockwheels) | **Réglages → Grilles** : ajoute les dossiers de ta musique (**Bibliothèque**), crée des **Catégories** (genres, années, BPM, dossiers, type ; genres et artistes exclus, durée minimale et maximale, temps de repos « pas rejoué avant X h » ; le nombre de titres correspondants s'affiche en direct), compose des **Grilles** (suite de catégories jouée en boucle), crée des **Émissions** (une playlist M3U jouée dans l'ordre, pour un événement ou une émission spéciale) et peins le **Planning** de la semaine. Une catégorie peut aussi piocher dans une ou plusieurs playlists M3U (thème, style). Avec l'auto-mix actif, BLAST garde 3 titres d'avance dans la playlist selon la grille de l'heure (affichée à côté de MIX), en favorisant les titres pas entendus depuis longtemps et en respectant les règles de séparation ; tu peux tout corriger avant que ça passe |
+| Type d'un titre | Clic droit sur une ligne de la playlist, de la file À suivre ou de l'historique : **Morceau**, **Jingle**, **Pub**, ou **Automatique (dossier)** pour revenir au classement par nom de dossier. La correction est gardée dans la base (partagée entre postes avec MariaDB) et corrige aussi les passages déjà enregistrés |
 | Heure pile | Dans une grille ou une émission, coche **Démarrer à l'heure pile** : à l'heure, la file de l'heure précédente est remplacée ; un titre qui déborde a 30 s pour finir, sinon BLAST enchaîne en fondu. Un jingle ou une voix de l'heure peut passer par-dessus, musique baissée. Juste avant l'heure, l'auto-mix choisit des titres qui tiennent dans le temps restant |
 | Voice tracking | Bouton **Voix** du panneau À SUIVRE : enregistre ta voix sans l'envoyer à l'antenne, **Stop** la place en tête de la file (**✕** annule). Avec l'auto-mix, elle démarre 3 s avant la fin du titre en cours, musique baissée, et le titre suivant démarre 2 s avant la fin de la voix (réglable dans **Réglages → Automatisation**). Les voix sont rangées dans Musique/BLAST/VOIX |
 | Verre dépoli | **Réglages → Apparence** : choisis une image de fond, les panneaux deviennent translucides et floutés par-dessus ; flou, opacité et assombrissement réglables en direct, désactivable à tout moment |
@@ -243,6 +245,32 @@ passe propre, **secours** vers un autre flux si ta diffusion tombe, nom et genre
 
 Pour être écouté depuis Internet, il faut aussi ouvrir le port d'Icecast (8000 par défaut) dans le pare-feu de
 l'ordinateur et le rediriger sur ta box.
+
+## Plusieurs postes avec MariaDB / MySQL
+
+Par défaut, l'historique et la bibliothèque sont dans un fichier SQLite sur le poste. Pour que plusieurs postes
+d'une même radio partagent l'historique (et donc les règles de séparation et la rotation), BLAST peut utiliser une
+base MariaDB ou MySQL : sur ton NAS, un serveur de la radio ou un hébergement. Grilles, catégories et réglages
+restent propres à chaque poste. Les postes doivent voir la musique **au même chemin** (même lecteur réseau sous
+Windows, même point de montage sous Linux), puisque c'est le chemin qui identifie un titre.
+
+1. **Réglages → Automatisation → Base de données → MariaDB / MySQL**, puis **Script SQL de création…** : le
+   script s'affiche et est copié. Remplace `CHANGE_MOI` par un vrai mot de passe, puis lance-le en
+   administrateur (HeidiSQL, phpMyAdmin, ou `mariadb -u root -p < script.sql`). Il crée la base `blast` et
+   l'utilisateur `blast` ; BLAST crée ensuite lui-même ses tables.
+2. Pour limiter l'accès à ton réseau local, remplace `'blast'@'%'` par `'blast'@'192.168.1.%'` (adapte à ton
+   réseau). Sous MariaDB, si BLAST tourne sur la machine du serveur, crée aussi `'blast'@'localhost'`.
+3. Renseigne serveur, port (3306), base, utilisateur et mot de passe, puis **Tester la connexion**. Coche
+   **Connexion chiffrée (TLS)** si le serveur l'accepte ; un serveur avec son propre certificat (cas courant
+   sur un NAS) demande aussi **Accepter un certificat auto-signé**.
+4. **Copier vers MariaDB** envoie l'historique et la bibliothèque de ce poste (sans doublons : tu peux le faire
+   depuis chaque poste). Le fichier local est conservé.
+5. **Enregistrer** : BLAST bascule sur MariaDB.
+
+Si le serveur ne répond plus, BLAST continue de jouer, te prévient et écrit l'historique sur le poste ; il
+réessaie chaque minute et, au retour du serveur, y recopie les diffusions faites entre-temps.
+
+Le mot de passe est rangé dans le trousseau du système, comme ceux d'Icecast.
 
 ## Icecast sur un VPS par SSH
 

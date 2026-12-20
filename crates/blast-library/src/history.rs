@@ -53,6 +53,37 @@ impl History {
         self.store.backend()
     }
 
+    // [LIB-93]
+    pub fn poll(&mut self, now: i64, refresh: bool) -> (Option<String>, bool) {
+        let message = self.store.poll(now);
+        let reload = message.is_some() || (refresh && self.store.shared());
+        (message, reload && self.reload().is_ok())
+    }
+
+    pub fn shared(&self) -> bool {
+        self.store.shared()
+    }
+
+    // [LIB-94]
+    pub fn set_kind(
+        &mut self,
+        path: &str,
+        kind: Option<Kind>,
+        effective: Kind,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        self.store.set_kind(path, kind, effective, now)?;
+        self.reload()
+    }
+
+    pub fn kind_overrides(&self) -> Result<std::collections::HashMap<String, Kind>, StoreError> {
+        self.store.kind_overrides()
+    }
+
+    pub fn store(&self) -> &dyn HistoryStore {
+        self.store.as_ref()
+    }
+
     pub fn upsert_tracks(&mut self, tracks: &[TrackMeta], now: i64) -> Result<usize, StoreError> {
         self.store.upsert_tracks(tracks, now)
     }
@@ -98,7 +129,7 @@ impl History {
         now: i64,
         rules: &SeparationRules,
     ) -> Result<Option<Violation>, StoreError> {
-        if self.cache.covers(Kind::Morceau, now - rules_window(rules)) {
+        if !self.store.shared() && self.cache.covers(Kind::Morceau, now - rules_window(rules)) {
             check_rules(&self.cache, path, title, artist, now, rules)
         } else {
             self.store_lookups.set(self.store_lookups.get() + 1);

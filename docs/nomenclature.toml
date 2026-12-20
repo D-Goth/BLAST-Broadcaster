@@ -27,6 +27,8 @@ HOT = "Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST)"
 THM = "Thèmes de couleurs"
 CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque"
 VTR = "Voice tracking et départ à l'heure pile (contrôleur)"
+DBS = "Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur)"
+SQL = "Script SQL de création de la base MariaDB / MySQL"
 UI = "Interface : modules JavaScript"
 STY = "Interface : feuille de style"
 HTM = "Interface : structure de la page"
@@ -4745,3 +4747,247 @@ definition = "Ouvre le sélecteur de fichier audio et reporte le chemin dans le 
 [codes.UI-230]
 titre = "Enregistrement des réglages de voice tracking"
 definition = "Vérifie que le dossier choisi s'appelle VOIX, puis enregistre les avances et le dossier."
+
+[codes.LIB-66]
+titre = "Empreinte d'un chemin"
+definition = "Hachage FNV-1a 64 bits d'un chemin de fichier : clé d'unicité des titres et des diffusions dans MariaDB, où un chemin TEXT ne peut pas être indexé en entier."
+
+[codes.LIB-67]
+titre = "Correction du type (SQLite)"
+definition = "Enregistre ou efface le type forcé d'un titre (créé s'il est inconnu) et met le type effectif sur ses diffusions passées."
+
+[codes.LIB-68]
+titre = "Types forcés (SQLite)"
+definition = "Rend les titres dont le type a été corrigé à la main, avec ce type."
+
+[codes.LIB-69]
+titre = "Import de diffusions (SQLite)"
+definition = "Ajoute des diffusions venant d'une autre base en ignorant celles déjà présentes (même fichier, même heure de départ)."
+
+[codes.LIB-70]
+titre = "Version du schéma MariaDB"
+definition = "Numéro de version du schéma, écrit dans blast_meta."
+
+[codes.LIB-71]
+titre = "Tables MariaDB"
+definition = "blast_meta, tracks et historique_diffusion en InnoDB utf8mb4 (comparaisons sans tenir compte de la casse), créées si elles manquent ; unicité par empreinte de chemin et par diffusion."
+
+[codes.LIB-72]
+titre = "Script de création"
+definition = "Script SQL livré avec BLAST pour créer la base et l'utilisateur, affiché et copié depuis les réglages."
+
+[codes.LIB-73]
+titre = "Paramètres de connexion MariaDB"
+definition = "Serveur, port, base, utilisateur, mot de passe, TLS et acceptation d'un certificat auto-signé."
+
+[codes.LIB-74]
+titre = "Magasin MariaDB / MySQL"
+definition = "Connexion unique sous RefCell (le magasin n'est utilisé que par le contrôleur), libellé, version du serveur et drapeau de connexion rompue."
+
+[codes.LIB-75]
+titre = "Coupe d'un texte"
+definition = "Tronque un texte au nombre de caractères de sa colonne pour ne pas être refusé en mode strict."
+
+[codes.LIB-76]
+titre = "Connexion MariaDB"
+definition = "Ouvre la connexion TCP (délais de connexion, lecture et écriture bornés, TLS rustls en option), crée les tables manquantes et lit la version du serveur."
+
+[codes.LIB-77]
+titre = "Message d'erreur MariaDB"
+definition = "Traduit les erreurs courantes (accès refusé, base absente, droits insuffisants, TLS) en message compréhensible."
+
+[codes.LIB-78]
+titre = "Règles de séparation (MariaDB)"
+definition = "Dernière diffusion du titre (par empreinte de chemin, ou titre et artiste) et de l'artiste depuis une date, sur toute la base, donc tous postes confondus."
+
+[codes.LIB-79]
+titre = "Mise à jour des titres (MariaDB)"
+definition = "Insère ou met à jour les titres scannés par lot, dans une transaction, sans toucher au type forcé."
+
+[codes.LIB-80]
+titre = "Diffusion (MariaDB)"
+definition = "Enregistre une diffusion ; si un autre poste l'a déjà enregistrée à la même seconde, reprend sa ligne sans compter deux passages."
+
+[codes.LIB-81]
+titre = "Correction du type (MariaDB)"
+definition = "Même rôle que LIB-67 sur MariaDB, partagé entre les postes."
+
+[codes.LIB-82]
+titre = "Import de diffusions (MariaDB)"
+definition = "INSERT IGNORE par paquets de 500, puis recalcul du nombre de passages et du dernier passage de chaque titre ; rend le nombre de diffusions ajoutées."
+
+[codes.LIB-83]
+titre = "Identifiants locaux en panne"
+definition = "Décalage ajouté aux identifiants des diffusions écrites en local pendant une panne, pour les distinguer de ceux de MariaDB."
+
+[codes.LIB-84]
+titre = "Délai entre deux essais"
+definition = "Une minute entre deux tentatives de reconnexion à MariaDB."
+
+[codes.LIB-85]
+titre = "Délai de connexion"
+definition = "Trois secondes au plus pour joindre MariaDB à l'ouverture et aux nouveaux essais."
+
+[codes.LIB-86]
+titre = "Magasin avec bascule"
+definition = "MariaDB quand il répond, sinon la base SQLite du poste ; garde l'heure de début de panne et le message à remonter."
+
+[codes.LIB-87]
+titre = "Ouverture avec bascule"
+definition = "Tente la connexion à MariaDB ; en cas d'échec, démarre en local et note la panne."
+
+[codes.LIB-88]
+titre = "Lecture avec bascule"
+definition = "Lit dans MariaDB ; si la connexion est rompue pendant la lecture, passe en local et relit là."
+
+[codes.LIB-89]
+titre = "Écriture avec bascule"
+definition = "Écrit dans MariaDB ; si la connexion est rompue, passe en local et écrit là ; une erreur de requête ordinaire est remontée telle quelle."
+
+[codes.LIB-90]
+titre = "Surveillance de la connexion"
+definition = "Remonte le message de panne, puis chaque minute retente MariaDB ; au retour, recopie les diffusions faites en local depuis le début de la panne."
+
+[codes.LIB-91]
+titre = "Diffusion avec bascule"
+definition = "Une diffusion écrite en local reçoit un identifiant décalé, pour que sa fin soit enregistrée au bon endroit."
+
+[codes.LIB-92]
+titre = "Copie d'une base vers une autre"
+definition = "Copie les titres, les types forcés et toutes les diffusions, sans doublons ; rend le nombre de titres envoyés et de diffusions ajoutées."
+
+[codes.LIB-93]
+titre = "Surveillance de l'historique"
+definition = "Transmet les messages de la base et, avec une base partagée, recharge régulièrement les derniers passages pour voir ceux des autres postes."
+
+[codes.LIB-94]
+titre = "Correction du type (historique)"
+definition = "Enregistre la correction dans la base puis recharge les derniers passages affichés."
+
+[codes.SQL-01]
+titre = "Création de la base"
+definition = "Base blast en utf8mb4."
+
+[codes.SQL-02]
+titre = "Création de l'utilisateur"
+definition = "Utilisateur blast, joignable depuis le réseau ; CHANGE_MOI est à remplacer par un vrai mot de passe."
+
+[codes.SQL-03]
+titre = "Droits de l'utilisateur"
+definition = "Lecture, écriture et création des tables sur la seule base blast."
+
+[codes.DBS-01]
+titre = "État de la base"
+definition = "Nombre de titres et de diffusions, libellé de la base en service et si elle est partagée ; affiché dans les réglages."
+
+[codes.DBS-02]
+titre = "État partagé"
+definition = "État de la base partagé entre le contrôleur, qui le met à jour, et les réglages, qui le lisent."
+
+[codes.DBS-03]
+titre = "Ouverture de la base"
+definition = "SQLite du poste, ou MariaDB avec bascule sur le SQLite du poste ; le mot de passe vient du trousseau du système."
+
+[codes.DBS-04]
+titre = "Rafraîchissement partagé"
+definition = "Toutes les 30 s, une base partagée recharge les derniers passages."
+
+[codes.DBS-05]
+titre = "État de la base (contrôleur)"
+definition = "Réglages de la base, chemin du fichier SQLite, état partagé et heure du dernier rafraîchissement."
+
+[codes.DBS-06]
+titre = "Mise à jour de l'état"
+definition = "Recalcule l'état de la base affiché dans les réglages."
+
+[codes.DBS-07]
+titre = "Chargement des types forcés"
+definition = "Lit les types forcés dans la base et reclasse la playlist et la file À suivre."
+
+[codes.DBS-08]
+titre = "Changement de base"
+definition = "Rouvre la base quand ses réglages changent."
+
+[codes.DBS-09]
+titre = "Réouverture de la base"
+definition = "Rouvre la base, recharge les types forcés, la bibliothèque de la rotation, l'état et l'historique affiché."
+
+[codes.DBS-10]
+titre = "Surveillance de la base"
+definition = "Transmet les messages de panne et de retour de MariaDB, et recharge l'historique d'une base partagée."
+
+[codes.DBS-11]
+titre = "Correction du type d'un titre"
+definition = "Applique le type choisi (ou le retour au classement par dossier) à la playlist, à la file, à la rotation et à la base."
+
+[codes.DBS-12]
+titre = "Lecture de l'historique pour l'export"
+definition = "Rend les diffusions d'une période depuis la base en service, pour l'export CSV."
+
+[codes.CFG-42]
+titre = "Type de base"
+definition = "SQLite locale ou MariaDB / MySQL."
+
+[codes.CFG-43]
+titre = "Réglages de la base"
+definition = "Type de base, serveur, port, base, utilisateur, TLS et certificat auto-signé ; le mot de passe est dans le trousseau."
+
+[codes.CFG-44]
+titre = "Vérification des réglages de la base"
+definition = "Exige serveur, port et utilisateur, et un nom de base fait de lettres, chiffres et _."
+
+[codes.SEC-10]
+titre = "Clé du mot de passe MariaDB"
+definition = "Nom du mot de passe MariaDB dans le trousseau du système."
+
+[codes.APP-63]
+titre = "Commande save_database"
+definition = "Vérifie les réglages de la base, range le mot de passe dans le trousseau et enregistre."
+
+[codes.APP-64]
+titre = "Paramètres de test"
+definition = "Construit la connexion MariaDB à partir du formulaire, avec le mot de passe saisi ou celui du trousseau."
+
+[codes.APP-65]
+titre = "Commande test_database"
+definition = "Se connecte, crée les tables si besoin et rend la version du serveur et le contenu de la base."
+
+[codes.APP-66]
+titre = "Commande copy_to_mysql"
+definition = "Copie la base SQLite du poste vers MariaDB puis demande au contrôleur de recharger."
+
+[codes.APP-67]
+titre = "Commande database_script"
+definition = "Rend le script SQL de création de la base."
+
+[codes.HTM-76]
+titre = "Menu Type d'un titre"
+definition = "Menu du clic droit sur une ligne de la playlist, de la file À suivre ou de l'historique."
+
+[codes.HTM-77]
+titre = "Réglages de la base de données"
+definition = "Choix SQLite ou MariaDB, connexion, test, copie vers MariaDB, script de création et état."
+
+[codes.STY-36]
+titre = "Style du menu Type et de la base"
+definition = "Coche du type actuel, couleurs de l'état de la base, cadre du script SQL, champs MariaDB masqués en SQLite."
+
+[codes.UI-231]
+titre = "Ligne ciblée"
+definition = "Chemin du titre visé par le menu Type ouvert."
+
+[codes.UI-232]
+titre = "Ligne avec menu Type"
+definition = "Marque une ligne avec son chemin et son type pour le menu du clic droit ; les voix en sont exclues."
+
+[codes.UI-233]
+titre = "Ouverture du menu Type"
+definition = "Coche le type actuel et place le menu sous le pointeur sans sortir de la fenêtre."
+
+[codes.UI-234]
+titre = "Formulaire de la base"
+definition = "Bascule SQLite / MariaDB, lecture du formulaire et affichage de l'état de la base en service."
+
+[codes.UI-235]
+titre = "Actions de la base"
+definition = "Test de connexion, copie vers MariaDB, affichage et copie du script SQL, enregistrement."

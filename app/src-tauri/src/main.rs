@@ -3,6 +3,7 @@
 mod api;
 mod config;
 mod controller;
+mod database;
 mod hotkeys;
 mod icecast;
 mod journal;
@@ -42,12 +43,14 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let secrets = Arc::new(secrets::Secrets::default());
     let cfg_midi = cfg.midi.clone();
+    let lib_info = database::SharedLibInfo::default();
     let tx = controller::spawn(
         app.handle().clone(),
         secrets.clone(),
         cfg.clone(),
         warning,
         db_path.clone(),
+        lib_info.clone(),
     )?;
     let files: Vec<PathBuf> = std::env::args_os()
         .skip(1)
@@ -75,6 +78,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         config_path,
         db_path,
         secrets,
+        lib_info,
         ice: icecast::IceManager::new(data_dir, config_dir),
     });
     app.manage(hotkeys::Hotkeys::default());
@@ -123,6 +127,10 @@ fn main() {
             api::deck_cover,
             api::deck_wave,
             api::save_voicetrack,
+            api::save_database,
+            api::test_database,
+            api::copy_to_mysql,
+            api::database_script,
             api::test_aura,
             api::save_audio,
             api::save_voice,

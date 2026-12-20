@@ -4,6 +4,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use blast_core::DeckId;
+use blast_library::Kind;
 
 use crate::config::AppConfig;
 
@@ -159,6 +160,22 @@ pub enum UiCommand {
     CastStart,
     CastStop,
     VoiceRecord,
+    SetKind {
+        path: PathBuf,
+        kind: Option<Kind>,
+    },
+    LibraryReload,
+    #[serde(skip)]
+    HistoryRows {
+        from: i64,
+        to: i64,
+        kind: Option<Kind>,
+        reply: crossbeam_channel::Sender<Result<Vec<blast_library::HistoryRow>, String>>,
+    },
+    #[serde(skip)]
+    RotationTracks {
+        reply: crossbeam_channel::Sender<Vec<blast_library::LibraryTrack>>,
+    },
     VoiceStop {
         keep: bool,
     },
