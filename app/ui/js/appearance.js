@@ -109,6 +109,12 @@ export async function loadAppearance() {
 }
 
 export function init() {
+  // [UI-236]
+  $("#window-reset").addEventListener("click", () =>
+    invoke("reset_window")
+      .then(() => setResult("#window-reset-result", "ok", "Taille par défaut, fenêtre centrée."))
+      .catch((err) => setResult("#window-reset-result", "err", String(err))),
+  );
   const form = $("#appearance-form");
   form.addEventListener("input", editLive);
   form.addEventListener("submit", (e) => e.preventDefault());

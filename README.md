@@ -58,6 +58,7 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 **Interface**
 - ✅ Thèmes personnalisables et partageables (Light, Dark et Black-Lab fournis), couleur par platine, mode rainbow
 - ✅ Verre dépoli sur une image de fond, Linux et Windows
+- ✅ Taille et position de la fenêtre mémorisées (réinitialisables dans Réglages → Apparence)
 - ✅ Installateurs Windows (`.exe`) et Linux (`.deb`, AppImage) signés, mise à jour intégrée en un clic
 
 ## Modules

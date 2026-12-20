@@ -103,6 +103,11 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(window_flags())
+                .build(),
+        )
+        .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(hotkeys::on_shortcut)
                 .build(),
@@ -131,6 +136,7 @@ fn main() {
             api::test_database,
             api::copy_to_mysql,
             api::database_script,
+            api::reset_window,
             api::test_aura,
             api::save_audio,
             api::save_voice,
@@ -195,8 +201,16 @@ fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
     }
 }
 
+// [APP-68]
+pub(crate) fn window_flags() -> tauri_plugin_window_state::StateFlags {
+    use tauri_plugin_window_state::StateFlags;
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
+
 // [APP-49]
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
+    use tauri_plugin_window_state::AppHandleExt;
+    let _ = handle.save_window_state(window_flags());
     let Some(state) = handle.try_state::<api::App>() else {
         return;
     };

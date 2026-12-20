@@ -1114,6 +1114,21 @@ pub fn database_script() -> &'static str {
     blast_library::MYSQL_SCRIPT
 }
 
+// [APP-69]
+#[tauri::command]
+pub fn reset_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    use tauri_plugin_window_state::AppHandleExt;
+    let app = window.app_handle();
+    if let Ok(dir) = app.path().app_config_dir() {
+        let _ = std::fs::remove_file(dir.join(app.filename()));
+    }
+    let _ = window.unmaximize();
+    window
+        .set_size(tauri::LogicalSize::new(1280.0, 820.0))
+        .and_then(|_| window.center())
+        .map_err(|e| e.to_string())
+}
+
 // [APP-62]
 #[tauri::command]
 pub fn save_voicetrack(

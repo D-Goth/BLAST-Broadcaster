@@ -4991,3 +4991,19 @@ definition = "Bascule SQLite / MariaDB, lecture du formulaire et affichage de l'
 [codes.UI-235]
 titre = "Actions de la base"
 definition = "Test de connexion, copie vers MariaDB, affichage et copie du script SQL, enregistrement."
+
+[codes.APP-68]
+titre = "Fenêtre mémorisée"
+definition = "Ce que le module window-state retient de la fenêtre : taille, position et agrandissement ; enregistré aussi avant une mise à jour ou un arrêt par BLAST."
+
+[codes.APP-69]
+titre = "Commande reset_window"
+definition = "Efface l'état mémorisé de la fenêtre, la remet à 1280 × 820 et la centre."
+
+[codes.HTM-78]
+titre = "Réglage de la fenêtre"
+definition = "Explication de la mémorisation de la fenêtre et bouton de réinitialisation, dans Apparence."
+
+[codes.UI-236]
+titre = "Réinitialisation de la fenêtre"
+definition = "Appelle reset_window et affiche le résultat."

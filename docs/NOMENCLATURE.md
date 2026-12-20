@@ -39,7 +39,7 @@ ne pas le modifier à la main.
 | [`LIVE`](#live) | Chat en direct (blast-live, en préparation) | 30 |
 | [`ICE`](#ice) | Serveur Icecast : configuration icecast.xml, statistiques, administration et processus (blast-ice) | 45 |
 | [`CLI`](#cli) | Outil en ligne de commande « blast » (blast-cli) | 14 |
-| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 67 |
+| [`APP`](#app) | Démarrage de l'application et commandes Tauri | 69 |
 | [`CFG`](#cfg) | Réglages enregistrés (config.toml) | 44 |
 | [`SEC`](#sec) | Mots de passe dans le trousseau du système | 10 |
 | [`ICM`](#icm) | Gestion des serveurs Icecast côté application | 32 |
@@ -52,9 +52,9 @@ ne pas le modifier à la main.
 | [`VTR`](#vtr) | Voice tracking et départ à l'heure pile (contrôleur) | 25 |
 | [`DBS`](#dbs) | Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur) | 12 |
 | [`SQL`](#sql) | Script SQL de création de la base MariaDB / MySQL | 3 |
-| [`UI`](#ui) | Interface : modules JavaScript | 234 |
+| [`UI`](#ui) | Interface : modules JavaScript | 235 |
 | [`STY`](#sty) | Interface : feuille de style | 36 |
-| [`HTM`](#htm) | Interface : structure de la page | 77 |
+| [`HTM`](#htm) | Interface : structure de la page | 78 |
 
 ## CORE
 
@@ -7977,13 +7977,13 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(hotkeys::on_shortcut)
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(window_flags())
                 .build(),
         )
-        .setup(setup)
-        .invoke_handler(tauri::generate_handler![
-            api::blast,
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkeys::on_shortcut)
 …
 ```
 
@@ -8762,7 +8762,7 @@ pub async fn rotation_counts(
 
 À la sortie, demande au contrôleur d'écrire la playlist et attend jusqu'à 5 s.
 
-`app/src-tauri/src/main.rs` ligne 191
+`app/src-tauri/src/main.rs` ligne 197
 
 ```rust
 fn on_event(handle: &tauri::AppHandle, event: tauri::RunEvent) {
@@ -8855,10 +8855,12 @@ pub async fn install_update(
 
 Arrête le serveur Icecast lancé par BLAST et enregistre la playlist ; utilisé à la fermeture et avant une mise à jour.
 
-`app/src-tauri/src/main.rs` ligne 198
+`app/src-tauri/src/main.rs` ligne 210
 
 ```rust
 pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
+    use tauri_plugin_window_state::AppHandleExt;
+    let _ = handle.save_window_state(window_flags());
     let Some(state) = handle.try_state::<api::App>() else {
         return;
     };
@@ -8868,8 +8870,6 @@ pub(crate) fn prepare_exit(handle: &tauri::AppHandle) {
         .map(|c| c.icecast.servers.clone())
         .unwrap_or_default();
     state.ice.stop_on_exit(&servers);
-    let (done, wait) = crossbeam_channel::bounded(1);
-    if state
 …
 ```
 
@@ -8998,7 +8998,7 @@ pub fn save_antenna(
 
 Envoie au codeur le PS et un RadioText d'essai, hors du fil de l'interface.
 
-`app/src-tauri/src/api.rs` ligne 1129
+`app/src-tauri/src/api.rs` ligne 1144
 
 ```rust
 #[tauri::command]
@@ -9020,7 +9020,7 @@ pub async fn test_rds(antenna: crate::config::AntennaSettings) -> Result<String,
 
 Appareils MIDI disponibles et ouverts.
 
-`app/src-tauri/src/api.rs` ligne 1153
+`app/src-tauri/src/api.rs` ligne 1168
 
 ```rust
 #[tauri::command]
@@ -9033,7 +9033,7 @@ pub fn midi_ports(midi: tauri::State<'_, crate::midi::Midi>) -> crate::midi::Mid
 
 Nettoie, ouvre les appareils choisis et enregistre ; un appareil introuvable est signalé sans bloquer l'enregistrement.
 
-`app/src-tauri/src/api.rs` ligne 1159
+`app/src-tauri/src/api.rs` ligne 1174
 
 ```rust
 #[tauri::command]
@@ -9055,7 +9055,7 @@ pub fn save_midi(
 
 Envoie au plus 256 messages aux voyants.
 
-`app/src-tauri/src/api.rs` ligne 1176
+`app/src-tauri/src/api.rs` ligne 1191
 
 ```rust
 #[tauri::command]
@@ -9096,7 +9096,7 @@ pub async fn deck_wave(
 
 Enregistre les réglages du voice tracking après les avoir bornés.
 
-`app/src-tauri/src/api.rs` ligne 1117
+`app/src-tauri/src/api.rs` ligne 1132
 
 ```rust
 #[tauri::command]
@@ -9209,6 +9209,41 @@ Rend le script SQL de création de la base.
 pub fn database_script() -> &'static str {
     blast_library::MYSQL_SCRIPT
 }
+```
+
+### [APP-68] Fenêtre mémorisée
+
+Ce que le module window-state retient de la fenêtre : taille, position et agrandissement ; enregistré aussi avant une mise à jour ou un arrêt par BLAST.
+
+`app/src-tauri/src/main.rs` ligne 204
+
+```rust
+pub(crate) fn window_flags() -> tauri_plugin_window_state::StateFlags {
+    use tauri_plugin_window_state::StateFlags;
+    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED
+}
+```
+
+### [APP-69] Commande reset_window
+
+Efface l'état mémorisé de la fenêtre, la remet à 1280 × 820 et la centre.
+
+`app/src-tauri/src/api.rs` ligne 1117
+
+```rust
+#[tauri::command]
+pub fn reset_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    use tauri_plugin_window_state::AppHandleExt;
+    let app = window.app_handle();
+    if let Ok(dir) = app.path().app_config_dir() {
+        let _ = std::fs::remove_file(dir.join(app.filename()));
+    }
+    let _ = window.unmaximize();
+    window
+        .set_size(tauri::LogicalSize::new(1280.0, 820.0))
+        .and_then(|_| window.center())
+        .map_err(|e| e.to_string())
+…
 ```
 
 
@@ -20244,6 +20279,20 @@ $$("#db-backend [data-backend]").forEach((b) =>
 );
 ```
 
+### [UI-236] Réinitialisation de la fenêtre
+
+Appelle reset_window et affiche le résultat.
+
+`app/ui/js/appearance.js` ligne 112
+
+```js
+$("#window-reset").addEventListener("click", () =>
+  invoke("reset_window")
+    .then(() => setResult("#window-reset-result", "ok", "Taille par défaut, fenêtre centrée."))
+    .catch((err) => setResult("#window-reset-result", "err", String(err))),
+);
+```
+
 
 ## STY
 
@@ -20908,7 +20957,7 @@ Micro, retour et sortie audio.
 
 Version, mises à jour et diagnostic.
 
-`app/ui/index.html` ligne 1032
+`app/ui/index.html` ligne 1041
 
 ```html
 <section class="tab-page hidden" data-page="about">
@@ -21057,7 +21106,7 @@ Actions de mélange et de nettoyage de la playlist.
 
 Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi à droite.
 
-`app/ui/index.html` ligne 1061
+`app/ui/index.html` ligne 1070
 
 ```html
 <section class="tab-page hidden ice-tab" data-page="icecast">
@@ -21072,7 +21121,7 @@ Onglet des Réglages : liste des serveurs à gauche, contenu du serveur choisi �
 
 Présentation, installations détectées et ajout d'un serveur local ou distant.
 
-`app/ui/index.html` ligne 1069
+`app/ui/index.html` ligne 1078
 
 ```html
 <div class="ice-welcome" id="ice-welcome">
@@ -21087,7 +21136,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 État, nom, adresse, version, boutons page web, Redémarrer, Arrêter et Démarrer.
 
-`app/ui/index.html` ligne 1082
+`app/ui/index.html` ligne 1091
 
 ```html
 <header class="ice-head">
@@ -21102,7 +21151,7 @@ Présentation, installations détectées et ajout d'un serveur local ou distant.
 
 Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des auditeurs et tableau des mountpoints ; sans flux, explication du point de montage et bouton de sortie vers /live.
 
-`app/ui/index.html` ligne 1104
+`app/ui/index.html` ligne 1113
 
 ```html
 <div class="ice-page" data-ipage="dash">
@@ -21117,7 +21166,7 @@ Tuiles (auditeurs, pic, sources, durée, débit, connexions), graphique des audi
 
 Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute, limites, chemins, journalisation.
 
-`app/ui/index.html` ligne 1131
+`app/ui/index.html` ligne 1140
 
 ```html
 <div class="ice-page hidden" data-ipage="config">
@@ -21132,7 +21181,7 @@ Fichier, droit d'écriture et formulaire : serveur, sécurité, ports d'écoute,
 
 Explication (onglet facultatif), liste des mountpoints déclarés et formulaire : accès, secours, présentation, annuaire, sortie BLAST.
 
-`app/ui/index.html` ligne 1196
+`app/ui/index.html` ligne 1205
 
 ```html
 <div class="ice-page hidden" data-ipage="mounts">
@@ -21147,7 +21196,7 @@ Explication (onglet facultatif), liste des mountpoints déclarés et formulaire 
 
 Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
-`app/ui/index.html` ligne 1247
+`app/ui/index.html` ligne 1256
 
 ```html
 <div class="ice-page hidden" data-ipage="listeners">
@@ -21162,7 +21211,7 @@ Choix du mountpoint et tableau des auditeurs avec déconnexion.
 
 Erreurs, accès ou console, suivi en direct.
 
-`app/ui/index.html` ligne 1264
+`app/ui/index.html` ligne 1273
 
 ```html
 <div class="ice-page hidden" data-ipage="log">
@@ -21177,7 +21226,7 @@ Erreurs, accès ou console, suivi en direct.
 
 Profil : emplacement, installation, configuration, accès admin et démarrage.
 
-`app/ui/index.html` ligne 1277
+`app/ui/index.html` ligne 1286
 
 ```html
 <div class="ice-page hidden" data-ipage="profile">
@@ -21192,7 +21241,7 @@ Profil : emplacement, installation, configuration, accès admin et démarrage.
 
 Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer et redémarrer.
 
-`app/ui/index.html` ligne 1329
+`app/ui/index.html` ligne 1338
 
 ```html
 <footer class="ice-savebar hidden" id="ice-savebar">
@@ -21207,7 +21256,7 @@ Apparaît quand la configuration a changé : annuler, enregistrer, enregistrer e
 
 Menu flottant des actions sur un mountpoint.
 
-`app/ui/index.html` ligne 1357
+`app/ui/index.html` ligne 1366
 
 ```html
 <div id="ice-menu" class="pad-menu ice-menu hidden"></div>
@@ -21217,7 +21266,7 @@ Menu flottant des actions sur un mountpoint.
 
 Panneau flottant sous le bouton DIFFUSER : en-tête, titre, sorties, total et boutons.
 
-`app/ui/index.html` ligne 1344
+`app/ui/index.html` ligne 1353
 
 ```html
 <div id="cast-panel" class="pad-menu cast-panel hidden">
@@ -21388,7 +21437,7 @@ Bouton de pré-écoute de la platine B.
 
 Indique si la copie vient d'un paquet (mise à jour intégrée) ou des sources (git pull).
 
-`app/ui/index.html` ligne 1041
+`app/ui/index.html` ligne 1050
 
 ```html
 <p class="muted" id="about-mode"></p>
@@ -21479,7 +21528,7 @@ Boutons A, B, C et menu de disposition dans la barre du haut.
 
 Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'onglet.
 
-`app/ui/index.html` ligne 1360
+`app/ui/index.html` ligne 1369
 
 ```html
 <div id="layout-menu" class="layout-menu" hidden></div>
@@ -21494,7 +21543,7 @@ Menu des panneaux du bureau et repère de dépôt affiché pendant un glisser d'
 
 Explications, avertissements, liste des raccourcis et retour aux raccourcis d'origine.
 
-`app/ui/index.html` ligne 999
+`app/ui/index.html` ligne 1008
 
 ```html
 <section class="tab-page hidden" data-page="shortcuts">
@@ -21597,7 +21646,7 @@ Alarme de silence et codeur RDS dans les réglages.
 
 Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre.
 
-`app/ui/index.html` ligne 1011
+`app/ui/index.html` ligne 1020
 
 ```html
 <section class="tab-page hidden" data-page="studio">
@@ -21612,7 +21661,7 @@ Choix du contrôleur et de la sortie des voyants, liste des actions à apprendre
 
 Adresse, port, utilisateur, clé, fichier de configuration, service, journaux, sudo, bouton Tester SSH.
 
-`app/ui/index.html` ligne 1292
+`app/ui/index.html` ligne 1301
 
 ```html
 <div class="form-section" data-where="remote">Administration par SSH (configuration, démarrage, journaux)</div>
@@ -21799,5 +21848,20 @@ Choix SQLite ou MariaDB, connexion, test, copie vers MariaDB, script de créatio
   <div class="seg" id="db-backend">
     <button type="button" data-backend="sqlite">Locale (SQLite)</button>
     <button type="button" data-backend="mysql">MariaDB / MySQL</button>
+  </div>
+```
+
+### [HTM-78] Réglage de la fenêtre
+
+Explication de la mémorisation de la fenêtre et bouton de réinitialisation, dans Apparence.
+
+`app/ui/index.html` ligne 998
+
+```html
+<div class="form">
+  <p class="muted">La taille, la position et l'agrandissement de la fenêtre sont mémorisés à la fermeture et retrouvés au prochain lancement.</p>
+  <div class="form-actions">
+    <button type="button" class="btn ghost small" id="window-reset">Réinitialiser la fenêtre</button>
+    <span class="form-result" id="window-reset-result"></span>
   </div>
 ```
