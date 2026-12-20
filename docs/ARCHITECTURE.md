@@ -436,6 +436,33 @@ par-dessus la musique, sur des voix « cart » du mixeur (numéros à partir de 
 arrêt séparé des pads) ([MIX-16], [CTL-131]). Chaque lancement est un passage de type jingle.
 Les sons de la Sound FX (pads) restent hors historique.
 
+## Base partagée MariaDB / MySQL (M4d)
+
+Toute la base passe par le trait `HistoryStore` ([LIB-25]) : `SqliteStore` pour le fichier local, `MysqlStore`
+([LIB-74]) pour MariaDB. En mode MariaDB, le contrôleur ouvre un `FailoverStore` ([LIB-86]) qui enveloppe les
+deux : il lit et écrit dans MariaDB, et dès qu'une connexion se rompt (erreur réseau, TLS ou protocole, pas une
+simple erreur de requête) il passe sur le SQLite du poste ([LIB-88], [LIB-89]). Chaque minute, il retente la
+connexion ; au retour, il recopie les diffusions faites en local depuis le début de la panne ([LIB-90]). Les
+diffusions écrites en local reçoivent un identifiant décalé ([LIB-83]) pour que leur durée soit enregistrée au bon
+endroit. Les titres scannés sont aussi écrits dans le SQLite du poste, qui garde les dates de modification
+utilisées pour ne relire que les fichiers changés.
+
+Une base partagée ne peut pas se fier au cache des derniers passages ([LIB-30]) : les autres postes y écrivent
+aussi. Les règles de séparation interrogent donc toujours la base ([LIB-39]), et l'historique affiché est rechargé
+toutes les 30 s ([DBS-04]).
+
+Dans MariaDB, un chemin (TEXT) ne peut pas être indexé en entier : titres et diffusions sont identifiés par une
+empreinte FNV-1a 64 bits du chemin ([LIB-66]), unique pour les titres et unique avec l'heure de départ pour les
+diffusions. Deux postes qui enregistrent la même diffusion à la même seconde retombent donc sur une seule ligne
+([LIB-80]), et la copie depuis un poste ignore ce qui existe déjà ([LIB-82]). Les tables sont en utf8mb4 avec une
+collation insensible à la casse, comme les comparaisons `COLLATE NOCASE` de SQLite. Le script de création
+([LIB-72]) ne crée que la base et l'utilisateur ; BLAST crée ses tables ([LIB-71]).
+
+**Type par titre** : la colonne `kind_override` des titres garde un type forcé à la main ([LIB-67], [LIB-81]). Le
+contrôleur charge ces corrections dans les réglages de catégories ([DBS-07]) ; `classify` les regarde avant le nom
+des dossiers, si bien que playlist, file, rotation et historique suivent. Corriger un titre met aussi le bon type
+sur ses diffusions passées.
+
 ## Traitement audio (M6)
 
 Tout est écrit dans `blast-core/src/dsp.rs`, sans dépendance externe et sans allocation dans le thread audio.
@@ -512,6 +539,8 @@ reste disponible, ce qui permet à chacun de recompiler avec une autre version d
 L'encodage AAC (fdk-aac) a une licence de redistribution particulière : à traiter au jalon M9.
 La vérification des mises à jour utilise ureq, rustls, ring et rustls-platform-verifier (MIT, Apache 2.0, ISC) ;
 l'ouverture des liens et dossiers utilise open (MIT).
+Le pilote MariaDB / MySQL est la crate mysql (MIT / Apache 2.0) en version 100 % Rust, chiffrement par rustls et
+ring ; les certificats racines viennent de webpki-roots (CDLA-Permissive-2.0).
 
 ## Thèmes
 

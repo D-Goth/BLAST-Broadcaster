@@ -8,7 +8,7 @@ use crate::{
 };
 
 // [LIB-01]
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 // [LIB-02]
 const SCHEMA: &str = "
@@ -115,6 +115,7 @@ fn migrate(conn: &Connection) -> Result<(), rusqlite::Error> {
         ),
         ("tracks", "bpm", "REAL"),
         ("tracks", "mtime", "INTEGER"),
+        ("tracks", "kind_override", "TEXT"),
     ];
     for (table, column, decl) in columns {
         let exists: bool = conn
@@ -312,7 +313,8 @@ impl HistoryStore for SqliteStore {
         let mut st = self
             .conn
             .prepare_cached(
-                "SELECT path, title, artist, genre, year, bpm, duration, kind, play_count, last_played
+                "SELECT path, title, artist, genre, year, bpm, duration, COALESCE(kind_override, kind),
+                        play_count, last_played
                  FROM tracks ORDER BY path",
             )
             .map_err(err)?;
@@ -348,6 +350,89 @@ impl HistoryStore for SqliteStore {
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
+    // [LIB-67]
+    fn set_kind(
+        &mut self,
+        path: &str,
+        kind: Option<Kind>,
+        effective: Kind,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        let tx = self.conn.transaction().map_err(err)?;
+        tx.execute(
+            "INSERT INTO tracks(path, kind, kind_override, added_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(path) DO UPDATE SET kind_override = excluded.kind_override",
+            params![path, effective.as_str(), kind.map(Kind::as_str), now],
+        )
+        .map_err(err)?;
+        tx.execute(
+            "UPDATE historique_diffusion SET kind = ?2 WHERE path = ?1",
+            params![path, effective.as_str()],
+        )
+        .map_err(err)?;
+        tx.commit().map_err(err)
+    }
+
+    // [LIB-68]
+    fn kind_overrides(&self) -> Result<std::collections::HashMap<String, Kind>, StoreError> {
+        let mut st = self
+            .conn
+            .prepare_cached(
+                "SELECT path, kind_override FROM tracks WHERE kind_override IS NOT NULL",
+            )
+            .map_err(err)?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .map_err(err)?;
+        let mut out = std::collections::HashMap::new();
+        for r in rows {
+            let (p, k) = r.map_err(err)?;
+            if let Some(k) = Kind::parse(&k) {
+                out.insert(p, k);
+            }
+        }
+        Ok(out)
+    }
+
+    // [LIB-69]
+    fn import_plays(&mut self, rows: &[HistoryRow]) -> Result<usize, StoreError> {
+        let tx = self.conn.transaction().map_err(err)?;
+        let mut added = 0;
+        {
+            let mut exists = tx
+                .prepare_cached(
+                    "SELECT 1 FROM historique_diffusion WHERE path = ?1 AND started_at = ?2",
+                )
+                .map_err(err)?;
+            let mut insert = tx
+                .prepare_cached(
+                    "INSERT INTO historique_diffusion(path, title, artist, kind, started_at, duration_played, on_air, listeners)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                )
+                .map_err(err)?;
+            for r in rows {
+                if exists.exists(params![r.path, r.started_at]).map_err(err)? {
+                    continue;
+                }
+                insert
+                    .execute(params![
+                        r.path,
+                        r.title,
+                        r.artist,
+                        r.kind.as_str(),
+                        r.started_at,
+                        r.duration_played,
+                        r.on_air,
+                        r.listeners
+                    ])
+                    .map_err(err)?;
+                added += 1;
+            }
+        }
+        tx.commit().map_err(err)?;
+        Ok(added)
+    }
+
     // [LIB-18]
     fn stats(&self) -> Result<LibraryStats, StoreError> {
         let count = |sql: &str| self.conn.query_row(sql, [], |r| r.get(0)).map_err(err);
@@ -362,6 +447,44 @@ impl HistoryStore for SqliteStore {
 mod tests {
     use super::*;
     use crate::{check_rules, SeparationRules, Violation};
+
+    #[test]
+    fn kind_override_and_import_without_duplicates() {
+        let mut s = SqliteStore::open_in_memory().unwrap();
+        let meta = TrackMeta {
+            path: "/j/id.mp3".into(),
+            kind: Kind::Morceau,
+            ..Default::default()
+        };
+        s.upsert_tracks(std::slice::from_ref(&meta), 1).unwrap();
+        s.record_play(&play("/j/id.mp3", "", "", Kind::Morceau, 10))
+            .unwrap();
+        s.set_kind("/j/id.mp3", Some(Kind::Jingle), Kind::Jingle, 2)
+            .unwrap();
+        s.set_kind("/inconnu.mp3", Some(Kind::Pub), Kind::Pub, 2)
+            .unwrap();
+        assert_eq!(s.kind_overrides().unwrap().len(), 2);
+        s.upsert_tracks(std::slice::from_ref(&meta), 3).unwrap();
+        let t = s.tracks().unwrap();
+        assert_eq!(
+            t.iter().find(|t| t.path == "/j/id.mp3").unwrap().kind,
+            Kind::Jingle,
+            "le rescan garde la correction"
+        );
+        assert_eq!(
+            s.history_between(0, i64::MAX, Some(Kind::Jingle), 9)
+                .unwrap()
+                .len(),
+            1
+        );
+        s.set_kind("/j/id.mp3", None, Kind::Morceau, 4).unwrap();
+        assert_eq!(s.kind_overrides().unwrap().len(), 1);
+        let rows = s.history_between(0, i64::MAX, None, 9).unwrap();
+        assert_eq!(s.import_plays(&rows).unwrap(), 0);
+        let mut other = rows[0].clone();
+        other.started_at = 99;
+        assert_eq!(s.import_plays(&[other]).unwrap(), 1);
+    }
 
     pub fn play(path: &str, title: &str, artist: &str, kind: Kind, at: i64) -> NewPlay {
         NewPlay {
@@ -512,7 +635,7 @@ mod tests {
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(v, "3");
+        assert_eq!(v, "4");
         drop(lib);
         let _ = std::fs::remove_dir_all(dir);
     }

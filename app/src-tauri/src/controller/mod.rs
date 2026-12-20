@@ -5,6 +5,7 @@ mod chat;
 mod commands;
 mod decks;
 mod jingles;
+mod library_db;
 mod obs;
 mod pads;
 mod playlist_ops;
@@ -24,7 +25,7 @@ use std::time::Duration;
 
 use blast_core::engine::Engine;
 use blast_core::{master_preset, Command, Event, Track};
-use blast_library::{History, SqliteStore};
+use blast_library::History;
 use crossbeam_channel::{unbounded, Receiver, RecvTimeoutError, Sender};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -259,13 +260,20 @@ pub fn spawn(
     config: AppConfig,
     warning: Option<String>,
     db_path: PathBuf,
+    lib_info: crate::database::SharedLibInfo,
 ) -> Result<Sender<UiCommand>, String> {
     let (tx, rx) = unbounded();
     thread::Builder::new()
         .name("blast-controller".into())
         .spawn(move || {
             let audio = Audio::start(&config);
-            let (library, warning) = open_library(&db_path, config.automation.memory_size, warning);
+            let (library, warning) = open_library(
+                &db_path,
+                &config.database,
+                &secrets,
+                config.automation.memory_size,
+                warning,
+            );
             let mut c = Controller::new(
                 Box::new(TauriUi(app)),
                 rx,
@@ -275,6 +283,9 @@ pub fn spawn(
                 audio,
                 library,
             );
+            c.db.path = db_path.clone();
+            c.db.info = lib_info;
+            c.refresh_lib_info();
             c.restore_queue(db_path.with_file_name("playlist.json"));
             if c.chat.settings.autoconnect {
                 c.chat_connect();
@@ -288,11 +299,13 @@ pub fn spawn(
 // [CTL-09]
 fn open_library(
     db_path: &Path,
+    database: &crate::config::DatabaseSettings,
+    secrets: &Secrets,
     memory_size: u32,
     warning: Option<String>,
 ) -> (Option<History>, Option<String>) {
-    let opened = SqliteStore::open(db_path)
-        .and_then(|store| History::new(Box::new(store), memory_size as usize));
+    let opened = crate::database::open_store(db_path, database, secrets, now_secs())
+        .and_then(|store| History::new(store, memory_size as usize));
     match opened {
         Ok(h) => (Some(h), warning),
         Err(e) => {
@@ -348,6 +361,7 @@ struct Controller {
     chat: ChatState,
     antenna: antenna::AntennaState,
     vt: VoiceTrackState,
+    db: library_db::DbState,
 }
 
 impl Controller {
@@ -403,7 +417,9 @@ impl Controller {
             chat: ChatState::new(config.chat.clone()),
             antenna: antenna::AntennaState::new(config.antenna.clone()),
             vt: VoiceTrackState::new(config.voicetrack.clone(), voice_dir),
+            db: library_db::DbState::new(config.database.clone()),
         };
+        c.load_kind_overrides();
         c.send(Command::SetMasterParams(master_preset(&c.master_preset)));
         if c.obs.settings.auto_connect {
             c.obs_connect();
@@ -518,6 +534,20 @@ impl Controller {
             }
             UiCommand::CastStart => self.start_casting(),
             UiCommand::VoiceRecord => self.voice_record_start(),
+            UiCommand::SetKind { path, kind } => self.set_track_kind(path, kind),
+            UiCommand::LibraryReload => self.library_reload(),
+            UiCommand::HistoryRows {
+                from,
+                to,
+                kind,
+                reply,
+            } => {
+                let rows = self.history_rows(from, to, kind);
+                let _ = reply.send(rows);
+            }
+            UiCommand::RotationTracks { reply } => {
+                let _ = reply.send(self.rot.tracks.clone());
+            }
             UiCommand::VoiceStop { keep } => self.voice_record_stop(keep),
             UiCommand::CastStop => self.stop_casting(),
             UiCommand::Next { deck } => self.next(deck),
@@ -691,8 +721,10 @@ impl Controller {
         self.normalize = cfg.audio.normalize_target();
         self.sync_pads(&cfg.soundboard);
         self.sync_jingles(&cfg.jingles);
-        if cfg.categories != self.categories {
-            self.categories = cfg.categories;
+        let mut cats = cfg.categories;
+        cats.overrides = self.categories.overrides.clone();
+        if cats != self.categories {
+            self.categories = cats;
             if self.playlist.reclassify(&self.categories) {
                 self.emit_playlist();
             }
@@ -702,6 +734,7 @@ impl Controller {
         self.apply_chat(cfg.chat);
         self.apply_antenna(cfg.antenna);
         self.apply_voicetrack(cfg.voicetrack);
+        self.apply_database(cfg.database);
     }
 
     // [CTL-21]

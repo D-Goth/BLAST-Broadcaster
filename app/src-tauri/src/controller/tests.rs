@@ -972,3 +972,39 @@ fn voice_track_plays_over_the_end_and_starts_the_next_track() {
         "B part avant la fin de la voix, l'auto-mix est relâché"
     );
 }
+
+#[test]
+fn track_kind_correction_wins_over_folders_and_is_stored() {
+    let mut h = Harness::new("type");
+    let a = h.wav("a.wav");
+    let cats = h.c.categories.clone();
+    h.c.playlist
+        .insert(vec![crate::playlist::make_entry(&a, &cats)], None);
+    h.c.upnext
+        .insert(vec![crate::playlist::make_entry(&a, &cats)], None);
+    assert_eq!(h.c.playlist.entries()[0].kind, Kind::Morceau);
+    h.c.set_track_kind(a.clone(), Some(Kind::Pub));
+    assert_eq!(h.c.playlist.entries()[0].kind, Kind::Pub);
+    assert_eq!(h.c.upnext.entries()[0].kind, Kind::Pub);
+    let key = a.to_string_lossy().into_owned();
+    let stored = h.c.auto.history.as_ref().unwrap().kind_overrides().unwrap();
+    assert_eq!(stored.get(&key), Some(&Kind::Pub));
+    h.c.categories.overrides = Default::default();
+    h.c.load_kind_overrides();
+    assert_eq!(
+        h.c.playlist.entries()[0].kind,
+        Kind::Pub,
+        "relu depuis la base"
+    );
+    h.c.set_track_kind(a, None);
+    assert_eq!(h.c.playlist.entries()[0].kind, Kind::Morceau);
+    assert!(h
+        .c
+        .auto
+        .history
+        .as_ref()
+        .unwrap()
+        .kind_overrides()
+        .unwrap()
+        .is_empty());
+}

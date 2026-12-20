@@ -31,6 +31,9 @@ pub const CHAT_KEY: &str = "twitch";
 // [SEC-09]
 pub const SSN_KEY: &str = "ssn";
 
+// [SEC-10]
+pub const DB_KEY: &str = "mysql";
+
 // [SEC-07]
 pub fn ice_key(id: &str) -> String {
     format!("icecast:{id}")

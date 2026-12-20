@@ -491,6 +491,16 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
 .hour-jingle label { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .hour-jingle input { width: 100%; }
 .hour-box:not(.on) .hour-jingle { opacity: .5; pointer-events: none; }
+/* [STY-36] */
+.kind-menu .btn { justify-content: space-between; text-align: left; }
+.kind-menu .btn.on::after { content: "\2713"; margin-left: 8px; }
+.kind-menu .btn[data-kind="auto"].on::after { content: none; }
+.db-status.ok { color: var(--meter-low); }
+.db-status.err { color: var(--danger, #e5484d); }
+.db-script { margin: 0; padding: 10px; max-height: 180px; overflow: auto; font: 12px/1.5 var(--mono, monospace); background: var(--panel-alt); border: 1px solid var(--border); border-radius: 6px; white-space: pre-wrap; user-select: text; }
+#database-form[data-backend="sqlite"] .db-remote { display: none; }
+#database-form .checks { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+#database-form .seg { margin-bottom: 10px; }
 /* [STY-34] */
 .kind-tag.voix { border-color: var(--accent); color: var(--accent); }
 #voice-rec.recording { color: var(--accent); border-color: var(--accent); animation: blink 1s steps(2) infinite; }

@@ -228,6 +228,8 @@ impl Default for AutomationSettings {
 pub struct CategorySettings {
     pub jingle_keywords: Vec<String>,
     pub pub_keywords: Vec<String>,
+    #[serde(skip)]
+    pub overrides: std::sync::Arc<std::collections::HashMap<String, blast_library::Kind>>,
 }
 
 impl Default for CategorySettings {
@@ -235,6 +237,7 @@ impl Default for CategorySettings {
         Self {
             jingle_keywords: vec!["JINGLE".into()],
             pub_keywords: vec!["PUB".into(), "PUBLICITE".into()],
+            overrides: Default::default(),
         }
     }
 }
@@ -414,6 +417,86 @@ pub struct AppConfig {
     pub antenna: AntennaSettings,
     pub midi: MidiSettings,
     pub voicetrack: VoiceTrackSettings,
+    pub database: DatabaseSettings,
+}
+
+// [CFG-42]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DbBackend {
+    #[default]
+    Sqlite,
+    Mysql,
+}
+
+// [CFG-43]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DatabaseSettings {
+    pub backend: DbBackend,
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub user: String,
+    pub tls: bool,
+    pub accept_invalid_certs: bool,
+}
+
+impl Default for DatabaseSettings {
+    fn default() -> Self {
+        Self {
+            backend: DbBackend::Sqlite,
+            host: String::new(),
+            port: 3306,
+            database: "blast".into(),
+            user: "blast".into(),
+            tls: true,
+            accept_invalid_certs: false,
+        }
+    }
+}
+
+impl DatabaseSettings {
+    // [CFG-44]
+    pub fn validate(&mut self) -> Result<(), String> {
+        self.host = self.host.trim().to_string();
+        self.database = self.database.trim().to_string();
+        self.user = self.user.trim().to_string();
+        if self.backend == DbBackend::Sqlite {
+            return Ok(());
+        }
+        let ok = |s: &str| !s.is_empty() && s.len() <= 255 && !s.chars().any(char::is_control);
+        if !ok(&self.host) || self.port == 0 {
+            return Err("Indique l'adresse et le port du serveur MariaDB / MySQL.".into());
+        }
+        if !ok(&self.user) {
+            return Err("Indique l'utilisateur MariaDB / MySQL.".into());
+        }
+        let db_ok = !self.database.is_empty()
+            && self.database.len() <= 64
+            && self
+                .database
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
+        if !db_ok {
+            return Err(
+                "Nom de base invalide : lettres, chiffres et _ seulement (64 au plus).".into(),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn mysql(&self, password: String) -> blast_library::MysqlConfig {
+        blast_library::MysqlConfig {
+            host: self.host.clone(),
+            port: self.port,
+            database: self.database.clone(),
+            user: self.user.clone(),
+            password,
+            tls: self.tls,
+            accept_invalid_certs: self.accept_invalid_certs,
+        }
+    }
 }
 
 // [CFG-41]

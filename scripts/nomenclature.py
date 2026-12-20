@@ -8,11 +8,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFS = os.path.join(ROOT, "docs", "nomenclature.toml")
 DOC = os.path.join(ROOT, "docs", "NOMENCLATURE.md")
 SOURCES = ["crates", "app/src-tauri/src", "app/ui"]
-EXTENSIONS = (".rs", ".js", ".css", ".html")
+EXTENSIONS = (".rs", ".js", ".css", ".html", ".sql")
 TAG = re.compile(r"^\s*(?://|/\*|<!--)\s*\[([A-Z]+-\d{2,3})\]\s*(?:\*/|-->)?\s*$")
+SQL_TAG = re.compile(r"^\s*--\s*\[([A-Z]+-\d{2,3})\]\s*$")
 COMMENT = re.compile(r"^\s*(//|/\*|\*/|<!--)")
+SQL_COMMENT = re.compile(r"^\s*--")
 EXCERPT_LINES = 12
-LANG = {".rs": "rust", ".js": "js", ".css": "css", ".html": "html"}
+LANG = {".rs": "rust", ".js": "js", ".css": "css", ".html": "html", ".sql": "sql"}
 
 
 def source_files():
@@ -24,10 +26,14 @@ def source_files():
                     yield os.path.join(dirpath, name)
 
 
+def tag_of(line, ext):
+    return (SQL_TAG if ext == ".sql" else TAG).match(line)
+
+
 def excerpt(lines, start, ext):
     out, depth, opened = [], 0, False
     for line in lines[start:]:
-        if TAG.match(line):
+        if tag_of(line, ext):
             break
         out.append(line)
         if ext == ".html":
@@ -61,13 +67,13 @@ def scan():
         for i, line in enumerate(lines):
             if line.strip() == "#[cfg(test)]" and lines[i + 1 : i + 2] and re.match(r"\s*mod \w+ \{", lines[i + 1]):
                 in_tests = True
-            m = TAG.match(line)
+            m = tag_of(line, ext)
             if m:
                 code = m.group(1)
                 if code in tags:
                     problems.append(f"{rel}:{i + 1} : code {code} déjà utilisé dans {tags[code]['file']}")
                 tags[code] = {"file": rel, "line": i + 1, "excerpt": excerpt(lines, i + 1, ext), "lang": LANG[ext]}
-            elif COMMENT.match(line) and not in_tests:
+            elif (SQL_COMMENT if ext == ".sql" else COMMENT).match(line) and not in_tests:
                 problems.append(f"{rel}:{i + 1} : commentaire hors nomenclature : {line.strip()[:60]}")
     return tags, problems
 

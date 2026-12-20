@@ -1,6 +1,7 @@
 import { $, S, send, toast, fmt, confirmClick } from "./core.js";
 import { freeDeck } from "./decks.js";
 import { virtualList } from "./vlist.js";
+import { tagRow } from "./kindmenu.js";
 
 const KIND_LABEL = { jingle: "Jingle", pub: "Pub", voix: "Voix" };
 
@@ -44,6 +45,7 @@ function queueRow(i) {
     $(".title", row).prepend(tag);
   }
   $(".artist", row).textContent = e.artist;
+  tagRow(row, e.path, e.kind);
   return row;
 }
 

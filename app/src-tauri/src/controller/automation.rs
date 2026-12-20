@@ -259,6 +259,7 @@ impl Controller {
             self.auto.last_purge = Some(Instant::now());
             self.purge_history();
         }
+        self.library_poll();
         if self.auto.last_rules_refresh.elapsed() > RULES_REFRESH_EVERY {
             self.auto.last_rules_refresh = Instant::now();
             self.emit_blocked();
