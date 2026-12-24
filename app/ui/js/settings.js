@@ -180,6 +180,7 @@ function applySettings(view, keepSelection = true) {
     memory_size: view.automation.memory_size,
   });
   fillDatabase(view);
+  fillAuraAudio(view.aura_audio || {});
   const vt = view.voicetrack || {};
   fillForm($("#voicetrack-form"), { lead_s: vt.lead_s ?? 3, next_s: vt.next_s ?? 2, dir: vt.dir || "" });
   fillForm($("#categories-form"), {
@@ -204,6 +205,39 @@ export async function saveForm(resultId, run) {
     setResult(resultId, "ok", "Enregistré.");
   } catch (err) {
     setResult(resultId, "err", String(err));
+  }
+}
+
+// [UI-239]
+const AURA_FORMAT = { local: "Brut 32 bits flottant (sans perte)", network: "PCM 16 bits, environ 1,5 Mb/s" };
+
+function setAuraMode(mode) {
+  const form = $("#aura-audio-form");
+  form.dataset.mode = mode;
+  $$("#aura-audio-mode [data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+  $("#aura-audio-format").value = AURA_FORMAT[mode];
+}
+
+function fillAuraAudio(a) {
+  fillForm($("#aura-audio-form"), { enabled: !!a.enabled, port: a.port || 4460 });
+  setAuraMode(a.network ? "network" : "local");
+}
+
+// [UI-240]
+export function renderAuraAudio(st) {
+  const el = $("#aura-audio-status");
+  const a = st.aura_audio;
+  el.classList.remove("ok", "err");
+  if (!a) {
+    el.textContent = "";
+  } else if (a.client) {
+    el.classList.add("ok");
+    el.textContent = `LENS connecté (${a.client}).`;
+  } else if (a.listening) {
+    el.textContent = `En attente de LENS sur ${a.listening}.${a.error ? ` Dernier refus : ${a.error}` : ""}`;
+  } else {
+    el.classList.add("err");
+    el.textContent = a.error || "";
   }
 }
 
@@ -426,6 +460,17 @@ export function init() {
   $("#automation-form").addEventListener("submit", (e) => {
     e.preventDefault();
     saveForm("#automation-result", () => invoke("save_automation", { automation: automationValues() }));
+  });
+  // [UI-241]
+  $$("#aura-audio-mode [data-mode]").forEach((b) =>
+    b.addEventListener("click", () => setAuraMode(b.dataset.mode)),
+  );
+  $("#aura-audio-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = $("#aura-audio-form");
+    const v = formValues(form);
+    const aura_audio = { enabled: v.enabled, network: form.dataset.mode === "network", port: Number(v.port) || 4460 };
+    saveForm("#aura-audio-result", () => invoke("save_aura_audio", { aura_audio }));
   });
   // [UI-235]
   $$("#db-backend [data-backend]").forEach((b) =>

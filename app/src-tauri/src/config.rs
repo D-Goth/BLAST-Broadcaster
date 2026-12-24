@@ -418,6 +418,26 @@ pub struct AppConfig {
     pub midi: MidiSettings,
     pub voicetrack: VoiceTrackSettings,
     pub database: DatabaseSettings,
+    pub aura_audio: AuraAudioSettings,
+}
+
+// [CFG-45]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AuraAudioSettings {
+    pub enabled: bool,
+    pub network: bool,
+    pub port: u16,
+}
+
+impl Default for AuraAudioSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            network: false,
+            port: blast_cast::aura_audio::DEFAULT_PORT,
+        }
+    }
 }
 
 // [CFG-42]

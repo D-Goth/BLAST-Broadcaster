@@ -472,10 +472,12 @@ dependencies = [
  "mp3lame-encoder",
  "ogg",
  "opus",
+ "rtrb",
  "rubato",
  "serde",
  "serde_json",
  "serialport",
+ "sha2 0.10.9",
  "vorbis_rs",
 ]
 

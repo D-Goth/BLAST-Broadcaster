@@ -138,6 +138,7 @@ fn main() {
             api::copy_to_mysql,
             api::database_script,
             api::reset_window,
+            api::save_aura_audio,
             api::test_aura,
             api::save_audio,
             api::save_voice,

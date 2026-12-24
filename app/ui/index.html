@@ -585,6 +585,27 @@
             <button type="submit" class="btn accent small">Enregistrer</button>
           </div>
         </form>
+        <div class="form-section">Son vers LENS</div>
+        <!-- [HTM-80] -->
+        <form class="form" id="aura-audio-form" data-mode="local" autocomplete="off">
+          <label class="check"><input name="enabled" type="checkbox"> Envoyer le son antenne à LENS</label>
+          <p class="muted">Son traité, micro compris, sans pré-écoute. Pas de pilote ni de câble virtuel, sous Windows comme sous Linux : dans LENS, ajoutez la source audio « BLAST (Aura) ». Le changement prend effet au prochain démarrage de BLAST.</p>
+          <div class="seg" id="aura-audio-mode">
+            <button type="button" data-mode="local">Ce PC</button>
+            <button type="button" data-mode="network">Réseau local</button>
+          </div>
+          <div class="grid2">
+            <label>Port<input name="port" type="number" min="1024" max="65535"></label>
+            <label>Format<input id="aura-audio-format" readonly tabindex="-1"></label>
+          </div>
+          <p class="muted aura-net">En réseau, LENS se connecte avec le mot de passe Aura enregistré ci-dessus, et le port doit être ouvert dans le pare-feu du poste BLAST.</p>
+          <p class="muted" id="aura-audio-status"></p>
+          <div class="form-actions">
+            <span class="spacer"></span>
+            <span class="form-result" id="aura-audio-result"></span>
+            <button type="submit" class="btn accent small">Enregistrer</button>
+          </div>
+        </form>
       </section>
       <!-- [HTM-39] -->
       <section class="tab-page hidden" data-page="chat">
