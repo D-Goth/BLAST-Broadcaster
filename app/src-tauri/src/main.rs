@@ -13,6 +13,7 @@ mod secrets;
 mod ssh;
 mod themes;
 mod update;
+mod virtual_mic;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};

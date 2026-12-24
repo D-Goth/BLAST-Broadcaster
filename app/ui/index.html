@@ -808,7 +808,10 @@
             <label class="span2">Son antenne vers OBS / LENS
               <select name="obs_device"></select>
             </label>
-            <p class="muted span2"><span id="obs-out-status"></span> Envoie le son antenne traité (micro compris, sans pré-écoute) sur une sortie dédiée : dans OBS ou LENS, ajoutez la capture de cette sortie comme source audio, et coupez la capture du bureau pour ne pas entendre BLAST deux fois. Sous Windows, installez un câble audio virtuel (VB-CABLE par exemple) : choisissez « CABLE Input » ici et capturez « CABLE Output » dans OBS.</p>
+            <p class="muted span2"><span id="obs-out-status"></span> Envoie le son antenne traité (micro compris, sans pré-écoute) à OBS ou LENS. Coupez ensuite la capture du bureau dans OBS pour ne pas entendre BLAST deux fois. Le changement prend effet au prochain démarrage de BLAST.</p>
+            <!-- [HTM-79] -->
+            <p class="muted span2" id="obs-help-linux" hidden>Avec « Entrée virtuelle », BLAST crée au démarrage un micro nommé « BLAST — antenne » et le retire en quittant : dans OBS ou LENS, ajoutez une source <b>Capture d'entrée audio</b> et choisissez-le.</p>
+            <p class="muted span2" id="obs-help-other">Sous Windows, un micro virtuel demande un pilote : installez un câble audio virtuel (VB-CABLE par exemple), choisissez « CABLE Input » ici et capturez « CABLE Output » dans OBS. Sans pilote, la source OBS <b>Capture audio d'application</b> (OBS 28 et plus) peut capter BLAST directement, mais elle prend tout son son, pré-écoute comprise. Sous Linux, l'entrée virtuelle demande pactl et pacat (paquet pulseaudio-utils).</p>
           </div>
           <!-- [HTM-60] -->
           <div class="grid2">
