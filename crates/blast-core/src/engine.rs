@@ -13,6 +13,10 @@ const SCRATCH_FRAMES: usize = 4096;
 const TAP_SECONDS: usize = 2;
 // [ENG-27]
 const MIC_REC_SECONDS: usize = 10;
+// [ENG-28]
+pub const PIPE_OUTPUT: &str = "@pipe";
+// [ENG-29]
+const PIPE_SECONDS: usize = 2;
 
 // [ENG-03]
 #[derive(Debug)]
@@ -163,8 +167,20 @@ impl Engine {
         };
         let air_outputs: Vec<AirOutput> = air
             .iter()
-            .map(
-                |&(label, name)| match open_secondary(&host, name, sample_rate, label) {
+            .map(|&(label, name)| {
+                if name == PIPE_OUTPUT {
+                    let (tx, rx) =
+                        rtrb::RingBuffer::<f32>::new(sample_rate as usize * 2 * PIPE_SECONDS);
+                    mixer.attach_air_tap(tx);
+                    return AirOutput {
+                        label,
+                        name: Some(name.to_string()),
+                        error: None,
+                        _stream: None,
+                        pipe: Some(rx),
+                    };
+                }
+                match open_secondary(&host, name, sample_rate, label) {
                     Ok((stream, name, producer)) => {
                         mixer.attach_air_tap(producer);
                         AirOutput {
@@ -172,6 +188,7 @@ impl Engine {
                             name: Some(name),
                             error: None,
                             _stream: Some(stream),
+                            pipe: None,
                         }
                     }
                     Err(e) => AirOutput {
@@ -179,9 +196,10 @@ impl Engine {
                         name: None,
                         error: Some(e.to_string()),
                         _stream: None,
+                        pipe: None,
                     },
-                },
-            )
+                }
+            })
             .collect();
         let (tap_tx, tap_rx) = rtrb::RingBuffer::<f32>::new(sample_rate as usize * 2 * TAP_SECONDS);
         let mic_rec = input.as_ref().map(|_| {
@@ -279,6 +297,14 @@ impl Engine {
             .iter()
             .find(|o| o.label == label)
             .map_or((None, None), |o| (o.name.as_deref(), o.error.as_deref()))
+    }
+
+    // [ENG-30]
+    pub fn take_air_pipe(&mut self, label: &str) -> Option<rtrb::Consumer<f32>> {
+        self.air_outputs
+            .iter_mut()
+            .find(|o| o.label == label)
+            .and_then(|o| o.pipe.take())
     }
 
     pub fn send(&self, cmd: Command) -> bool {
@@ -508,6 +534,7 @@ struct AirOutput {
     name: Option<String>,
     error: Option<String>,
     _stream: Option<cpal::Stream>,
+    pipe: Option<rtrb::Consumer<f32>>,
 }
 
 // [ENG-21]

@@ -27,6 +27,7 @@ HOT = "Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST)"
 THM = "Thèmes de couleurs"
 CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque"
 VTR = "Voice tracking et départ à l'heure pile (contrôleur)"
+VMC = "Entrée virtuelle « BLAST — antenne » sous Linux (PulseAudio / PipeWire)"
 DBS = "Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur)"
 SQL = "Script SQL de création de la base MariaDB / MySQL"
 UI = "Interface : modules JavaScript"
@@ -5007,3 +5008,63 @@ definition = "Explication de la mémorisation de la fenêtre et bouton de réini
 [codes.UI-236]
 titre = "Réinitialisation de la fenêtre"
 definition = "Appelle reset_window et affiche le résultat."
+
+[codes.ENG-28]
+titre = "Sortie en tube"
+definition = "Nom de périphérique spécial : au lieu d'ouvrir une carte son, le moteur garde l'anneau du son antenne pour que l'application l'envoie elle-même."
+
+[codes.ENG-29]
+titre = "Capacité du tube"
+definition = "Deux secondes de son antenne d'avance possibles dans l'anneau d'une sortie en tube."
+
+[codes.ENG-30]
+titre = "Remise du tube"
+definition = "Donne une seule fois à l'application l'anneau d'une sortie en tube."
+
+[codes.VMC-01]
+titre = "Choix « entrée virtuelle »"
+definition = "Valeur enregistrée dans les réglages quand la sortie OBS / LENS est l'entrée virtuelle créée par BLAST."
+
+[codes.VMC-02]
+titre = "Nom de l'entrée"
+definition = "Nom affiché de l'entrée virtuelle dans OBS, LENS et les réglages du système."
+
+[codes.VMC-03]
+titre = "Noms techniques"
+definition = "Noms PulseAudio de la sortie fantôme et de l'entrée virtuelle."
+
+[codes.VMC-04]
+titre = "Retard maximal"
+definition = "Au-delà de 250 ms de son en attente (horloges qui dérivent), l'excédent est jeté pour revenir à 100 ms."
+
+[codes.VMC-05]
+titre = "Disponibilité"
+definition = "Vrai sous Linux quand pactl et pacat répondent (paquet pulseaudio-utils, aussi utilisé avec PipeWire)."
+
+[codes.VMC-06]
+titre = "Ménage au démarrage"
+definition = "Retire les modules laissés par un BLAST qui se serait arrêté brutalement."
+
+[codes.VMC-07]
+titre = "Entrée virtuelle"
+definition = "Modules PulseAudio chargés, processus pacat, drapeau d'arrêt et fil d'envoi du son."
+
+[codes.VMC-08]
+titre = "Création de l'entrée"
+definition = "Crée une sortie fantôme et une entrée « BLAST — antenne » branchée sur elle, lance pacat et lui envoie le son antenne en float 32 bits."
+
+[codes.VMC-09]
+titre = "Retrait de l'entrée"
+definition = "Arrête pacat et le fil d'envoi, puis décharge les modules : l'entrée disparaît du système."
+
+[codes.HTM-79]
+titre = "Aide de la sortie OBS / LENS"
+definition = "Explication de l'entrée virtuelle sous Linux, ou de VB-CABLE et de la capture audio d'application ailleurs."
+
+[codes.UI-237]
+titre = "Option entrée virtuelle"
+definition = "Ajoute l'entrée virtuelle en tête des choix de la sortie OBS / LENS quand le système la permet, et affiche l'aide adaptée."
+
+[codes.UI-238]
+titre = "Valeur entrée virtuelle"
+definition = "Valeur du choix « entrée virtuelle » dans le formulaire audio."

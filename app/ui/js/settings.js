@@ -1,4 +1,7 @@
 import { $, $$, S, T, invoke, toast, formValues, fillForm, setResult } from "./core.js";
+
+// [UI-238]
+const VIRTUAL = "@virtuel";
 import { cast, statusOf, STATUS_LABEL } from "./cast.js";
 import { renderAbout } from "./update.js";
 import { applySettingsView as applyRotation } from "./rotation.js";
@@ -152,7 +155,18 @@ function applySettings(view, keepSelection = true) {
   const af2 = $("#audio-form").elements;
   const obsChoices = view.devices.filter((d) => d !== view.audio.device && d !== view.audio.cue_device);
   if (view.audio.obs_device && !obsChoices.includes(view.audio.obs_device)) obsChoices.unshift(view.audio.obs_device);
-  fillDevices(af2.obs_device, obsChoices, null, "Aucune (OBS capture le bureau)", view.audio.obs_device);
+  const obsList = obsChoices.filter((d) => d !== VIRTUAL);
+  fillDevices(af2.obs_device, obsList, null, "Aucune (OBS capture le bureau)", view.audio.obs_device);
+  // [UI-237]
+  if (view.virtual_mic || view.audio.obs_device === VIRTUAL) {
+    const opt = document.createElement("option");
+    opt.value = VIRTUAL;
+    opt.textContent = "Entrée virtuelle « BLAST — antenne » (créée par BLAST)";
+    af2.obs_device.insertBefore(opt, af2.obs_device.options[1] || null);
+    if (view.audio.obs_device === VIRTUAL) af2.obs_device.value = VIRTUAL;
+  }
+  $("#obs-help-linux").hidden = !view.virtual_mic;
+  $("#obs-help-other").hidden = !!view.virtual_mic;
   const o = S.state && S.state.obs_out;
   $("#obs-out-status").textContent = o && o.error ? `Sortie indisponible : ${o.error}.` : o && o.device ? `En service : ${o.device}.` : "";
   // [UI-189]

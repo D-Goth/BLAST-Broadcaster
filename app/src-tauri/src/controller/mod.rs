@@ -101,6 +101,7 @@ pub struct Audio {
     error: Option<String>,
     device: String,
     sample_rate: u32,
+    virtual_mic: Result<Option<crate::virtual_mic::VirtualMic>, String>,
 }
 
 // [CTL-193]
@@ -128,6 +129,11 @@ fn air_outputs(config: &AppConfig) -> Vec<(&'static str, String)> {
     ] {
         if let Some(d) = dev.filter(|d| !d.is_empty() && !taken.contains(d)) {
             taken.push(d.clone());
+            let d = if d == crate::virtual_mic::VIRTUAL_DEVICE {
+                blast_core::engine::PIPE_OUTPUT.to_string()
+            } else {
+                d
+            };
             out.push((label, d));
         }
     }
@@ -143,7 +149,7 @@ impl Audio {
         let air_owned = air_outputs(config);
         let air: Vec<(&'static str, &str)> =
             air_owned.iter().map(|(l, d)| (*l, d.as_str())).collect();
-        let (engine, error) =
+        let (mut engine, error) =
             match Engine::start_with(wanted.as_deref(), mic.clone(), cue.as_deref(), &air) {
                 Ok(e) => (Some(e), None),
                 Err(first) => match wanted {
@@ -165,14 +171,23 @@ impl Audio {
                 journal::error(format!("sortie {label} : {e}"));
             }
         }
+        let rate = engine.as_ref().map_or(48_000, |e| e.sample_rate());
+        let virtual_mic = match engine.as_mut().and_then(|e| e.take_air_pipe(AIR_OBS)) {
+            Some(ring) => crate::virtual_mic::VirtualMic::start(ring, rate).map(Some),
+            None => Ok(None),
+        };
+        if let Err(e) = &virtual_mic {
+            journal::error(format!("sortie {AIR_OBS} : {e}"));
+        }
         Self {
-            sample_rate: engine.as_ref().map_or(48_000, |e| e.sample_rate()),
+            sample_rate: rate,
             device: engine
                 .as_ref()
                 .map(|e| e.device_name().to_string())
                 .unwrap_or_default(),
             engine,
             error,
+            virtual_mic,
         }
     }
 
@@ -183,6 +198,7 @@ impl Audio {
             error: Some("test".into()),
             device: String::new(),
             sample_rate,
+            virtual_mic: Ok(None),
         }
     }
 }
@@ -329,6 +345,7 @@ struct Controller {
     work_rx: Receiver<Work>,
     secrets: Arc<Secrets>,
     engine: Option<Engine>,
+    virtual_mic: Result<Option<crate::virtual_mic::VirtualMic>, String>,
     audio_error: Option<String>,
     device: String,
     sample_rate: u32,
@@ -386,6 +403,7 @@ impl Controller {
             secrets,
             cast: CastState::new(config.outputs.clone(), audio.sample_rate),
             engine: audio.engine,
+            virtual_mic: audio.virtual_mic,
             audio_error: audio.error,
             device: audio.device,
             sample_rate: audio.sample_rate,
@@ -530,6 +548,7 @@ impl Controller {
             }
             UiCommand::Shutdown { done } => {
                 self.flush_queue();
+                self.virtual_mic = Ok(None);
                 let _ = done.send(());
             }
             UiCommand::CastStart => self.start_casting(),

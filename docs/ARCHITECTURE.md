@@ -310,6 +310,16 @@ Le même mécanisme sert à **OBS / LENS** (M7b) : le mixeur garde une liste de 
 chacune avec sa file et sa carte. OBS ou LENS capture cette sortie (câble virtuel sous Windows) au lieu du bureau :
 le live entend exactement l'antenne, micro compris, sans la pré-écoute.
 
+**Entrée virtuelle sous Linux** : choisir « Entrée virtuelle » met une sortie en tube ([ENG-28]) : le moteur
+n'ouvre pas de carte et remet l'anneau du son antenne à l'application ([ENG-30]). `virtual_mic.rs` charge alors
+deux modules PulseAudio par `pactl` (ils marchent aussi sous PipeWire, via pipewire-pulse) : une sortie fantôme
+`blast_antenne` et une entrée `blast_antenne_micro`, nommée « BLAST — antenne », branchée sur son moniteur
+([VMC-08]). Un fil envoie l'anneau à `pacat`, qui joue dans la sortie fantôme ; OBS ou LENS voit l'entrée comme
+un micro. Les horloges de la carte et de PulseAudio dérivent un peu : au-delà de 250 ms d'attente, l'excédent est
+jeté ([VMC-04]). En quittant, BLAST arrête `pacat` et décharge les modules ([VMC-09]) ; après un arrêt brutal, le
+démarrage suivant retire les restes ([VMC-06]). Sous Windows, créer un micro demande un pilote signé : on reste sur
+un câble virtuel.
+
 ## Contrôleurs MIDI (M12)
 
 `midi.rs` ouvre l'entrée et la sortie choisies avec `midir` (ALSA sous Linux, WinMM sous Windows) et relaie à

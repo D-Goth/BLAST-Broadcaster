@@ -405,9 +405,22 @@ impl Controller {
                 .as_ref()
                 .map(|e| {
                     let (device, error) = e.air_output(super::AIR_OBS);
-                    AirOutView {
-                        device: device.map(String::from),
-                        error: error.map(String::from),
+                    match (&self.virtual_mic, device) {
+                        (Err(err), _) => AirOutView {
+                            device: None,
+                            error: Some(err.clone()),
+                        },
+                        (Ok(Some(_)), _) => AirOutView {
+                            device: Some(format!(
+                                "entrée virtuelle « {} »",
+                                crate::virtual_mic::SOURCE_LABEL
+                            )),
+                            error: None,
+                        },
+                        (Ok(None), device) => AirOutView {
+                            device: device.map(String::from),
+                            error: error.map(String::from),
+                        },
                     }
                 })
                 .unwrap_or_default(),
