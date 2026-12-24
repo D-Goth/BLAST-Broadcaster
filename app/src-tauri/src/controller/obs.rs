@@ -143,6 +143,9 @@ impl Controller {
 
     // [CTL-94]
     pub(super) fn obs_now_playing(&self) {
+        if let Ok(Some(a)) = &self.aura_audio {
+            a.set_title(&self.cast.song);
+        }
         let src = self.obs.settings.now_playing_source.trim();
         if src.is_empty() || !self.obs.connected() || self.cast.song.is_empty() {
             return;

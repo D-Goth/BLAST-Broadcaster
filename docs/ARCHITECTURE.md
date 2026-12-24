@@ -320,6 +320,30 @@ jeté ([VMC-04]). En quittant, BLAST arrête `pacat` et décharge les modules ([
 démarrage suivant retire les restes ([VMC-06]). Sous Windows, créer un micro demande un pilote signé : on reste sur
 un câble virtuel.
 
+## Canal audio Aura vers LENS
+
+Avec **Réglages → Aura → Son vers LENS**, le moteur ouvre une troisième sortie en tube (`Aura (LENS)`), lue par un
+petit serveur TCP de `blast-cast` ([AUA-12]). LENS s'y connecte comme client ; BLAST n'accepte qu'un client à la
+fois, le plus récent remplaçant l'ancien. Sans client, le son est jeté.
+
+Protocole (version 1, entiers en petit-boutiste) :
+
+| Étape | Sens | Contenu |
+|---|---|---|
+| Accueil | BLAST → LENS | `BLAU`, version, format (1 = f32, 2 = s16), canaux (2), authentification (0/1), fréquence (u32), défi (16 octets) |
+| Réponse | LENS → BLAST | `BLAC`, version, SHA-256(défi ‖ mot de passe Aura) sur 32 octets (n'importe quoi si pas d'authentification) |
+| Accord | BLAST → LENS | 1 octet : 0 accepté, 1 refusé |
+| Trames | BLAST → LENS | type (1 = audio, 2 = titre), longueur (u32), contenu |
+
+Sur ce PC, BLAST n'écoute que sur 127.0.0.1 et envoie des flottants 32 bits, sans perte et sans mot de passe. En
+réseau local, il écoute sur toutes les interfaces, exige le mot de passe Aura (celui que LENS demande déjà pour
+son serveur obs-websocket) et envoie de l'entier 16 bits, soit environ 1,5 Mb/s en stéréo à 48 kHz : rien de
+trop pour un réseau local, Wi-Fi compris. La fréquence est celle du moteur de BLAST ; LENS rééchantillonne. Le
+titre en cours part à la connexion puis à chaque changement ([CTL-94]). Si LENS lit trop lentement, le retard est
+ramené à 40 ms dès qu'il dépasse 200 ms ([AUA-05]).
+
+`AuraAudioClient` ([AUA-16]) est l'implémentation de référence du côté qui reçoit ; les tests l'utilisent.
+
 ## Contrôleurs MIDI (M12)
 
 `midi.rs` ouvre l'entrée et la sortie choisies avec `midir` (ALSA sous Linux, WinMM sous Windows) et relaie à

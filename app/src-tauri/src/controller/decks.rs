@@ -6,7 +6,7 @@ use blast_core::{load_track, AudioFormat, Command, Cover, DeckState, DeckStatus,
 use blast_library::Kind;
 
 use super::commands::Deck;
-use super::views::{AirOutView, CueView, DeckView, MicView, StateView, EV_STATE};
+use super::views::{AirOutView, AuraAudioView, CueView, DeckView, MicView, StateView, EV_STATE};
 use super::{Controller, Work};
 use crate::playlist::{self, Entry};
 
@@ -426,6 +426,21 @@ impl Controller {
                 .unwrap_or_default(),
             automix: self.automix,
             fade: self.fade,
+            aura_audio: match &self.aura_audio {
+                Ok(None) => None,
+                Ok(Some(a)) => {
+                    let s = a.status();
+                    Some(AuraAudioView {
+                        listening: s.listening,
+                        client: s.client,
+                        error: s.error,
+                    })
+                }
+                Err(e) => Some(AuraAudioView {
+                    error: Some(e.clone()),
+                    ..Default::default()
+                }),
+            },
             voice_rec: self
                 .vt
                 .recording

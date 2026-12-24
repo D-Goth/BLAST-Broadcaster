@@ -121,6 +121,14 @@ pub struct CueView {
     pub error: Option<String>,
 }
 
+// [CTL-213]
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct AuraAudioView {
+    pub listening: Option<String>,
+    pub client: Option<String>,
+    pub error: Option<String>,
+}
+
 // [CTL-211]
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct AirOutView {
@@ -164,6 +172,7 @@ pub struct StateView {
     pub cue: CueView,
     pub obs_out: AirOutView,
     pub voice_rec: Option<f64>,
+    pub aura_audio: Option<AuraAudioView>,
     pub talking: bool,
     pub automix: bool,
     pub fade: f32,

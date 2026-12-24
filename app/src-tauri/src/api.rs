@@ -53,6 +53,7 @@ pub struct SettingsView {
     library: Option<crate::database::LibInfo>,
     database: crate::config::DatabaseSettings,
     database_has_password: bool,
+    aura_audio: crate::config::AuraAudioSettings,
     db_path: String,
     voice: VoiceSettings,
     soundboard: SoundboardSettings,
@@ -110,6 +111,7 @@ impl App {
             rotation: cfg.rotation,
             library: self.lib_info.lock().ok().map(|i| i.clone()),
             database: cfg.database.clone(),
+            aura_audio: cfg.aura_audio.clone(),
             database_has_password: self.secrets.has(crate::secrets::DB_KEY),
             db_path: self.db_path.display().to_string(),
             voice: cfg.voice,
@@ -1129,6 +1131,25 @@ pub fn reset_window(window: tauri::WebviewWindow) -> Result<(), String> {
         .set_size(tauri::LogicalSize::new(1280.0, 820.0))
         .and_then(|_| window.center())
         .map_err(|e| e.to_string())
+}
+
+// [APP-70]
+#[tauri::command]
+pub fn save_aura_audio(
+    state: tauri::State<'_, App>,
+    aura_audio: crate::config::AuraAudioSettings,
+) -> Result<SettingsView, String> {
+    if aura_audio.port < 1024 {
+        return Err("Choisis un port entre 1024 et 65535.".into());
+    }
+    if aura_audio.enabled && aura_audio.network && !state.secrets.has(AURA_KEY) {
+        return Err(
+            "En réseau, LENS se connecte avec le mot de passe Aura : enregistre-le d'abord ci-dessus."
+                .into(),
+        );
+    }
+    state.commit(move |cfg| cfg.aura_audio = aura_audio)?;
+    Ok(state.view(None))
 }
 
 // [APP-62]

@@ -1,3 +1,4 @@
+pub mod aura_audio;
 pub mod caster;
 pub mod encoder;
 pub mod ogg_enc;

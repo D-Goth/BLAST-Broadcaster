@@ -27,6 +27,7 @@ HOT = "Raccourcis clavier globaux (fonctionnent hors de la fenêtre de BLAST)"
 THM = "Thèmes de couleurs"
 CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque"
 VTR = "Voice tracking et départ à l'heure pile (contrôleur)"
+AUA = "Canal audio Aura : envoi du son antenne de BLAST vers LENS"
 VMC = "Entrée virtuelle « BLAST — antenne » sous Linux (PulseAudio / PipeWire)"
 DBS = "Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur)"
 SQL = "Script SQL de création de la base MariaDB / MySQL"
@@ -5068,3 +5069,115 @@ definition = "Ajoute l'entrée virtuelle en tête des choix de la sortie OBS / L
 [codes.UI-238]
 titre = "Valeur entrée virtuelle"
 definition = "Valeur du choix « entrée virtuelle » dans le formulaire audio."
+
+[codes.AUA-01]
+titre = "Signatures du protocole"
+definition = "Quatre octets d'en-tête du serveur (BLAU) et du client (BLAC), et version du protocole audio Aura."
+
+[codes.AUA-02]
+titre = "Formats d'échantillons"
+definition = "Flottant 32 bits (sur ce PC, sans perte) ou entier 16 bits (en réseau, deux fois moins de débit)."
+
+[codes.AUA-03]
+titre = "Types de trames"
+definition = "Trame audio (échantillons stéréo entrelacés) ou trame titre (texte UTF-8 du morceau en cours)."
+
+[codes.AUA-04]
+titre = "Port par défaut"
+definition = "Port TCP 4460, à côté de ceux d'OBS (4455) et de LENS (4456)."
+
+[codes.AUA-05]
+titre = "Délais et limites"
+definition = "Trois secondes pour la poignée de main, une demi-seconde par écriture, retard ramené à 40 ms au-delà de 200 ms, titre limité à 512 octets."
+
+[codes.AUA-06]
+titre = "Réglages du serveur"
+definition = "Mode réseau ou local, port, mot de passe Aura et fréquence du moteur."
+
+[codes.AUA-07]
+titre = "État du serveur"
+definition = "Adresse d'écoute, client connecté et dernière erreur, pour l'affichage."
+
+[codes.AUA-08]
+titre = "Preuve du mot de passe"
+definition = "SHA-256 du défi suivi du mot de passe : le mot de passe ne circule jamais."
+
+[codes.AUA-09]
+titre = "Défi"
+definition = "Seize octets tirés de l'heure, du processus et d'une adresse mémoire, différents à chaque connexion."
+
+[codes.AUA-10]
+titre = "Trame audio"
+definition = "Type, longueur puis échantillons au format choisi, en petit-boutiste."
+
+[codes.AUA-11]
+titre = "Trame titre"
+definition = "Type, longueur puis le titre en UTF-8, coupé proprement à 512 octets."
+
+[codes.AUA-12]
+titre = "Serveur audio Aura"
+definition = "Fil d'envoi, titre en cours avec son compteur de changements, et état partagé."
+
+[codes.AUA-13]
+titre = "Démarrage du serveur"
+definition = "Écoute sur 127.0.0.1 (ce PC) ou sur toutes les interfaces (réseau, mot de passe obligatoire), puis lance le fil d'envoi."
+
+[codes.AUA-14]
+titre = "Poignée de main"
+definition = "Envoie signature, format, canaux, fréquence et défi ; vérifie la signature du client et la preuve du mot de passe ; répond 0 (accepté) ou 1 (refusé)."
+
+[codes.AUA-15]
+titre = "Fil d'envoi"
+definition = "Accepte un client à la fois (le plus récent remplace l'ancien), envoie le titre à chaque changement et le son au fil de l'eau ; sans client, le son est jeté."
+
+[codes.AUA-16]
+titre = "Client audio Aura"
+definition = "Côté réception (LENS, tests) : connexion établie avec le format, la fréquence et le nombre de canaux annoncés."
+
+[codes.AUA-17]
+titre = "Trame reçue"
+definition = "Échantillons en flottant ou titre, une fois la trame décodée."
+
+[codes.AUA-18]
+titre = "Connexion du client"
+definition = "Se connecte, lit l'accueil, répond avec la preuve du mot de passe et attend l'accord du serveur."
+
+[codes.AUA-19]
+titre = "Lecture d'une trame"
+definition = "Lit une trame, refuse celles de plus de 4 Mo, convertit le son en flottant et retire les caractères de contrôle du titre."
+
+[codes.CFG-45]
+titre = "Réglages du son vers LENS"
+definition = "Envoi activé, mode réseau ou ce PC, port."
+
+[codes.CTL-212]
+titre = "Démarrage du son vers LENS"
+definition = "Au démarrage, si l'envoi est activé, lance le serveur audio Aura sur le tube du son antenne."
+
+[codes.CTL-213]
+titre = "Vue du son vers LENS"
+definition = "Adresse d'écoute, LENS connecté et erreur, envoyées à l'interface avec l'état."
+
+[codes.APP-70]
+titre = "Commande save_aura_audio"
+definition = "Vérifie le port et, en réseau, la présence du mot de passe Aura, puis enregistre."
+
+[codes.HTM-80]
+titre = "Réglage du son vers LENS"
+definition = "Case d'envoi, choix Ce PC / Réseau local, port, format et état de la connexion."
+
+[codes.STY-37]
+titre = "Style du son vers LENS"
+definition = "Espacement du choix de mode, aide réseau masquée en local, couleurs de l'état."
+
+[codes.UI-239]
+titre = "Formulaire du son vers LENS"
+definition = "Bascule Ce PC / Réseau local avec le format correspondant, et remplissage depuis les réglages."
+
+[codes.UI-240]
+titre = "État du son vers LENS"
+definition = "Affiche à chaque état si LENS est connecté, attendu ou si le serveur est en erreur."
+
+[codes.UI-241]
+titre = "Enregistrement du son vers LENS"
+definition = "Lit le formulaire et enregistre les réglages."

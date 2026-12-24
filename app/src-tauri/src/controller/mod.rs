@@ -102,6 +102,7 @@ pub struct Audio {
     device: String,
     sample_rate: u32,
     virtual_mic: Result<Option<crate::virtual_mic::VirtualMic>, String>,
+    aura_audio: Result<Option<blast_cast::aura_audio::AuraAudioServer>, String>,
 }
 
 // [CTL-193]
@@ -116,6 +117,7 @@ fn cue_device(config: &AppConfig) -> Option<String> {
 // [CTL-210]
 pub const AIR_TRANSMITTER: &str = "émetteur";
 pub const AIR_OBS: &str = "OBS / LENS";
+pub const AIR_AURA: &str = "Aura (LENS)";
 
 fn air_outputs(config: &AppConfig) -> Vec<(&'static str, String)> {
     let mut taken: Vec<String> = [config.audio.device.clone(), config.audio.cue_device.clone()]
@@ -137,12 +139,15 @@ fn air_outputs(config: &AppConfig) -> Vec<(&'static str, String)> {
             out.push((label, d));
         }
     }
+    if config.aura_audio.enabled {
+        out.push((AIR_AURA, blast_core::engine::PIPE_OUTPUT.to_string()));
+    }
     out
 }
 
 // [CTL-04]
 impl Audio {
-    pub fn start(config: &AppConfig) -> Self {
+    pub fn start(config: &AppConfig, aura_password: Option<String>) -> Self {
         let wanted = config.audio.device.clone();
         let mic = voice::mic_input(&config.voice);
         let cue = cue_device(config);
@@ -179,6 +184,23 @@ impl Audio {
         if let Err(e) = &virtual_mic {
             journal::error(format!("sortie {AIR_OBS} : {e}"));
         }
+        // [CTL-212]
+        let aura_audio = match engine.as_mut().and_then(|e| e.take_air_pipe(AIR_AURA)) {
+            Some(ring) => blast_cast::aura_audio::AuraAudioServer::start(
+                ring,
+                blast_cast::aura_audio::AuraAudioConfig {
+                    network: config.aura_audio.network,
+                    port: config.aura_audio.port,
+                    password: aura_password,
+                    rate,
+                },
+            )
+            .map(Some),
+            None => Ok(None),
+        };
+        if let Err(e) = &aura_audio {
+            journal::error(format!("son vers LENS (Aura) : {e}"));
+        }
         Self {
             sample_rate: rate,
             device: engine
@@ -188,6 +210,7 @@ impl Audio {
             engine,
             error,
             virtual_mic,
+            aura_audio,
         }
     }
 
@@ -199,6 +222,7 @@ impl Audio {
             device: String::new(),
             sample_rate,
             virtual_mic: Ok(None),
+            aura_audio: Ok(None),
         }
     }
 }
@@ -282,7 +306,7 @@ pub fn spawn(
     thread::Builder::new()
         .name("blast-controller".into())
         .spawn(move || {
-            let audio = Audio::start(&config);
+            let audio = Audio::start(&config, secrets.get(crate::secrets::AURA_KEY));
             let (library, warning) = open_library(
                 &db_path,
                 &config.database,
@@ -346,6 +370,7 @@ struct Controller {
     secrets: Arc<Secrets>,
     engine: Option<Engine>,
     virtual_mic: Result<Option<crate::virtual_mic::VirtualMic>, String>,
+    aura_audio: Result<Option<blast_cast::aura_audio::AuraAudioServer>, String>,
     audio_error: Option<String>,
     device: String,
     sample_rate: u32,
@@ -404,6 +429,7 @@ impl Controller {
             cast: CastState::new(config.outputs.clone(), audio.sample_rate),
             engine: audio.engine,
             virtual_mic: audio.virtual_mic,
+            aura_audio: audio.aura_audio,
             audio_error: audio.error,
             device: audio.device,
             sample_rate: audio.sample_rate,
