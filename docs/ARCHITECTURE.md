@@ -320,6 +320,22 @@ jeté ([VMC-04]). En quittant, BLAST arrête `pacat` et décharge les modules ([
 démarrage suivant retire les restes ([VMC-06]). Sous Windows, créer un micro demande un pilote signé : on reste sur
 un câble virtuel.
 
+## Blind test
+
+Le panneau **Blind test** joue une liste d'extraits sur les platines, l'auto-mix suspendu ([BLT-15]). Chaque
+extrait est chargé sur la platine libre, placé à son point de départ (choisi ou au hasard, [BLT-11]) puis
+joué pendant la durée réglée, avant un fondu ([BLT-19]). Tant qu'une partie est en cours, `now_playing()` rend
+le texte des sorties du blind test ([BLT-10]) au lieu du titre de la platine : Icecast, le titre glissé dans le
+flux Opus / Vorbis, la source texte OBS, le titre envoyé à LENS par Aura, l'annonce dans le chat et le RDS
+passent tous par là. Ils reçoivent donc le masque (« Qui chante ? ») pendant l'extrait et l'attente, puis
+« Artiste - Titre » à la révélation, au bout du délai réglé pour suivre le retard des auditeurs. L'écran de BLAST,
+lui, montre le vrai titre sur les platines. Les extraits ne vont pas dans l'historique ([CTL-70]). Entre
+l'extrait et la réponse, un jingle d'attente peut tourner en boucle sur un pad de voix ([BLT-01]). À l'arrêt,
+l'auto-mix est rétabli et les titres normaux reprennent ([BLT-22]). La liste est gardée dans `blindtest.json`.
+
+Les quatre moments d'une manche (lancement, fin de l'extrait, révélation, arrêt) sont regroupés dans
+`blind_tick`, `blind_reveal`, `blind_next` et `blind_stop` : c'est là que se branchera l'envoi au bot Discord.
+
 ## Canal audio Aura vers LENS
 
 Avec **Réglages → Aura → Son vers LENS**, le moteur ouvre une troisième sortie en tube (`Aura (LENS)`), lue par un

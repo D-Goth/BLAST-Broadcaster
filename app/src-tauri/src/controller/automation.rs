@@ -154,8 +154,9 @@ impl Controller {
     pub(super) fn track_history(&mut self) {
         let side = self.on_air_side();
         let d = &self.decks[side];
-        let on_air =
-            matches!(d.status.state, DeckState::Playing | DeckState::Paused) && !d.meta.finished;
+        let on_air = matches!(d.status.state, DeckState::Playing | DeckState::Paused)
+            && !d.meta.finished
+            && !self.blind.hides_history();
         let now_path = if on_air { d.meta.path.clone() } else { None };
         let unchanged = matches!(
             (&self.auto.current, &now_path),

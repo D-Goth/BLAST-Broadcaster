@@ -127,6 +127,9 @@ impl Controller {
 
     // [CTL-81]
     pub(super) fn now_playing(&self) -> String {
+        if let Some(text) = self.blind.output_text() {
+            return text;
+        }
         let side = self.on_air_side();
         if !self.is_playing(side) {
             return String::new();

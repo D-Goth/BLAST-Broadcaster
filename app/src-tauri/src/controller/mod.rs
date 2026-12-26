@@ -1,5 +1,6 @@
 mod antenna;
 mod automation;
+mod blindtest;
 mod cast;
 mod chat;
 mod commands;
@@ -278,6 +279,10 @@ enum Work {
         path: String,
         result: Result<Track, String>,
     },
+    BlindJingle {
+        path: String,
+        result: Result<Track, String>,
+    },
 }
 
 // [CTL-06]
@@ -327,6 +332,7 @@ pub fn spawn(
             c.db.info = lib_info;
             c.refresh_lib_info();
             c.restore_queue(db_path.with_file_name("playlist.json"));
+            c.restore_blind(db_path.with_file_name("blindtest.json"));
             if c.chat.settings.autoconnect {
                 c.chat_connect();
             }
@@ -404,6 +410,7 @@ struct Controller {
     antenna: antenna::AntennaState,
     vt: VoiceTrackState,
     db: library_db::DbState,
+    blind: blindtest::BlindState,
 }
 
 impl Controller {
@@ -462,6 +469,7 @@ impl Controller {
             antenna: antenna::AntennaState::new(config.antenna.clone()),
             vt: VoiceTrackState::new(config.voicetrack.clone(), voice_dir),
             db: library_db::DbState::new(config.database.clone()),
+            blind: blindtest::BlindState::new(config.blind_test.clone()),
         };
         c.load_kind_overrides();
         c.send(Command::SetMasterParams(master_preset(&c.master_preset)));
@@ -581,6 +589,7 @@ impl Controller {
             UiCommand::VoiceRecord => self.voice_record_start(),
             UiCommand::SetKind { path, kind } => self.set_track_kind(path, kind),
             UiCommand::LibraryReload => self.library_reload(),
+            UiCommand::Blind(cmd) => self.blind_command(cmd),
             UiCommand::HistoryRows {
                 from,
                 to,
@@ -748,6 +757,7 @@ impl Controller {
         self.emit_chat_state();
         self.emit_chat_history();
         self.emit_antenna();
+        self.emit_blind();
         if let Some(w) = self.startup_warning.take() {
             self.notice("warn", w);
         }
@@ -780,6 +790,9 @@ impl Controller {
         self.apply_antenna(cfg.antenna);
         self.apply_voicetrack(cfg.voicetrack);
         self.apply_database(cfg.database);
+        if cfg.blind_test != self.blind.settings {
+            self.apply_blind_settings(cfg.blind_test);
+        }
     }
 
     // [CTL-21]
@@ -824,6 +837,7 @@ impl Controller {
             }
             Work::VoiceDecoded { id, result } => self.on_voice_decoded(id, result),
             Work::HourJingleDecoded { path, result } => self.on_hour_jingle_decoded(path, result),
+            Work::BlindJingle { path, result } => self.on_blind_jingle(path, result),
         }
     }
 
@@ -855,6 +869,7 @@ impl Controller {
                 self.peak = peak;
                 self.deck_peak = deck_peak;
                 self.voice_tick();
+                self.blind_tick();
                 self.hour_tick();
                 self.fill_automix();
                 self.update_song();

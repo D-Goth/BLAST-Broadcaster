@@ -419,6 +419,50 @@ pub struct AppConfig {
     pub voicetrack: VoiceTrackSettings,
     pub database: DatabaseSettings,
     pub aura_audio: AuraAudioSettings,
+    pub blind_test: BlindTestSettings,
+}
+
+// [CFG-46]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BlindTestSettings {
+    pub extract_s: u32,
+    pub mask: String,
+    pub reveal_delay_s: u32,
+    pub wait_jingle: String,
+    pub next_after_s: Option<u32>,
+}
+
+impl Default for BlindTestSettings {
+    fn default() -> Self {
+        Self {
+            extract_s: 25,
+            mask: "Qui chante ?".into(),
+            reveal_delay_s: 15,
+            wait_jingle: String::new(),
+            next_after_s: Some(8),
+        }
+    }
+}
+
+impl BlindTestSettings {
+    // [CFG-47]
+    pub fn sanitize(&mut self) {
+        self.extract_s = self.extract_s.clamp(20, 30);
+        self.reveal_delay_s = self.reveal_delay_s.min(60);
+        self.next_after_s = self.next_after_s.map(|s| s.clamp(2, 60));
+        let mask: String = self
+            .mask
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(64)
+            .collect();
+        self.mask = match mask.trim() {
+            "" => "Qui chante ?".into(),
+            m => m.to_string(),
+        };
+        self.wait_jingle = self.wait_jingle.trim().to_string();
+    }
 }
 
 // [CFG-45]
@@ -804,7 +848,15 @@ pub fn valid_action(action: &str) -> bool {
     }
     if matches!(
         action,
-        "obs:stream" | "obs:record" | "obs:record_pause" | "obs:replay" | "obs:snap"
+        "blind:start"
+            | "blind:reveal"
+            | "blind:next"
+            | "blind:stop"
+            | "obs:stream"
+            | "obs:record"
+            | "obs:record_pause"
+            | "obs:replay"
+            | "obs:snap"
     ) {
         return true;
     }

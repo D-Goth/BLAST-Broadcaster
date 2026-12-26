@@ -127,7 +127,10 @@ impl Controller {
         let s = &self.antenna.settings;
         let side = self.on_air_side();
         let m = &self.decks[side].meta;
-        let (artist, title) = if self.is_playing(side) && m.kind == blast_library::Kind::Morceau {
+        let blind = self.blind.output_text();
+        let (artist, title) = if let Some(t) = blind.as_deref() {
+            ("", t)
+        } else if self.is_playing(side) && m.kind == blast_library::Kind::Morceau {
             (m.artist.as_str(), m.title.as_str())
         } else {
             ("", "")

@@ -18,6 +18,7 @@ function targetAt(x, y) {
     const list = row.closest("#qrows") ? "queue" : "playlist";
     return { kind: "row", list, index: Number(row.dataset.index) + (after ? 1 : 0), el: row, after };
   }
+  if (el.closest(".panel.blindtest")) return { kind: "blind", el: $("#blindtest") };
   if (el.closest(".panel.queue")) return { kind: "panel", list: "queue", index: S.upnext.length, el: $("#queue") };
   if (el.closest(".panel.playlist")) return { kind: "panel", list: "playlist", index: S.entries.length, el: $("#playlist") };
   return null;
@@ -32,7 +33,7 @@ function clearTargets() {
 function showTarget(t) {
   clearTargets();
   if (!t) return;
-  if (t.kind === "deck" || t.kind === "panel" || t.kind === "pad") t.el.classList.add("drop-target");
+  if (t.kind === "deck" || t.kind === "panel" || t.kind === "pad" || t.kind === "blind") t.el.classList.add("drop-target");
   if (t.kind === "row") t.el.classList.add(t.after ? "drop-after" : "drop-before");
 }
 
@@ -40,7 +41,10 @@ function showTarget(t) {
 function dropEntry(t, id, from) {
   if (!t) return;
   if (t.kind === "deck") send({ type: "load_entry", id, deck: t.deck });
-  else if (t.kind === "pad") {
+  else if (t.kind === "blind") {
+    const e = S.entries.concat(S.upnext).find((x) => x.id === id);
+    if (e) send({ type: "blind", do: "add", paths: [e.path] });
+  } else if (t.kind === "pad") {
     const e = S.entries.concat(S.upnext).find((x) => x.id === id);
     if (e) assignPad(t.index, e.path, e.title);
   } else if (t.kind === "row" || t.kind === "panel") {
@@ -52,7 +56,8 @@ function dropEntry(t, id, from) {
 // [UI-34]
 function dropFiles(t, paths) {
   if (!paths.length) return;
-  if (t && t.kind === "pad") assignPad(t.index, paths[0], "");
+  if (t && t.kind === "blind") send({ type: "blind", do: "add", paths });
+  else if (t && t.kind === "pad") assignPad(t.index, paths[0], "");
   else if (t && t.kind === "deck") send({ type: "load_paths", deck: t.deck, paths });
   else {
     const queue = !!t && t.list === "queue";

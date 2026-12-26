@@ -28,6 +28,7 @@ THM = "Thèmes de couleurs"
 CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et bibliothèque"
 VTR = "Voice tracking et départ à l'heure pile (contrôleur)"
 AUA = "Canal audio Aura : envoi du son antenne de BLAST vers LENS"
+BLT = "Blind test : extraits masqués à l'antenne, puis réponse (contrôleur)"
 VMC = "Entrée virtuelle « BLAST — antenne » sous Linux (PulseAudio / PipeWire)"
 DBS = "Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur)"
 SQL = "Script SQL de création de la base MariaDB / MySQL"
@@ -5181,3 +5182,139 @@ definition = "Affiche à chaque état si LENS est connecté, attendu ou si le se
 [codes.UI-241]
 titre = "Enregistrement du son vers LENS"
 definition = "Lit le formulaire et enregistre les réglages."
+
+[codes.BLT-01]
+titre = "Pad du jingle d'attente"
+definition = "Numéro de voix du jingle joué en boucle entre la fin de l'extrait et la réponse ; il baisse la musique comme les autres pads de voix."
+
+[codes.BLT-02]
+titre = "Fondu de fin d'extrait"
+definition = "Un fondu d'une seconde et demie termine chaque extrait."
+
+[codes.BLT-03]
+titre = "Taille de la liste"
+definition = "Deux cents extraits au plus dans la liste du blind test."
+
+[codes.BLT-04]
+titre = "Extrait"
+definition = "Fichier, titre, artiste, durée et point de départ (vide = au hasard) d'un extrait ; la réponse est « Artiste - Titre »."
+
+[codes.BLT-05]
+titre = "Phases d'une manche"
+definition = "Chargement, extrait (jusqu'à une heure de fin), attente de la réponse, réponse donnée (avec l'heure de l'extrait suivant si l'enchaînement est automatique)."
+
+[codes.BLT-06]
+titre = "Blind test en cours"
+definition = "Rang de l'extrait, phase, platine utilisée, chargement attendu et état de l'auto-mix au lancement, rétabli à l'arrêt."
+
+[codes.BLT-07]
+titre = "Commandes du blind test"
+definition = "Ajout, retrait, déplacement, départ d'un extrait, vidage, et les quatre commandes de jeu : lancer, révéler, extrait suivant, arrêter."
+
+[codes.BLT-08]
+titre = "Vue du blind test"
+definition = "Liste, manche en cours, phase, durée de l'extrait, temps écoulé et temps restant avant la réponse ou l'extrait suivant."
+
+[codes.BLT-09]
+titre = "État du blind test"
+definition = "Réglages, liste, partie en cours, jingle d'attente décodé, fichier de sauvegarde de la liste et rythme d'envoi de la vue."
+
+[codes.BLT-10]
+titre = "Texte des sorties"
+definition = "Pendant une partie, texte envoyé à toutes les sorties (Icecast, titre dans le flux, OBS, LENS, RDS, chat) : le masque, puis la réponse une fois révélée."
+
+[codes.BLT-11]
+titre = "Point de départ"
+definition = "Départ choisi, ou au hasard entre 15 % et 65 % du morceau ; l'extrait tient toujours avant la fin du titre."
+
+[codes.BLT-12]
+titre = "Reprise de la liste"
+definition = "Relit la liste du blind test (blindtest.json, à côté de la playlist) au démarrage."
+
+[codes.BLT-13]
+titre = "Envoi de la vue"
+definition = "Envoie la vue du blind test à l'interface, avec les temps restants."
+
+[codes.BLT-14]
+titre = "Traitement des commandes"
+definition = "Ajoute des fichiers ou des dossiers, retire, déplace, règle le départ, vide la liste (pas pendant une partie), puis renvoie la vue."
+
+[codes.BLT-15]
+titre = "Lancement"
+definition = "Suspend l'auto-mix, prépare le jingle d'attente et charge le premier extrait sur la platine libre."
+
+[codes.BLT-16]
+titre = "Jingle d'attente"
+definition = "Décode le jingle d'attente une fois, en arrière-plan, et le garde pour les manches suivantes."
+
+[codes.BLT-17]
+titre = "Chargement d'un extrait"
+definition = "Charge l'extrait sur sa platine sans le jouer ; les sorties passent au masque."
+
+[codes.BLT-18]
+titre = "Départ d'un extrait"
+definition = "Une fois l'extrait chargé, se place au point de départ, puis enchaîne en fondu ou démarre directement."
+
+[codes.BLT-19]
+titre = "Déroulement d'une manche"
+definition = "Fin de l'extrait en fondu puis jingle d'attente, réponse au bout du délai, extrait suivant si l'enchaînement est automatique ; vue renvoyée deux fois par seconde."
+
+[codes.BLT-20]
+titre = "Révéler maintenant"
+definition = "Arrête l'extrait ou l'attente et envoie tout de suite la réponse aux sorties."
+
+[codes.BLT-21]
+titre = "Extrait suivant"
+definition = "Coupe le jingle, termine l'extrait en cours en fondu et charge le suivant sur l'autre platine ; à la fin de la liste, arrête la partie."
+
+[codes.BLT-22]
+titre = "Arrêt"
+definition = "Coupe le jingle et l'extrait, oublie les fichiers des platines (rien ne part dans l'historique), rétablit l'auto-mix et les titres normaux."
+
+[codes.CFG-46]
+titre = "Réglages du blind test"
+definition = "Durée de l'extrait, texte de masque, délai de la réponse, jingle d'attente et enchaînement automatique (vide = à la main)."
+
+[codes.CFG-47]
+titre = "Vérification des réglages du blind test"
+definition = "Extrait de 20 à 30 s, délai de 60 s au plus, enchaînement de 2 à 60 s, masque de 64 caractères au plus sans caractères de contrôle."
+
+[codes.APP-71]
+titre = "Commande save_blind_test"
+definition = "Vérifie et enregistre les réglages du blind test."
+
+[codes.HTM-81]
+titre = "Panneau Blind test"
+definition = "État de la manche, texte des sorties, commandes, liste des extraits avec leur départ et réglages repliables."
+
+[codes.STY-38]
+titre = "Style du panneau Blind test"
+definition = "Barre d'avancement, extrait en cours surligné, extraits joués estompés, réglages repliables."
+
+[codes.UI-242]
+titre = "Raccourcis du blind test"
+definition = "Les quatre commandes de jeu, disponibles au clavier et en MIDI."
+
+[codes.UI-243]
+titre = "Libellés des phases"
+definition = "Textes affichés pour chaque phase d'une manche."
+
+[codes.UI-244]
+titre = "Lecture d'un départ"
+definition = "Lit « 1:05 » ou « 65 » en secondes ; vide ou « hasard » = au hasard."
+
+[codes.UI-245]
+titre = "Ligne d'extrait"
+definition = "Numéro, artiste et titre, départ modifiable et bouton de retrait (sauf pour l'extrait en cours)."
+
+[codes.UI-246]
+titre = "Affichage du blind test"
+definition = "Liste, manche, temps, barre d'avancement, texte envoyé aux sorties et boutons actifs selon la phase."
+
+[codes.UI-247]
+titre = "Réglages dans le panneau"
+definition = "Remplit le formulaire des réglages du blind test."
+
+[codes.UI-248]
+titre = "Enregistrement des réglages"
+definition = "Lit le formulaire et enregistre ; un enchaînement vide signifie « à la main »."
