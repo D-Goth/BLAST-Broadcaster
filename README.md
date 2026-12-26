@@ -8,8 +8,9 @@ de streaming audio, et le pilotage d'un live vidéo avec webcams et chat (talk s
 
 ![BLAST Broadcaster — thème Black-Lab](docs/img/interface-black-lab.png)
 
-> Statut : **version 1.0** — les trois piliers sont en place (automatisation et historique, grilles horaires,
-> son antenne), avec le voice tracking, le départ des grilles à l'heure pile, la base partagée MariaDB / MySQL
+> Statut : **version 1.1** — les trois piliers sont en place (automatisation et historique, grilles horaires,
+> son antenne), avec le blind test, le son antenne envoyé à LENS par Aura ou vers une entrée virtuelle pour OBS
+> sous Linux, le voice tracking, le départ des grilles à l'heure pile, la base partagée MariaDB / MySQL
 > pour travailler à plusieurs postes, la diffusion en MP3, Opus ou Ogg Vorbis, le serveur Icecast intégré
 > (local ou sur VPS par SSH), le pilotage d'OBS ou de Black-Lab LENS, le chat multi-plateformes, les contrôleurs
 > MIDI et l'antenne FM (RDS, alarme de silence, sortie émetteur).
