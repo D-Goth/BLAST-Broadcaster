@@ -1008,3 +1008,40 @@ fn track_kind_correction_wins_over_folders_and_is_stored() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn blind_test_hides_the_title_on_every_output_until_the_answer() {
+    use super::blindtest::BlindCommand;
+    let mut h = Harness::new("blind");
+    let a = h.wav("a.wav");
+    let b = h.wav("b.wav");
+    h.c.handle(UiCommand::AutoMix { enabled: true });
+    h.c.handle(UiCommand::Blind(BlindCommand::Add {
+        paths: vec![a.clone(), b],
+    }));
+    assert_eq!(h.c.blind.items.len(), 2);
+    h.c.handle(UiCommand::Blind(BlindCommand::Start));
+    assert!(
+        !h.c.automix,
+        "l'auto-mix est suspendu pendant le blind test"
+    );
+    assert_eq!(h.c.cast.song, "Qui chante ?");
+    h.work(1);
+    h.tick(DeckState::Loaded, DeckState::Playing);
+    assert_eq!(
+        h.c.cast.song, "Qui chante ?",
+        "rien ne fuit pendant l'extrait"
+    );
+    assert!(
+        h.c.auto.current.is_none(),
+        "pas d'historique pour un extrait"
+    );
+    h.c.handle(UiCommand::Blind(BlindCommand::Reveal));
+    let answer = h.c.blind.items[0].answer();
+    assert_eq!(h.c.cast.song, answer);
+    h.c.handle(UiCommand::Blind(BlindCommand::Next));
+    assert_eq!(h.c.cast.song, "Qui chante ?", "nouvelle manche masquée");
+    h.c.handle(UiCommand::Blind(BlindCommand::Stop));
+    assert!(h.c.automix, "l'auto-mix reprend à l'arrêt");
+    assert!(!h.c.blind.active());
+}

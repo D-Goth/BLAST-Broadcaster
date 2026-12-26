@@ -1,7 +1,7 @@
 import { $, $$, invoke, toast } from "./core.js";
 
 // [UI-157]
-const PANELS = ["playlist", "queue", "history", "chat", "voicefx", "soundfx"];
+const PANELS = ["playlist", "queue", "history", "chat", "voicefx", "soundfx", "blindtest"];
 const DESKS = ["A", "B", "C"];
 const DESK_NAMES = { A: "Antenne", B: "Préparation", C: "Live" };
 const MAX_COLS = 4;
@@ -25,7 +25,7 @@ const PRESETS = {
   C: {
     cols: [
       { w: 0.9, groups: [{ h: 1, panels: ["queue"] }] },
-      { w: 1.25, groups: [{ h: 1, panels: ["chat"] }] },
+      { w: 1.25, groups: [{ h: 1, panels: ["chat", "blindtest"] }] },
       FX_COLUMN,
     ],
   },

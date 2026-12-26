@@ -46,6 +46,13 @@ const ACTIONS = [
     ["obs:snap", "Capture d'écran"],
     ...Array.from({ length: 9 }, (_, i) => [`obs:scene:${i + 1}`, `Scène ${i + 1} (dans l'ordre de l'onglet AURA)`]),
   ]],
+  // [UI-242]
+  ["Blind test", [
+    ["blind:start", "Lancer"],
+    ["blind:reveal", "Révéler maintenant"],
+    ["blind:next", "Extrait suivant"],
+    ["blind:stop", "Arrêter"],
+  ]],
 ];
 
 // [UI-175]
@@ -108,6 +115,7 @@ export function run(action, pressed) {
     const name = obsState().scenes[Number(m[1]) - 1];
     if (name) send({ type: "obs", action: "scene", name });
   } else if ((m = /^obs:(stream|record|record_pause|replay|snap)$/.exec(action))) send({ type: "obs", action: m[1] });
+  else if ((m = /^blind:(start|reveal|next|stop)$/.exec(action))) send({ type: "blind", do: m[1] });
 }
 
 // [UI-178]

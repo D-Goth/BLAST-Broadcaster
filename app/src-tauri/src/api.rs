@@ -54,6 +54,7 @@ pub struct SettingsView {
     database: crate::config::DatabaseSettings,
     database_has_password: bool,
     aura_audio: crate::config::AuraAudioSettings,
+    blind_test: crate::config::BlindTestSettings,
     db_path: String,
     voice: VoiceSettings,
     soundboard: SoundboardSettings,
@@ -112,6 +113,7 @@ impl App {
             library: self.lib_info.lock().ok().map(|i| i.clone()),
             database: cfg.database.clone(),
             aura_audio: cfg.aura_audio.clone(),
+            blind_test: cfg.blind_test.clone(),
             database_has_password: self.secrets.has(crate::secrets::DB_KEY),
             db_path: self.db_path.display().to_string(),
             voice: cfg.voice,
@@ -1131,6 +1133,18 @@ pub fn reset_window(window: tauri::WebviewWindow) -> Result<(), String> {
         .set_size(tauri::LogicalSize::new(1280.0, 820.0))
         .and_then(|_| window.center())
         .map_err(|e| e.to_string())
+}
+
+// [APP-71]
+#[tauri::command]
+pub fn save_blind_test(
+    state: tauri::State<'_, App>,
+    blind_test: crate::config::BlindTestSettings,
+) -> Result<SettingsView, String> {
+    let mut blind_test = blind_test;
+    blind_test.sanitize();
+    state.commit(move |cfg| cfg.blind_test = blind_test)?;
+    Ok(state.view(None))
 }
 
 // [APP-70]

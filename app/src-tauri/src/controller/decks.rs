@@ -151,6 +151,9 @@ impl Controller {
                 let track = Arc::new(track);
                 side.meta.track = Some((job, track.clone()));
                 self.send(Command::Load(deck.id(), track));
+                if self.blind_on_decoded(deck, job) {
+                    return;
+                }
                 if play {
                     self.crossfader = deck.id().crossfader_side();
                     self.send(Command::SetCrossfader(self.crossfader));

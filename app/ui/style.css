@@ -506,6 +506,24 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
 #aura-audio-form[data-mode="local"] .aura-net { display: none; }
 #aura-audio-status.ok { color: var(--meter-low); }
 #aura-audio-status.err { color: var(--danger, #e5484d); }
+/* [STY-38] */
+.bt-live { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.bt-status { display: flex; align-items: center; gap: 10px; }
+.bt-phase { font-weight: 600; }
+.bt-out { margin-left: auto; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; font-size: 11px; padding: 1px 6px; }
+.bt-bar { height: 5px; background: var(--panel-alt); border-radius: 3px; overflow: hidden; }
+.bt-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.bt-cmds { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-rows { flex: 1; overflow: auto; }
+.bt-row { display: grid; grid-template-columns: 24px 1fr 70px 24px; gap: 6px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.bt-row.now { background: var(--panel-alt); box-shadow: inset 2px 0 0 var(--accent); }
+.bt-row.done { color: var(--text-muted); }
+.bt-row .bt-start { width: 100%; font: 11px var(--mono, monospace); padding: 3px 6px; background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+.bt-row .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-empty { padding: 16px 12px; text-align: center; color: var(--text-muted); font-size: 12px; }
+.bt-empty p { margin: 4px 0; }
+.bt-settings { border-top: 1px solid var(--border); padding: 6px 10px; }
+.bt-settings summary { cursor: pointer; color: var(--text-muted); font-size: 12px; }
 /* [STY-34] */
 .kind-tag.voix { border-color: var(--accent); color: var(--accent); }
 #voice-rec.recording { color: var(--accent); border-color: var(--accent); animation: blink 1s steps(2) infinite; }

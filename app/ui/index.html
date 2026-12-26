@@ -255,6 +255,53 @@
       </div>
     </section>
 
+    <!-- [HTM-81] -->
+    <section class="panel blindtest" id="blindtest" data-panel="blindtest" data-title="Blind test">
+      <div class="ptools">
+        <span id="bt-info" class="muted">Glissez des titres ici</span>
+        <div class="spacer"></div>
+        <button id="bt-add" class="btn ghost small" title="Ajouter des fichiers audio">Ajouter…</button>
+        <button id="bt-clear" class="btn ghost small">Vider</button>
+      </div>
+      <div class="bt-live">
+        <div class="bt-status">
+          <span id="bt-phase" class="bt-phase">Arrêté</span>
+          <span id="bt-time" class="muted"></span>
+          <span class="pill bt-out" id="bt-out" hidden></span>
+        </div>
+        <div class="bt-bar"><i id="bt-bar"></i></div>
+        <div class="bt-cmds">
+          <button id="bt-start" class="btn small accent">Lancer</button>
+          <button id="bt-reveal" class="btn small">Révéler maintenant</button>
+          <button id="bt-next" class="btn small">Extrait suivant</button>
+          <button id="bt-stop" class="btn small">Arrêter</button>
+        </div>
+      </div>
+      <div id="bt-rows" class="rows bt-rows"></div>
+      <div id="bt-empty" class="bt-empty">
+        <p>Glissez ici des titres de la playlist ou des fichiers.</p>
+        <p class="muted">Pendant l'extrait, Icecast, OBS, LENS et le RDS reçoivent le texte de masque à la place du titre ; la réponse part après le délai réglé.</p>
+      </div>
+      <details class="bt-settings">
+        <summary>Réglages du blind test</summary>
+        <form class="form" id="bt-form" autocomplete="off">
+          <div class="grid2">
+            <label>Durée de l'extrait (s)<input name="extract_s" type="number" min="20" max="30"></label>
+            <label>Délai de la réponse (s)<input name="reveal_delay_s" type="number" min="0" max="60"></label>
+            <label>Texte pendant l'extrait<input name="mask" maxlength="64"></label>
+            <label>Extrait suivant après la réponse (s, vide = à la main)<input name="next_after_s" type="number" min="2" max="60"></label>
+            <label class="span2">Jingle pendant l'attente (joué en boucle jusqu'à la réponse)<input name="wait_jingle" placeholder="Fichier audio (facultatif)"></label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn ghost small" id="bt-jingle-pick">Choisir le jingle…</button>
+            <span class="spacer"></span>
+            <span class="form-result" id="bt-result"></span>
+            <button type="submit" class="btn accent small">Enregistrer</button>
+          </div>
+        </form>
+      </details>
+    </section>
+
     <!-- [HTM-53] -->
     <section class="panel history" id="history" data-panel="history" data-title="Historique">
       <div class="ptools">

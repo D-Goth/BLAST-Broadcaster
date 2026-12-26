@@ -165,6 +165,7 @@ pub enum UiCommand {
         kind: Option<Kind>,
     },
     LibraryReload,
+    Blind(super::blindtest::BlindCommand),
     #[serde(skip)]
     HistoryRows {
         from: i64,

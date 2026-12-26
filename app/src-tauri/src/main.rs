@@ -139,6 +139,7 @@ fn main() {
             api::database_script,
             api::reset_window,
             api::save_aura_audio,
+            api::save_blind_test,
             api::test_aura,
             api::save_audio,
             api::save_voice,

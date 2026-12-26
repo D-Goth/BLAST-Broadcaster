@@ -22,6 +22,7 @@ import * as selectmenu from "./selectmenu.js";
 import * as antenna from "./antenna.js";
 import * as midi from "./midi.js";
 import * as kindmenu from "./kindmenu.js";
+import * as blindtest from "./blindtest.js";
 
 // [UI-15]
 function tickClock() {
@@ -42,6 +43,8 @@ async function subscribe() {
     playlist.renderPlaylist(e.payload.total);
   });
   await listen("blast://upnext", (e) => queue.renderQueue(e.payload));
+  await listen("blast://blind", (e) => blindtest.render(e.payload));
+  invoke("get_settings").then((v) => blindtest.fill(v.blind_test)).catch(() => {});
   await listen("blast://blocked", (e) => playlist.setBlocked(e.payload.blocked));
   await listen("blast://notice", (e) => toast(e.payload.level, e.payload.message));
   await listen("blast://obs", (e) => {
@@ -61,7 +64,7 @@ async function subscribe() {
 
 // [UI-17]
 async function start() {
-  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi, kindmenu]) m.init();
+  for (const m of [detents, theme, decks, playlist, cast, settings, voice, pads, jingles, obs, shortcuts, update, appearance, rotation, icecast, chat, queue, layout, selectmenu, antenna, midi, kindmenu, blindtest]) m.init();
   $("#themes-folder").addEventListener("click", async () => {
     try {
       const dir = await invoke("themes_dir");

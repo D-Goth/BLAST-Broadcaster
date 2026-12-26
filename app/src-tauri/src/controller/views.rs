@@ -24,6 +24,7 @@ pub const EV_BLOCKED: &str = "blast://blocked";
 pub const EV_CHAT_STATE: &str = "blast://chat-state";
 pub const EV_CHAT_EVENT: &str = "blast://chat-event";
 pub const EV_CHAT_HISTORY: &str = "blast://chat-history";
+pub const EV_BLIND: &str = "blast://blind";
 
 // [CTL-28]
 #[derive(Serialize, Clone)]
