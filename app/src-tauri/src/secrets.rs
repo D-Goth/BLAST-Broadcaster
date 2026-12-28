@@ -34,6 +34,9 @@ pub const SSN_KEY: &str = "ssn";
 // [SEC-10]
 pub const DB_KEY: &str = "mysql";
 
+// [SEC-11]
+pub const EVA_KEY: &str = "eva";
+
 // [SEC-07]
 pub fn ice_key(id: &str) -> String {
     format!("icecast:{id}")

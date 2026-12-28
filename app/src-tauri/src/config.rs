@@ -420,6 +420,7 @@ pub struct AppConfig {
     pub database: DatabaseSettings,
     pub aura_audio: AuraAudioSettings,
     pub blind_test: BlindTestSettings,
+    pub eva: EvaSettings,
 }
 
 // [CFG-46]
@@ -428,6 +429,7 @@ pub struct AppConfig {
 pub struct BlindTestSettings {
     pub extract_s: u32,
     pub mask: String,
+    pub mask_title: String,
     pub reveal_delay_s: u32,
     pub wait_jingle: String,
     pub next_after_s: Option<u32>,
@@ -438,6 +440,7 @@ impl Default for BlindTestSettings {
         Self {
             extract_s: 25,
             mask: "Qui chante ?".into(),
+            mask_title: "Quel est ce titre ?".into(),
             reveal_delay_s: 15,
             wait_jingle: String::new(),
             next_after_s: Some(8),
@@ -451,17 +454,58 @@ impl BlindTestSettings {
         self.extract_s = self.extract_s.clamp(20, 30);
         self.reveal_delay_s = self.reveal_delay_s.min(60);
         self.next_after_s = self.next_after_s.map(|s| s.clamp(2, 60));
-        let mask: String = self
-            .mask
-            .chars()
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .take(64)
-            .collect();
-        self.mask = match mask.trim() {
-            "" => "Qui chante ?".into(),
-            m => m.to_string(),
-        };
+        self.mask = clean_mask(&self.mask, "Qui chante ?");
+        self.mask_title = clean_mask(&self.mask_title, "Quel est ce titre ?");
         self.wait_jingle = self.wait_jingle.trim().to_string();
+    }
+}
+
+fn clean_mask(text: &str, fallback: &str) -> String {
+    let mask: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(64)
+        .collect();
+    match mask.trim() {
+        "" => fallback.into(),
+        m => m.to_string(),
+    }
+}
+
+// [CFG-48]
+pub const EVA_URL: &str = "https://beta.black-lab.fr/api/eva/blast.php";
+
+// [CFG-49]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct EvaSettings {
+    pub enabled: bool,
+    pub url: String,
+}
+
+impl Default for EvaSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            url: EVA_URL.into(),
+        }
+    }
+}
+
+impl EvaSettings {
+    // [CFG-50]
+    pub fn validate(&mut self) -> Result<(), String> {
+        self.url = self.url.trim().to_string();
+        if self.url.is_empty() {
+            self.url = EVA_URL.into();
+        }
+        if !self.url.starts_with("https://")
+            || self.url.len() > 300
+            || self.url.contains(char::is_whitespace)
+        {
+            return Err("L'adresse d'Eva doit commencer par https://.".into());
+        }
+        Ok(())
     }
 }
 

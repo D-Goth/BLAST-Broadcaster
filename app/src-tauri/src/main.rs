@@ -4,6 +4,7 @@ mod api;
 mod config;
 mod controller;
 mod database;
+mod eva;
 mod hotkeys;
 mod icecast;
 mod journal;
@@ -140,6 +141,8 @@ fn main() {
             api::reset_window,
             api::save_aura_audio,
             api::save_blind_test,
+            api::save_eva,
+            api::test_eva,
             api::test_aura,
             api::save_audio,
             api::save_voice,

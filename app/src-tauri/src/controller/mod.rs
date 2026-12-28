@@ -283,6 +283,11 @@ enum Work {
         path: String,
         result: Result<Track, String>,
     },
+    Eva {
+        label: &'static str,
+        round: Option<usize>,
+        result: Result<String, String>,
+    },
 }
 
 // [CTL-06]
@@ -469,7 +474,7 @@ impl Controller {
             antenna: antenna::AntennaState::new(config.antenna.clone()),
             vt: VoiceTrackState::new(config.voicetrack.clone(), voice_dir),
             db: library_db::DbState::new(config.database.clone()),
-            blind: blindtest::BlindState::new(config.blind_test.clone()),
+            blind: blindtest::BlindState::new(config.blind_test.clone(), config.eva.clone()),
         };
         c.load_kind_overrides();
         c.send(Command::SetMasterParams(master_preset(&c.master_preset)));
@@ -790,6 +795,9 @@ impl Controller {
         self.apply_antenna(cfg.antenna);
         self.apply_voicetrack(cfg.voicetrack);
         self.apply_database(cfg.database);
+        if cfg.eva != self.blind.eva {
+            self.apply_eva(cfg.eva.clone());
+        }
         if cfg.blind_test != self.blind.settings {
             self.apply_blind_settings(cfg.blind_test);
         }
@@ -838,6 +846,11 @@ impl Controller {
             Work::VoiceDecoded { id, result } => self.on_voice_decoded(id, result),
             Work::HourJingleDecoded { path, result } => self.on_hour_jingle_decoded(path, result),
             Work::BlindJingle { path, result } => self.on_blind_jingle(path, result),
+            Work::Eva {
+                label,
+                round,
+                result,
+            } => self.on_eva_result(label, round, result),
         }
     }
 

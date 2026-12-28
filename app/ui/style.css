@@ -524,6 +524,18 @@ input:focus, select:focus, .btn:focus-visible { outline: none; border-color: var
 .bt-empty p { margin: 4px 0; }
 .bt-settings { border-top: 1px solid var(--border); padding: 6px 10px; }
 .bt-settings summary { cursor: pointer; color: var(--text-muted); font-size: 12px; }
+/* [STY-39] */
+.bt-row { grid-template-columns: 24px 1fr 104px 62px 24px; }
+.bt-row .bt-name { min-width: 0; }
+.bt-row .bt-name .ellipsis { display: block; }
+.bt-warn { display: block; font-size: 11px; color: var(--warn, #e0a040); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-row .seg button { font-size: 11px; padding: 3px 0; }
+.bt-eva { margin-left: auto; border: 1px solid var(--border); border-radius: 4px; font-size: 11px; padding: 1px 6px; color: var(--text-muted); white-space: nowrap; }
+.bt-eva.ok { border-color: var(--meter-low); color: var(--meter-low); }
+.bt-eva.err { border-color: var(--danger, #e05050); color: var(--danger, #e05050); }
+.bt-eva:not([hidden]) + .bt-out { margin-left: 0; }
+.bt-status { flex-wrap: wrap; }
+.bt-hint { font-size: 11px; color: var(--text-muted); font-weight: 400; }
 /* [STY-34] */
 .kind-tag.voix { border-color: var(--accent); color: var(--accent); }
 #voice-rec.recording { color: var(--accent); border-color: var(--accent); animation: blink 1s steps(2) infinite; }

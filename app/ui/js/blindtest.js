@@ -32,9 +32,33 @@ function row(item, i) {
   num.className = "muted";
   num.textContent = i + 1;
   const name = document.createElement("span");
-  name.className = "ellipsis";
-  name.textContent = item.artist ? `${item.artist} — ${item.title}` : item.title;
-  name.title = item.path;
+  name.className = "bt-name";
+  const label = document.createElement("span");
+  label.className = "ellipsis";
+  label.textContent = item.artist ? `${item.artist} — ${item.title}` : item.title;
+  label.title = item.path;
+  name.append(label);
+  const warn = (view.warnings || [])[i];
+  if (warn) {
+    const w = document.createElement("span");
+    w.className = "bt-warn";
+    w.textContent = `⚠ ${warn}`;
+    w.title = "Ce morceau sera retiré de la liste au lancement.";
+    name.append(w);
+  }
+  // [UI-249]
+  const guess = document.createElement("div");
+  guess.className = "seg";
+  for (const [g, text] of [["artiste", "Artiste"], ["titre", "Titre"]]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    b.title = g === "artiste" ? "Faire deviner l'artiste" : "Faire deviner le titre";
+    b.classList.toggle("active", (item.guess || "artiste") === g);
+    b.disabled = view.running && view.idx === i;
+    b.addEventListener("click", () => cmd({ do: "set_guess", id: item.id, guess: g }));
+    guess.append(b);
+  }
   const start = document.createElement("input");
   start.className = "bt-start";
   start.value = item.start == null ? "" : fmt(Math.round(item.start));
@@ -55,7 +79,7 @@ function row(item, i) {
   del.title = "Retirer";
   del.disabled = view.running && view.idx === i;
   del.addEventListener("click", () => cmd({ do: "remove", id: item.id }));
-  r.append(num, name, start, del);
+  r.append(num, name, guess, start, del);
   return r;
 }
 
@@ -85,7 +109,14 @@ export function render(v) {
   const out = $("#bt-out");
   out.hidden = !v.running;
   const item = v.idx !== null ? v.items[v.idx] : null;
-  out.textContent = v.phase === "reponse" && item ? `Sorties : ${item.artist ? `${item.artist} - ${item.title}` : item.title}` : `Sorties : « ${settings.mask || "Qui chante ?"} »`;
+  const mask = item && item.guess === "titre" ? settings.mask_title || "Quel est ce titre ?" : settings.mask || "Qui chante ?";
+  out.textContent = v.phase === "reponse" && item ? `Sorties : ${item.artist ? `${item.artist} - ${item.title}` : item.title}` : `Sorties : « ${mask} »`;
+  // [UI-250]
+  const eva = $("#bt-eva");
+  eva.hidden = !v.eva_on || (!v.running && !v.eva);
+  eva.classList.toggle("ok", !!(v.eva && v.eva.ok));
+  eva.classList.toggle("err", !!(v.eva && !v.eva.ok));
+  eva.textContent = v.eva ? `Eva · ${v.eva.text}` : "Eva · en attente";
   $("#bt-start").disabled = v.running || !v.items.length;
   for (const id of ["#bt-reveal", "#bt-next", "#bt-stop"]) $(id).disabled = !v.running;
   $("#bt-clear").disabled = v.running || !v.items.length;
@@ -98,6 +129,7 @@ export function fill(s) {
     extract_s: settings.extract_s ?? 25,
     reveal_delay_s: settings.reveal_delay_s ?? 15,
     mask: settings.mask || "Qui chante ?",
+    mask_title: settings.mask_title || "Quel est ce titre ?",
     next_after_s: settings.next_after_s ?? "",
     wait_jingle: settings.wait_jingle || "",
   });
@@ -126,6 +158,7 @@ export function init() {
       extract_s: Number(v.extract_s) || 25,
       reveal_delay_s: Math.max(0, Number(v.reveal_delay_s) || 0),
       mask: v.mask,
+      mask_title: v.mask_title,
       next_after_s: next === "" ? null : Number(next),
       wait_jingle: v.wait_jingle,
     };

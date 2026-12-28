@@ -142,6 +142,11 @@ function applySettings(view, keepSelection = true) {
   chatForm.elements.ssn_session.placeholder = view.ssn_has_session ? "•••••• enregistré" : "identifiant ou lien du dock (…dock.html?session=…)";
   chatForm.elements.token.placeholder = view.chat_has_token ? "•••••• enregistré" : "jeton avec les droits chat:read et chat:edit";
   $("#chat-forget").disabled = !view.chat_has_token;
+  // [UI-251]
+  const evaForm = $("#eva-form");
+  fillForm(evaForm, view.eva || {});
+  evaForm.elements.key.value = "";
+  evaForm.elements.key.placeholder = view.eva_has_key ? "•••••• enregistrée" : "clé créée dans la page d'Eva, onglet « Blind test »";
   fillAntenna(view);
   applyMidi(view);
   const aura = $("#aura-form");
@@ -325,6 +330,12 @@ function chatValues(forget) {
   };
 }
 
+// [UI-252]
+function evaValues() {
+  const v = formValues($("#eva-form"));
+  return { eva: { enabled: v.enabled, url: v.url.trim() }, key: v.key.trim() || null };
+}
+
 function auraValues() {
   const v = formValues($("#aura-form"));
   return {
@@ -434,6 +445,11 @@ export function init() {
     saveForm("#chat-result", () => invoke("save_chat", chatValues(false)));
   });
   $("#chat-forget").addEventListener("click", () => saveForm("#chat-result", () => invoke("save_chat", chatValues(true))));
+  $("#eva-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveForm("#eva-result", () => invoke("save_eva", evaValues()));
+  });
+  $("#eva-test").addEventListener("click", () => testForm("#eva-result", "Test en cours…", () => invoke("test_eva", evaValues())));
   // [UI-198]
   const auraForm = $("#aura-form").elements;
   auraForm.target.addEventListener("change", () => {
