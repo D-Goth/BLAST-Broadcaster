@@ -162,7 +162,7 @@ export function init() {
       next_after_s: next === "" ? null : Number(next),
       wait_jingle: v.wait_jingle,
     };
-    invoke("save_blind_test", { blind_test })
+    invoke("save_blind_test", { blindTest: blind_test })
       .then((view) => {
         fill(view.blind_test);
         setResult("#bt-result", "ok", "Enregistré.");

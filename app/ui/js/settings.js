@@ -486,7 +486,7 @@ export function init() {
     const form = $("#aura-audio-form");
     const v = formValues(form);
     const aura_audio = { enabled: v.enabled, network: form.dataset.mode === "network", port: Number(v.port) || 4460 };
-    saveForm("#aura-audio-result", () => invoke("save_aura_audio", { aura_audio }));
+    saveForm("#aura-audio-result", () => invoke("save_aura_audio", { auraAudio: aura_audio }));
   });
   // [UI-235]
   $$("#db-backend [data-backend]").forEach((b) =>
