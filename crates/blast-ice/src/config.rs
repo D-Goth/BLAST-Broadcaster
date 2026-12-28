@@ -429,9 +429,7 @@ impl IceDocument {
                     set(&mut e, "tls", "");
                 } else if modern {
                     set(&mut e, "ssl", "");
-                    if !had_tls {
-                        set(&mut e, "tls", "auto_no_plain");
-                    }
+                    set(&mut e, "tls", "auto");
                 } else if !had_tls {
                     set_flag(&mut e, "ssl", true);
                 }
@@ -927,7 +925,10 @@ mod tests {
         doc.apply(&cfg);
         let xml = doc.to_xml();
         assert!(xml.contains("<loglevel>debug</loglevel>"));
-        assert!(xml.contains("<tls>auto_no_plain</tls>"));
+        assert!(
+            xml.contains("<tls>auto</tls>"),
+            "HTTPS sans fermer le HTTP simple"
+        );
         assert!(!xml.contains("<ssl>"));
         assert!(!xml.contains("<ssl-certificate>"));
         assert!(xml.contains("<tls-certificate>./icecast.pem</tls-certificate>"));
@@ -935,6 +936,22 @@ mod tests {
         assert!(back.sockets[0].ssl);
         assert_eq!(back.paths.ssl_certificate, "./icecast.pem");
         assert_eq!(back.logging.loglevel, 4);
+
+        let locked = SAMPLE_25.replace(
+            "<bind-address>0.0.0.0</bind-address>",
+            "<bind-address>0.0.0.0</bind-address><tls>auto_no_plain</tls>",
+        );
+        let mut doc = IceDocument::parse(&locked).unwrap();
+        let mut cfg = doc.read();
+        assert!(cfg.sockets[0].ssl);
+        doc.apply(&cfg);
+        assert!(
+            doc.to_xml().contains("<tls>auto</tls>"),
+            "le HTTP simple est rouvert"
+        );
+        cfg.sockets[0].ssl = false;
+        doc.apply(&cfg);
+        assert!(!doc.to_xml().contains("<tls>"));
 
         let mut legacy = IceDocument::parse(SAMPLE).unwrap();
         let mut old = legacy.read();

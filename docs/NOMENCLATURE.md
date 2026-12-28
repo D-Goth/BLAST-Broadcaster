@@ -7080,7 +7080,7 @@ pub fn apply(&mut self, cfg: &IceConfig) {
 
 Indentation de quatre espaces, sans déclaration XML, comme le fichier fourni avec Icecast.
 
-`crates/blast-ice/src/config.rs` ligne 529
+`crates/blast-ice/src/config.rs` ligne 527
 
 ```rust
 pub fn to_xml(&self) -> String {
@@ -7102,7 +7102,7 @@ pub fn to_xml(&self) -> String {
 
 Refuse un hostname vide, l'absence de port, un port en double (compatibilité Shoutcast comprise), un mot de passe vide, des limites nulles, un niveau de journal hors de 1 à 4, un mountpoint mal nommé ou en double, un secours qui pointe sur lui-même. Avertit pour un mot de passe « hackme » ou un secours non déclaré.
 
-`crates/blast-ice/src/config.rs` ligne 545
+`crates/blast-ice/src/config.rs` ligne 543
 
 ```rust
 impl IceConfig {
@@ -7124,7 +7124,7 @@ impl IceConfig {
 
 Rend webroot, adminroot, basedir et le certificat absolus par rapport au dossier d'installation, et place journaux et fichier PID dans le dossier indiqué. Sert quand la configuration est copiée hors du dossier d'Icecast.
 
-`crates/blast-ice/src/config.rs` ligne 646
+`crates/blast-ice/src/config.rs` ligne 644
 
 ```rust
 pub fn rebase(&mut self, base: &Path, log_dir: &Path) {
@@ -7146,7 +7146,7 @@ pub fn rebase(&mut self, base: &Path, log_dir: &Path) {
 
 Chemin relatif au dossier de travail (ou à basedir), chemin complet d'un journal et premier port d'écoute.
 
-`crates/blast-ice/src/config.rs` ligne 670
+`crates/blast-ice/src/config.rs` ligne 668
 
 ```rust
 pub fn resolve(&self, workdir: &Path, value: &str) -> PathBuf {
@@ -7167,7 +7167,7 @@ pub fn resolve(&self, workdir: &Path, value: &str) -> PathBuf {
 
 Ouvre le fichier en ajout sans le modifier, ou crée un fichier témoin dans le dossier s'il n'existe pas encore.
 
-`crates/blast-ice/src/config.rs` ligne 701
+`crates/blast-ice/src/config.rs` ligne 699
 
 ```rust
 pub fn is_writable(path: &Path) -> bool {
@@ -7188,7 +7188,7 @@ pub fn is_writable(path: &Path) -> bool {
 
 Copie l'ancien fichier en .bak-<horodatage>, écrit un fichier temporaire puis le renomme, et ne garde que les dernières sauvegardes.
 
-`crates/blast-ice/src/config.rs` ligne 715
+`crates/blast-ice/src/config.rs` ligne 713
 
 ```rust
 pub fn write_file(path: &Path, xml: &str, keep: usize) -> Result<Option<PathBuf>, String> {
@@ -7210,7 +7210,7 @@ pub fn write_file(path: &Path, xml: &str, keep: usize) -> Result<Option<PathBuf>
 
 Sauvegardes d'un fichier de configuration, de la plus ancienne à la plus récente.
 
-`crates/blast-ice/src/config.rs` ligne 745
+`crates/blast-ice/src/config.rs` ligne 743
 
 ```rust
 pub fn backups(path: &Path) -> Vec<PathBuf> {
