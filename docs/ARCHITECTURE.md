@@ -333,8 +333,22 @@ lui, montre le vrai titre sur les platines. Les extraits ne vont pas dans l'hist
 l'extrait et la réponse, un jingle d'attente peut tourner en boucle sur un pad de voix ([BLT-01]). À l'arrêt,
 l'auto-mix est rétabli et les titres normaux reprennent ([BLT-22]). La liste est gardée dans `blindtest.json`.
 
-Les quatre moments d'une manche (lancement, fin de l'extrait, révélation, arrêt) sont regroupés dans
-`blind_tick`, `blind_reveal`, `blind_next` et `blind_stop` : c'est là que se branchera l'envoi au bot Discord.
+Chaque extrait fait deviner l'artiste ou le titre ([EVA-03]), avec son propre texte de masque.
+
+### Envoi à Eva (Discord)
+
+Avec **Réglages → Chat → Eva**, BLAST envoie quatre signaux JSON à l'API d'Eva ([EVA-04]), avec la clé dans
+l'en-tête `X-Eva-Cle` (rangée dans le trousseau, [SEC-11]) : `debut` au lancement, `manche` au démarrage du son de
+l'extrait ([BLT-27]), `reveler` seulement sur **Révéler maintenant**, `fin` à l'arrêt. Eva attend elle-même le
+retard de la webradio avant d'afficher les propositions ; le délai de la réponse de BLAST doit donc être au moins
+égal à ce retard. Les envois passent par un seul fil avec une file d'attente ([BLT-28]) : l'ordre est gardé, le son
+n'attend jamais le réseau (8 s au plus par envoi), et un échec s'affiche dans la pastille Eva sans être renvoyé.
+
+Les trois mauvaises réponses sont tirées de la bibliothèque ([EVA-16]) : pour un titre, d'autres titres du même
+artiste d'abord ; puis même genre, même décennie, puis au hasard. Les doublons sont écartés sans tenir compte de la
+casse ni des accents ([EVA-10]), les artistes invités sont coupés ([EVA-11]) et les titres nettoyés des mentions
+« Remastered », « Official Video »… ([EVA-13]). Les extraits sans artiste, sans titre ou sans trois mauvaises
+réponses sont signalés dans la liste et retirés au lancement ([BLT-26]).
 
 ## Canal audio Aura vers LENS
 

@@ -29,6 +29,7 @@ CTL = "Contrôleur : fil central qui relie interface, moteur, diffusion, OBS et 
 VTR = "Voice tracking et départ à l'heure pile (contrôleur)"
 AUA = "Canal audio Aura : envoi du son antenne de BLAST vers LENS"
 BLT = "Blind test : extraits masqués à l'antenne, puis réponse (contrôleur)"
+EVA = "Envoi des manches du blind test à Eva (bot Discord) et choix des mauvaises réponses"
 VMC = "Entrée virtuelle « BLAST — antenne » sous Linux (PulseAudio / PipeWire)"
 DBS = "Base de données de l'application : ouverture, bascule MariaDB, type par titre (contrôleur)"
 SQL = "Script SQL de création de la base MariaDB / MySQL"
@@ -5318,3 +5319,143 @@ definition = "Remplit le formulaire des réglages du blind test."
 [codes.UI-248]
 titre = "Enregistrement des réglages"
 definition = "Lit le formulaire et enregistre ; un enchaînement vide signifie « à la main »."
+
+[codes.SEC-11]
+titre = "Clé d'Eva"
+definition = "Nom de la clé d'Eva dans le trousseau du système."
+
+[codes.CFG-48]
+titre = "Adresse d'Eva par défaut"
+definition = "Point d'entrée de l'API d'Eva pour BLAST."
+
+[codes.CFG-49]
+titre = "Réglages Eva"
+definition = "Envoi des manches activé ou non, et adresse de l'API. La clé n'est jamais dans la configuration."
+
+[codes.CFG-50]
+titre = "Contrôle de l'adresse d'Eva"
+definition = "Adresse vide remplacée par celle par défaut ; seule une adresse https:// est acceptée."
+
+[codes.APP-72]
+titre = "Enregistrer les réglages Eva"
+definition = "Vérifie l'adresse, range la clé dans le trousseau et refuse l'activation sans clé."
+
+[codes.APP-73]
+titre = "Tester Eva"
+definition = "Envoie un signal de fin hors partie : un refus d'Eva (409) prouve que la clé est bonne, un 401 qu'elle est refusée."
+
+[codes.EVA-01]
+titre = "Délai maximum"
+definition = "Un envoi à Eva abandonne après 8 secondes."
+
+[codes.EVA-02]
+titre = "Taille maximum"
+definition = "Eva n'accepte pas de message de plus de 8 Ko."
+
+[codes.EVA-03]
+titre = "Ce qu'on fait deviner"
+definition = "L'artiste ou le titre, choisi pour chaque extrait."
+
+[codes.EVA-04]
+titre = "Signaux envoyés à Eva"
+definition = "Début de partie, manche (bonne réponse, trois mauvaises, durée), révélation à la main et fin, au format JSON attendu par Eva."
+
+[codes.EVA-05]
+titre = "Erreurs d'Eva"
+definition = "Message refusé (400), clé refusée (401), refus d'Eva (409) ou Eva injoignable (503, réseau)."
+
+[codes.EVA-06]
+titre = "Client HTTP"
+definition = "Agent ureq avec le délai maximum et les certificats du système."
+
+[codes.EVA-07]
+titre = "Envoi d'un signal"
+definition = "POST JSON avec la clé dans l'en-tête X-Eva-Cle, puis lecture de la réponse."
+
+[codes.EVA-08]
+titre = "Lecture de la réponse"
+definition = "Traduit le code HTTP et le champ error de la réponse en résultat ou en erreur lisible."
+
+[codes.EVA-09]
+titre = "Test de la clé"
+definition = "Signal de fin hors partie : réponse 200 ou 409 = clé acceptée."
+
+[codes.EVA-10]
+titre = "Comparaison sans casse ni accents"
+definition = "Minuscules, accents retirés, ponctuation réduite à des espaces, pour repérer les doublons."
+
+[codes.EVA-11]
+titre = "Artiste principal"
+definition = "Coupe les artistes invités (feat., ft., featuring, with)."
+
+[codes.EVA-12]
+titre = "Mentions parasites"
+definition = "Mots qui signalent une mention à retirer d'un titre : remaster, official video, lyrics, HD, feat…"
+
+[codes.EVA-13]
+titre = "Nettoyage du titre"
+definition = "Retire les parenthèses et crochets parasites et un suffixe « - 2004 Remaster » ; garde les parenthèses qui font partie du titre."
+
+[codes.EVA-14]
+titre = "Morceau candidat"
+definition = "Artiste principal, titre nettoyé, genre et année, avec leurs formes comparables calculées une fois."
+
+[codes.EVA-15]
+titre = "Compte rapide des mauvaises réponses"
+definition = "S'arrête dès qu'il en trouve assez : sert aux alertes de la liste."
+
+[codes.EVA-16]
+titre = "Choix des mauvaises réponses"
+definition = "Pour un titre : même artiste d'abord ; puis même genre, même décennie, puis au hasard. Sans doublon ni la bonne réponse."
+
+[codes.BLT-23]
+titre = "État d'Eva"
+definition = "Dernier résultat d'envoi affiché dans le panneau (vert ou rouge)."
+
+[codes.BLT-24]
+titre = "Envoi en attente"
+definition = "Signal, adresse et numéro de manche transmis au fil d'envoi."
+
+[codes.BLT-25]
+titre = "Candidat d'un extrait"
+definition = "Retrouve le genre et l'année de l'extrait dans la bibliothèque, par son chemin."
+
+[codes.BLT-26]
+titre = "Alertes de la liste"
+definition = "Signale les extraits sans artiste ni titre et, si Eva est active, sans artiste, sans titre ou sans trois mauvaises réponses. Ils sont retirés au lancement."
+
+[codes.BLT-27]
+titre = "Envoi d'une manche"
+definition = "Au démarrage du son de l'extrait : bonne réponse, trois mauvaises réponses tirées au hasard, durée de l'extrait. Rien n'est envoyé s'il manque des réponses."
+
+[codes.BLT-28]
+titre = "Fil d'envoi vers Eva"
+definition = "Un seul fil avec une file d'attente garde l'ordre des signaux ; le son n'attend jamais le réseau et un échec n'est pas renvoyé."
+
+[codes.BLT-29]
+titre = "Résultat d'un envoi"
+definition = "Met à jour la pastille Eva ; une erreur s'affiche et va au journal sans arrêter la musique."
+
+[codes.HTM-82]
+titre = "Réglages Eva"
+definition = "Formulaire de l'onglet Chat : activation, adresse, clé, test."
+
+[codes.STY-39]
+titre = "Blind test : Eva"
+definition = "Choix artiste / titre par extrait, alertes, pastille Eva, aides des réglages."
+
+[codes.UI-249]
+titre = "Choix artiste / titre"
+definition = "Bouton à deux positions par extrait, bloqué sur l'extrait en cours."
+
+[codes.UI-250]
+titre = "Pastille Eva"
+definition = "Affiche le dernier résultat d'envoi quand Eva est activée."
+
+[codes.UI-251]
+titre = "Remplissage des réglages Eva"
+definition = "Remplit le formulaire ; la clé n'est jamais renvoyée à l'interface, seulement « enregistrée »."
+
+[codes.UI-252]
+titre = "Valeurs des réglages Eva"
+definition = "Adresse et clé du formulaire, pour l'enregistrement et le test."

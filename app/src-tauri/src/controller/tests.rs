@@ -1045,3 +1045,77 @@ fn blind_test_hides_the_title_on_every_output_until_the_answer() {
     assert!(h.c.automix, "l'auto-mix reprend à l'arrêt");
     assert!(!h.c.blind.active());
 }
+
+#[test]
+fn blind_test_sends_rounds_to_eva_in_order_and_drops_flagged_tracks() {
+    use super::blindtest::BlindCommand;
+    use crate::eva::{Deviner, EvaMessage};
+    let mut h = Harness::new("blind-eva");
+    let a = h.wav("a.wav");
+    let b = h.wav("b.wav");
+    let c = h.wav("c.wav");
+    h.c.rot.tracks = ["New Order", "The Cure", "Tears for Fears", "Ghost"]
+        .iter()
+        .map(|artist| blast_library::LibraryTrack {
+            artist: artist.to_string(),
+            title: format!("Titre de {artist}"),
+            ..Default::default()
+        })
+        .collect();
+    let (tx, rx) = crossbeam_channel::unbounded();
+    h.c.blind.eva_tx = Some(tx);
+    h.c.apply_eva(crate::config::EvaSettings {
+        enabled: true,
+        ..Default::default()
+    });
+    h.c.handle(UiCommand::Blind(BlindCommand::Add {
+        paths: vec![a, b, c],
+    }));
+    for (i, (artist, title)) in [
+        ("Depeche Mode", "Enjoy the Silence (Remastered 2011)"),
+        ("", ""),
+        ("Ghost", "Square Hammer"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        h.c.blind.items[i].artist = artist.to_string();
+        h.c.blind.items[i].title = title.to_string();
+    }
+    let third = h.c.blind.items[2].id;
+    h.c.handle(UiCommand::Blind(BlindCommand::SetGuess {
+        id: third,
+        guess: Deviner::Titre,
+    }));
+    h.c.handle(UiCommand::Blind(BlindCommand::Start));
+    assert_eq!(h.c.blind.items.len(), 2, "le morceau sans tags est retiré");
+    assert_eq!(rx.try_recv().map(|j| j.msg), Ok(EvaMessage::Debut));
+    assert!(rx.try_recv().is_err(), "la manche part au démarrage du son");
+    h.work(1);
+    h.tick(DeckState::Loaded, DeckState::Playing);
+    let job = rx.try_recv().expect("manche envoyée");
+    assert_eq!(job.round, Some(1));
+    match job.msg {
+        EvaMessage::Manche {
+            deviner,
+            artiste,
+            titre,
+            mauvaises,
+            duree,
+        } => {
+            assert_eq!(deviner, Deviner::Artiste);
+            assert_eq!(artiste, "Depeche Mode");
+            assert_eq!(titre, "Enjoy the Silence");
+            assert_eq!(mauvaises.len(), 3);
+            assert!(!mauvaises.contains(&"Depeche Mode".to_string()));
+            assert_eq!(duree, 25);
+        }
+        m => panic!("{m:?}"),
+    }
+    h.c.handle(UiCommand::Blind(BlindCommand::Reveal));
+    assert_eq!(rx.try_recv().map(|j| j.msg), Ok(EvaMessage::Reveler));
+    h.c.handle(UiCommand::Blind(BlindCommand::Next));
+    assert_eq!(h.c.cast.song, "Quel est ce titre ?", "masque du mode titre");
+    h.c.handle(UiCommand::Blind(BlindCommand::Stop));
+    assert_eq!(rx.try_recv().map(|j| j.msg), Ok(EvaMessage::Fin));
+}

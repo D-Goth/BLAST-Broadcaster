@@ -154,6 +154,7 @@ impl Controller {
             Ok(t) => self.rot.set_tracks(t),
             Err(e) => journal::warn(format!("bibliothèque (lecture) : {e}")),
         }
+        self.blind_refresh_warnings();
     }
 
     // [CTL-142]

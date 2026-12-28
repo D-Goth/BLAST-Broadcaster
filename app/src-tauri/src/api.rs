@@ -55,6 +55,8 @@ pub struct SettingsView {
     database_has_password: bool,
     aura_audio: crate::config::AuraAudioSettings,
     blind_test: crate::config::BlindTestSettings,
+    eva: crate::config::EvaSettings,
+    eva_has_key: bool,
     db_path: String,
     voice: VoiceSettings,
     soundboard: SoundboardSettings,
@@ -114,6 +116,8 @@ impl App {
             database: cfg.database.clone(),
             aura_audio: cfg.aura_audio.clone(),
             blind_test: cfg.blind_test.clone(),
+            eva: cfg.eva.clone(),
+            eva_has_key: self.secrets.has(crate::secrets::EVA_KEY),
             database_has_password: self.secrets.has(crate::secrets::DB_KEY),
             db_path: self.db_path.display().to_string(),
             voice: cfg.voice,
@@ -1145,6 +1149,46 @@ pub fn save_blind_test(
     blind_test.sanitize();
     state.commit(move |cfg| cfg.blind_test = blind_test)?;
     Ok(state.view(None))
+}
+
+// [APP-72]
+#[tauri::command]
+pub fn save_eva(
+    state: tauri::State<'_, App>,
+    eva: crate::config::EvaSettings,
+    key: Option<String>,
+) -> Result<SettingsView, String> {
+    let mut eva = eva;
+    eva.validate()?;
+    let key = key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty());
+    let warning = state.store_password(crate::secrets::EVA_KEY, key);
+    if eva.enabled && !state.secrets.has(crate::secrets::EVA_KEY) {
+        return Err(
+            "Collez la clé créée dans la page d'Eva (onglet « Blind test ») pour activer l'envoi."
+                .into(),
+        );
+    }
+    state.commit(move |cfg| cfg.eva = eva)?;
+    Ok(state.view(warning))
+}
+
+// [APP-73]
+#[tauri::command]
+pub async fn test_eva(
+    state: tauri::State<'_, App>,
+    eva: crate::config::EvaSettings,
+    key: Option<String>,
+) -> Result<String, String> {
+    let mut eva = eva;
+    eva.validate()?;
+    let key = key
+        .map(|k| k.trim().to_string())
+        .filter(|k| !k.is_empty())
+        .or_else(|| state.secrets.get(crate::secrets::EVA_KEY))
+        .ok_or("Aucune clé d'Eva enregistrée.")?;
+    tauri::async_runtime::spawn_blocking(move || crate::eva::test_key(&eva.url, &key))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 // [APP-70]

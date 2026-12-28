@@ -267,6 +267,7 @@
         <div class="bt-status">
           <span id="bt-phase" class="bt-phase">Arrêté</span>
           <span id="bt-time" class="muted"></span>
+          <span class="bt-eva" id="bt-eva" hidden></span>
           <span class="pill bt-out" id="bt-out" hidden></span>
         </div>
         <div class="bt-bar"><i id="bt-bar"></i></div>
@@ -287,9 +288,10 @@
         <form class="form" id="bt-form" autocomplete="off">
           <div class="grid2">
             <label>Durée de l'extrait (s)<input name="extract_s" type="number" min="20" max="30"></label>
-            <label>Délai de la réponse (s)<input name="reveal_delay_s" type="number" min="0" max="60"></label>
-            <label>Texte pendant l'extrait<input name="mask" maxlength="64"></label>
-            <label>Extrait suivant après la réponse (s, vide = à la main)<input name="next_after_s" type="number" min="2" max="60"></label>
+            <label>Délai de la réponse (s)<input name="reveal_delay_s" type="number" min="0" max="60"><span class="bt-hint">Au moins égal au retard de la webradio, sinon la réponse s'affiche sur la page de la radio avant la fin de la manche.</span></label>
+            <label>Texte pendant l'extrait (artiste à deviner)<input name="mask" maxlength="64"></label>
+            <label>Texte pendant l'extrait (titre à deviner)<input name="mask_title" maxlength="64"></label>
+            <label class="span2">Extrait suivant après la réponse (s)<input name="next_after_s" type="number" min="2" max="60" placeholder="jamais (à la main)"></label>
             <label class="span2">Jingle pendant l'attente (joué en boucle jusqu'à la réponse)<input name="wait_jingle" placeholder="Fichier audio (facultatif)"></label>
           </div>
           <div class="form-actions">
@@ -686,6 +688,22 @@
             <button type="button" class="btn ghost small" id="chat-forget">Oublier le jeton</button>
             <span class="spacer"></span>
             <span class="form-result" id="chat-result"></span>
+            <button type="submit" class="btn accent small">Enregistrer</button>
+          </div>
+        </form>
+        <!-- [HTM-82] -->
+        <form class="form" id="eva-form" autocomplete="off">
+          <div class="form-section">Eva (Discord)</div>
+          <div class="grid2">
+            <label class="check span2"><input name="enabled" type="checkbox"> Envoyer les manches du blind test à Eva</label>
+            <label class="span2">Adresse<input name="url" placeholder="https://beta.black-lab.fr/api/eva/blast.php"></label>
+            <label class="span2">Clé<input name="key" type="password" placeholder="clé créée dans la page d'Eva, onglet « Blind test »"></label>
+          </div>
+          <p class="muted">Eva affiche les propositions et le compte à rebours sur Discord, compte les points et donne la réponse. Les joueurs répondent pendant l'extrait. Les trois mauvaises réponses viennent de la bibliothèque : même genre, puis même époque, puis au hasard. Les morceaux sans artiste, sans titre ou sans trois mauvaises réponses sont signalés dans le panneau Blind test et retirés de la liste au lancement. La clé est rangée dans le trousseau du système.</p>
+          <div class="form-actions">
+            <button type="button" class="btn ghost small" id="eva-test">Tester Eva</button>
+            <span class="spacer"></span>
+            <span class="form-result" id="eva-result"></span>
             <button type="submit" class="btn accent small">Enregistrer</button>
           </div>
         </form>

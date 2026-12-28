@@ -3,14 +3,18 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use blast_core::{decode_file, is_audio_path, Command, Track, VOICE_BASE};
+use blast_library::Kind;
+use crossbeam_channel::{unbounded, Sender};
 use serde::{Deserialize, Serialize};
 
 use super::commands::Deck;
 use super::views::EV_BLIND;
 use super::{Controller, Work};
-use crate::config::BlindTestSettings;
+use crate::config::{BlindTestSettings, EvaSettings};
+use crate::eva::{self, Candidate, Deviner, EvaMessage};
 use crate::journal;
 use crate::playlist::make_entry;
+use crate::secrets::EVA_KEY;
 
 // [BLT-01]
 const JINGLE_PAD: u16 = VOICE_BASE + 10;
@@ -28,6 +32,8 @@ pub struct BlindItem {
     pub artist: String,
     pub duration: Option<f64>,
     pub start: Option<f64>,
+    #[serde(default)]
+    pub guess: Deviner,
 }
 
 impl BlindItem {
@@ -65,6 +71,7 @@ pub enum BlindCommand {
     Remove { id: u64 },
     Move { id: u64, to: usize },
     SetStart { id: u64, start: Option<f64> },
+    SetGuess { id: u64, guess: Deviner },
     Clear,
     Start,
     Reveal,
@@ -83,6 +90,23 @@ pub struct BlindView<'a> {
     pub elapsed: f64,
     pub reveal_in: Option<f64>,
     pub next_in: Option<f64>,
+    pub warnings: &'a [Option<String>],
+    pub eva_on: bool,
+    pub eva: Option<&'a EvaStatus>,
+}
+
+// [BLT-23]
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct EvaStatus {
+    pub ok: bool,
+    pub text: String,
+}
+
+// [BLT-24]
+pub(super) struct EvaJob {
+    pub url: String,
+    pub msg: EvaMessage,
+    pub round: Option<usize>,
 }
 
 // [BLT-09]
@@ -95,11 +119,19 @@ pub struct BlindState {
     file: Option<PathBuf>,
     started: Option<Instant>,
     last_emit: Option<Instant>,
+    pub eva: EvaSettings,
+    pub(super) eva_tx: Option<Sender<EvaJob>>,
+    eva_status: Option<EvaStatus>,
+    warnings: Vec<Option<String>>,
 }
 
 impl BlindState {
-    pub fn new(settings: BlindTestSettings) -> Self {
+    pub fn new(settings: BlindTestSettings, eva: EvaSettings) -> Self {
         Self {
+            eva,
+            eva_tx: None,
+            eva_status: None,
+            warnings: Vec::new(),
             settings,
             items: Vec::new(),
             next_id: 1,
@@ -120,7 +152,10 @@ impl BlindState {
         let run = self.run.as_ref()?;
         Some(match run.phase {
             Phase::Revealed { .. } => self.items.get(run.idx).map(BlindItem::answer)?,
-            _ => self.settings.mask.clone(),
+            _ => match self.items.get(run.idx).map(|i| i.guess) {
+                Some(Deviner::Titre) => self.settings.mask_title.clone(),
+                _ => self.settings.mask.clone(),
+            },
         })
     }
 
@@ -177,6 +212,7 @@ impl Controller {
             }
         }
         self.blind.file = Some(path);
+        self.blind_refresh_warnings();
     }
 
     pub(super) fn apply_blind_settings(&mut self, settings: BlindTestSettings) {
@@ -211,6 +247,9 @@ impl Controller {
                 elapsed,
                 reveal_in,
                 next_in,
+                warnings: &b.warnings,
+                eva_on: b.eva.enabled,
+                eva: b.eva_status.as_ref(),
             },
         );
     }
@@ -236,6 +275,7 @@ impl Controller {
                         artist: e.artist,
                         duration: e.duration,
                         start: None,
+                        guess: Deviner::Artiste,
                     });
                     self.blind.next_id += 1;
                 }
@@ -266,6 +306,15 @@ impl Controller {
                     self.blind.save();
                 }
             }
+            BlindCommand::SetGuess { id, guess } => {
+                if self.blind_current_id() == Some(id) {
+                    return;
+                }
+                if let Some(i) = self.blind.items.iter_mut().find(|i| i.id == id) {
+                    i.guess = guess;
+                    self.blind.save();
+                }
+            }
             BlindCommand::Clear => {
                 if !self.blind.active() {
                     self.blind.items.clear();
@@ -277,6 +326,7 @@ impl Controller {
             BlindCommand::Next => self.blind_next(),
             BlindCommand::Stop => self.blind_stop(),
         }
+        self.blind_refresh_warnings();
         self.emit_blind();
     }
 
@@ -296,10 +346,36 @@ impl Controller {
         if self.blind.active() {
             return;
         }
+        self.blind_refresh_warnings();
+        let flagged: Vec<u64> = self
+            .blind
+            .items
+            .iter()
+            .zip(&self.blind.warnings)
+            .filter(|(_, w)| w.is_some())
+            .map(|(i, _)| i.id)
+            .collect();
+        if !flagged.is_empty() {
+            self.blind.items.retain(|i| !flagged.contains(&i.id));
+            self.blind.save();
+            self.blind_refresh_warnings();
+            let n = flagged.len();
+            self.notice(
+                "warn",
+                format!(
+                    "{n} morceau{} signalé{} retiré{} de la liste du blind test.",
+                    if n > 1 { "x" } else { "" },
+                    if n > 1 { "s" } else { "" },
+                    if n > 1 { "s" } else { "" }
+                ),
+            );
+        }
         if self.blind.items.is_empty() {
             self.notice("warn", "La liste du blind test est vide.");
             return;
         }
+        self.blind.eva_status = None;
+        self.eva_send(EvaMessage::Debut, None);
         let automix_was = self.automix;
         if self.automix {
             self.automix = false;
@@ -390,6 +466,7 @@ impl Controller {
                 ends: Instant::now() + Duration::from_secs_f64(extract),
             };
         }
+        self.blind_send_round();
         self.emit_blind();
         true
     }
@@ -473,10 +550,15 @@ impl Controller {
         match run.phase {
             Phase::Extract { .. } => {
                 let deck = run.deck;
+                self.eva_send(EvaMessage::Reveler, None);
                 self.blind_fade_out(deck);
                 self.blind_set_revealed();
             }
-            Phase::Waiting { .. } | Phase::Loading => self.blind_set_revealed(),
+            Phase::Waiting { .. } => {
+                self.eva_send(EvaMessage::Reveler, None);
+                self.blind_set_revealed();
+            }
+            Phase::Loading => self.blind_set_revealed(),
             Phase::Revealed { .. } => {}
         }
     }
@@ -522,7 +604,180 @@ impl Controller {
             self.fill_automix();
         }
         self.update_song();
+        self.eva_send(EvaMessage::Fin, None);
         journal::info("blind test arrêté");
+        self.emit_blind();
+    }
+}
+
+impl Controller {
+    pub(super) fn apply_eva(&mut self, eva: EvaSettings) {
+        self.blind.eva = eva;
+        self.blind_refresh_warnings();
+        self.emit_blind();
+    }
+
+    // [BLT-25]
+    fn blind_candidate(&self, item: &BlindItem) -> Candidate {
+        let key = item.path.to_string_lossy();
+        let (genre, year) = self
+            .rot
+            .index
+            .get(key.as_ref())
+            .and_then(|&i| self.rot.tracks.get(i))
+            .map_or((String::new(), None), |t| (t.genre.clone(), t.year));
+        Candidate::new(&item.artist, &item.title, &genre, year)
+    }
+
+    fn blind_pool(&self) -> Vec<Candidate> {
+        self.rot
+            .tracks
+            .iter()
+            .filter(|t| t.kind == Kind::Morceau)
+            .map(|t| Candidate::new(&t.artist, &t.title, &t.genre, t.year))
+            .collect()
+    }
+
+    // [BLT-26]
+    pub(super) fn blind_refresh_warnings(&mut self) {
+        let eva_on = self.blind.eva.enabled;
+        let pool = if eva_on {
+            self.blind_pool()
+        } else {
+            Vec::new()
+        };
+        let warnings = self
+            .blind
+            .items
+            .iter()
+            .map(|item| {
+                let c = self.blind_candidate(item);
+                match (c.artist.is_empty(), c.title.is_empty()) {
+                    (true, true) => Some("ni artiste ni titre dans les tags".to_string()),
+                    _ if !eva_on => None,
+                    (true, _) => Some("pas d'artiste dans les tags".to_string()),
+                    (_, true) => Some("pas de titre dans les tags".to_string()),
+                    _ => match eva::count_wrong(item.guess, &c, &pool, 3) {
+                        3.. => None,
+                        n => Some(format!(
+                            "{n} mauvaise{s} réponse{s} seulement dans la bibliothèque",
+                            s = if n > 1 { "s" } else { "" }
+                        )),
+                    },
+                }
+            })
+            .collect();
+        self.blind.warnings = warnings;
+    }
+
+    // [BLT-27]
+    fn blind_send_round(&mut self) {
+        if !self.blind.eva.enabled {
+            return;
+        }
+        let Some(run) = self.blind.run.as_ref() else {
+            return;
+        };
+        let round = run.idx + 1;
+        let Some(item) = self.blind.items.get(run.idx) else {
+            return;
+        };
+        let target = self.blind_candidate(item);
+        let guess = item.guess;
+        let wrong = eva::pick_wrong(guess, &target, &self.blind_pool(), seed());
+        if wrong.len() < 3 || target.artist.is_empty() || target.title.is_empty() {
+            self.blind.eva_status = Some(EvaStatus {
+                ok: false,
+                text: format!("manche {round} non envoyée (réponses insuffisantes)"),
+            });
+            return;
+        }
+        self.eva_send(
+            EvaMessage::Manche {
+                deviner: guess,
+                artiste: target.artist,
+                titre: target.title,
+                mauvaises: wrong,
+                duree: self.blind.settings.extract_s,
+            },
+            Some(round),
+        );
+    }
+
+    // [BLT-28]
+    fn eva_send(&mut self, msg: EvaMessage, round: Option<usize>) {
+        if !self.blind.eva.enabled {
+            return;
+        }
+        if self.blind.eva_tx.is_none() {
+            let (tx, rx) = unbounded::<EvaJob>();
+            let work = self.work_tx.clone();
+            let secrets = self.secrets.clone();
+            let spawned = std::thread::Builder::new()
+                .name("blast-eva".into())
+                .spawn(move || {
+                    let agent = eva::agent();
+                    for job in rx {
+                        let result = match secrets.get(EVA_KEY).filter(|k| !k.is_empty()) {
+                            Some(k) => {
+                                eva::send(&agent, &job.url, &k, &job.msg).map_err(|e| e.to_string())
+                            }
+                            None => Err("clé d'Eva absente".to_string()),
+                        };
+                        let label = job.msg.label();
+                        if work
+                            .send(Work::Eva {
+                                label,
+                                round: job.round,
+                                result,
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                });
+            if let Err(e) = spawned {
+                self.notice("warn", format!("Eva : envoi impossible ({e})"));
+                return;
+            }
+            self.blind.eva_tx = Some(tx);
+        }
+        let job = EvaJob {
+            url: self.blind.eva.url.clone(),
+            msg,
+            round,
+        };
+        if let Some(tx) = &self.blind.eva_tx {
+            let _ = tx.send(job);
+        }
+    }
+
+    // [BLT-29]
+    pub(super) fn on_eva_result(
+        &mut self,
+        label: &'static str,
+        round: Option<usize>,
+        result: Result<String, String>,
+    ) {
+        let status = match result {
+            Ok(_) => EvaStatus {
+                ok: true,
+                text: match (label, round) {
+                    ("manche", Some(r)) => format!("manche {r} envoyée"),
+                    ("début", _) => "partie annoncée".into(),
+                    ("révélation", _) => "réponse demandée".into(),
+                    ("fin", _) => "partie terminée".into(),
+                    (l, _) => format!("{l} envoyé"),
+                },
+            },
+            Err(e) => {
+                journal::warn(format!("Eva ({label}) : {e}"));
+                self.notice("warn", format!("Eva : {e}"));
+                EvaStatus { ok: false, text: e }
+            }
+        };
+        self.blind.eva_status = Some(status);
         self.emit_blind();
     }
 }
@@ -556,6 +811,7 @@ mod tests {
             artist: "Ghost".into(),
             duration,
             start,
+            guess: Deviner::Artiste,
         }
     }
 
